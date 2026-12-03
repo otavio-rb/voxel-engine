@@ -166,6 +166,7 @@ export default class UI {
   public onToggle?: (isOpen: boolean) => void;
   public onToggleInventory?: (isOpen: boolean) => void;
   public onOpenMenu?: () => void;
+  public onSelectSlot?: (slot: number) => void;
   public onSelectBlock?: (type: number) => void;
   public onUpdateHotbar?: (types: number[]) => void;
 
@@ -282,20 +283,33 @@ export default class UI {
       else slot.classList.remove('selected');
     });
 
-    this.onSelectBlock?.(blockType);
+    if (this.onSelectSlot) {
+      this.onSelectSlot(index);
+    } else {
+      this.onSelectBlock?.(blockType);
+    }
   }
 
-  public updateSelectedBlock(type: number): void {
-    // Procura o bloco na hotbar
-    const idx = this.hotbarSlots.indexOf(type);
-    if (idx !== -1) {
-      this.selectedSlotIndex = idx;
+  public updateSelectedBlock(type: number, slot?: number): void {
+    if (slot !== undefined && slot >= 0 && slot < 9) {
+      this.selectedSlotIndex = slot;
+      if (this.hotbarSlots[slot] !== type) {
+        this.hotbarSlots[slot] = type;
+        this.renderHotbarHUD();
+        this.renderInventoryHotbarPreview();
+      }
     } else {
-      // Se não estava na hotbar, equipa no slot atual
-      this.hotbarSlots[this.selectedSlotIndex] = type;
-      this.renderHotbarHUD();
-      this.renderInventoryHotbarPreview();
-      this.onUpdateHotbar?.(this.hotbarSlots);
+      // Procura o bloco na hotbar
+      const idx = this.hotbarSlots.indexOf(type);
+      if (idx !== -1) {
+        this.selectedSlotIndex = idx;
+      } else {
+        // Se não estava na hotbar, equipa no slot atual
+        this.hotbarSlots[this.selectedSlotIndex] = type;
+        this.renderHotbarHUD();
+        this.renderInventoryHotbarPreview();
+        this.onUpdateHotbar?.(this.hotbarSlots);
+      }
     }
 
     const hudSlots = document.querySelectorAll('#hotbar .hotbar-slot');
@@ -320,7 +334,11 @@ export default class UI {
     this.renderInventoryHotbarPreview();
 
     this.onUpdateHotbar?.(this.hotbarSlots);
-    this.onSelectBlock?.(blockType);
+    if (this.onSelectSlot) {
+      this.onSelectSlot(slotIdx);
+    } else {
+      this.onSelectBlock?.(blockType);
+    }
   }
 
   // ─── Inventory Modal ─────────────────────────────────────────────────────

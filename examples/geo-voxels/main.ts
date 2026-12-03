@@ -138,6 +138,9 @@ class Game {
       shaders: this.shadersEnabled
     });
 
+    this.engine.setHotbar(this.ui.currentHotbar);
+    this.engine.selectSlot(this.ui.activeSlot);
+
     this.mobileControls.setVisible(true);
   }
 
@@ -157,9 +160,11 @@ class Game {
       }
     });
 
-    this.engine.on<number>('selection_change', (type) => {
-      if (typeof type === 'number') {
-        this.ui.updateSelectedBlock(type);
+    this.engine.on<{ type: number; slot?: number } | number>('selection_change', (payload) => {
+      if (typeof payload === 'number') {
+        this.ui.updateSelectedBlock(payload);
+      } else if (payload && typeof payload.type === 'number') {
+        this.ui.updateSelectedBlock(payload.type, payload.slot);
       }
     });
 
@@ -771,6 +776,10 @@ class Game {
 
     this.ui.onOpenMenu = () => {
       this.openMenu();
+    };
+
+    this.ui.onSelectSlot = (slot: number) => {
+      this.engine.selectSlot(slot);
     };
 
     this.ui.onSelectBlock = (type: number) => {
