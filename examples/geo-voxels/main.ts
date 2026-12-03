@@ -185,6 +185,19 @@ class Game {
       this.openMenu();
     });
 
+    this.engine.on<{ mode: 'debug' | 'normal' }>('player:mode', ({ mode }) => {
+      this.selectedMode = mode;
+      const modeText = document.getElementById('mode-text');
+      const modeDesc = document.getElementById('mode-desc');
+      if (mode === 'normal') {
+        if (modeText) modeText.innerText = 'Sobrevivência';
+        if (modeDesc) modeDesc.innerText = 'Física e gravidade ativadas.';
+      } else {
+        if (modeText) modeText.innerText = 'Criativo (Voo)';
+        if (modeDesc) modeDesc.innerText = 'Voo livre e blocos infinitos';
+      }
+    });
+
     this.engine.on<{ x: number; y: number; z: number; radius: number }>('blackhole:merger', () => {
       this.playGravitationalWaveSound();
     });
@@ -743,6 +756,13 @@ class Game {
         if (this.isMenuOpen || this.ui.isInventoryOpen) return;
         e.preventDefault();
         this.ui.toggleChat();
+        return;
+      }
+
+      if (e.key === '/') {
+        if (this.isMenuOpen || this.ui.isInventoryOpen || this.ui.isChatOpen) return;
+        e.preventDefault();
+        this.ui.toggleChat(true, '/');
       }
     });
 

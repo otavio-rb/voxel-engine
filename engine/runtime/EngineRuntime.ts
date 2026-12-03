@@ -294,9 +294,22 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
       case 'wheel':
         interaction?.onWheel(payload.direction);
         break;
-      case 'command':
-        ctx.executeCommand(payload.command, payload.args);
+      case 'command': {
+        try {
+          const handled = ctx.executeCommand(payload.command, payload.args);
+          if (!handled && typeof payload.command === 'string' && payload.command.trim().startsWith('/')) {
+            ctx.emitToMain('chat:message', {
+              text: `Comando desconhecido: ${payload.command}. Use /help para listar os comandos.`
+            });
+          }
+        } catch (err: any) {
+          console.error('[EngineWorker:COMMAND_ERROR]', payload.command, err);
+          ctx.emitToMain('chat:message', {
+            text: `Erro ao executar ${payload.command}: ${err?.message || String(err)}`
+          });
+        }
         break;
+      }
       case 'message':
         ctx.emit(`message:${payload.name}`, payload.data);
         break;

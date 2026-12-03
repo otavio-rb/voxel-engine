@@ -182,18 +182,18 @@ export class VoxelEngine extends EventEmitter {
     this.isStarted = true;
 
     this.sendCommand('/start');
-    this.sendCommand('/spawn');
+    this.sendCommand('/spawn', ['--silent']);
 
     if (config?.worldType) {
       this.sendCommand('/regen', [config.worldType]);
     }
 
     if (typeof config?.flight === 'boolean') {
-      this.sendCommand(config.flight ? '/fly' : '/walk');
+      this.sendCommand(config.flight ? '/fly' : '/walk', ['--silent']);
     }
 
     if (typeof config?.shaders === 'boolean') {
-      this.sendCommand('/shaders', [config.shaders ? 'on' : 'off']);
+      this.sendCommand('/shaders', [config.shaders ? 'on' : 'off', '--silent']);
     }
 
     this.lockPointer();
@@ -272,11 +272,11 @@ export class VoxelEngine extends EventEmitter {
 
   /** Toggles noclip flight (no gravity or collision) versus normal physics-driven walking. */
   public setFlightMode(enabled: boolean): void {
-    this.sendCommand(enabled ? '/fly' : '/walk');
+    this.sendCommand(enabled ? '/fly' : '/walk', ['--silent']);
   }
 
   public toggleShaders(enabled: boolean): void {
-    this.sendCommand('/shaders', [enabled ? 'on' : 'off']);
+    this.sendCommand('/shaders', [enabled ? 'on' : 'off', '--silent']);
   }
 
   public teleport(x: number, y: number, z: number): void {

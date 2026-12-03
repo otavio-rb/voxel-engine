@@ -45,33 +45,78 @@ export function registerCoreCommands(ctx: EngineContext): void {
     description: 'Lista todos os comandos disponiveis ou exibe detalhes de um comando.'
   });
 
-  commands.register('/time', (args, { world }) => {
-    world.setTime(args[0] || 'noon');
+  commands.register('/time', (args, ctx) => {
+    const raw = args[0]?.toLowerCase() === 'set' ? args[1] : args[0];
+    const phase = raw || 'noon';
+    ctx.world.setTime(phase);
+    ctx.emitToMain('chat:message', { text: `Horario definido para: ${phase}.` });
   }, {
-    usage: '<dawn|noon|sunset|night|0-24000>',
-    description: 'Define o horario do dia.'
+    usage: '<day|noon|sunset|night|midnight|stop|start>',
+    description: 'Define ou pausa o horario do dia.'
   });
 
-  commands.register('/fly', (_args, { player }) => player?.setMode('debug'), {
-    description: 'Ativa voo livre (sem colisao).'
+  const setPlayerMode = (ctx: EngineContext, mode: 'debug' | 'normal', silent = false) => {
+    if (!ctx.player) return;
+    ctx.player.setMode(mode);
+    ctx.emitToMain('player:mode', { mode });
+    if (!silent) {
+      ctx.emitToMain('chat:message', {
+        text: mode === 'debug'
+          ? 'Modo criativo (voo) ativado.'
+          : 'Modo sobrevivencia ativado.'
+      });
+    }
+  };
+
+  commands.register(['/fly', '/creative', '/criativo'], (args, ctx) => {
+    setPlayerMode(ctx, 'debug', args.includes('--silent'));
+  }, {
+    description: 'Ativa voo livre / modo criativo (sem colisao).'
   });
-  commands.register('/walk', (_args, { player }) => player?.setMode('normal'), {
-    description: 'Ativa modo normal com gravidade e colisao.'
+
+  commands.register(['/walk', '/survival', '/sobrevivencia'], (args, ctx) => {
+    setPlayerMode(ctx, 'normal', args.includes('--silent'));
+  }, {
+    description: 'Ativa modo sobrevivencia com gravidade e colisao.'
+  });
+
+  commands.register(['/gamemode', '/gm'], (args, ctx) => {
+    const modeArg = args[0]?.toLowerCase();
+    if (!modeArg) {
+      const current = ctx.player?.getMode() === 'normal' ? 'survival' : 'creative';
+      ctx.emitToMain('chat:message', { text: `Modo atual: ${current}. Use /gamemode <survival|creative|0|1>.` });
+      return;
+    }
+    if (['0', 's', 'survival', 'sobrevivencia', 'walk', 'normal'].includes(modeArg)) {
+      setPlayerMode(ctx, 'normal');
+    } else if (['1', 'c', 'creative', 'criativo', 'fly', 'debug'].includes(modeArg)) {
+      setPlayerMode(ctx, 'debug');
+    } else {
+      ctx.emitToMain('chat:message', { text: 'Modo invalido. Use: /gamemode <survival|creative|0|1>.' });
+    }
+  }, {
+    usage: '<survival|creative|0|1>',
+    description: 'Alterna entre modo sobrevivencia e modo criativo.'
   });
 
   // `/shaders on|off` liga o conjunto; `/shaders <preset>` escolhe quanto custa.
   commands.register('/shaders', (args, ctx) => {
+    const silent = args.includes('--silent');
     const arg = args[0]?.toLowerCase();
     if (arg === 'on' || arg === 'off' || arg === undefined) {
-      ctx.setShadersEnabled(arg === 'on');
+      const enabled = arg === 'on';
+      ctx.setShadersEnabled(enabled);
+      if (!silent) ctx.emitToMain('chat:message', { text: `Shaders: ${enabled ? 'ativados' : 'desativados'}.` });
       return;
     }
     if (arg === 'low' || arg === 'medium' || arg === 'high' || arg === 'ultra') {
       ctx.setShaderQuality(arg);
       ctx.setShadersEnabled(true);
+      if (!silent) ctx.emitToMain('chat:message', { text: `Shaders: preset ${arg}.` });
       return;
     }
     ctx.setShadersEnabled(false);
+    if (!silent) ctx.emitToMain('chat:message', { text: 'Shaders: desativados.' });
   }, {
     usage: '[on|off|low|medium|high|ultra]',
     description: 'Alterna shaders ou seleciona preset de qualidade.'
@@ -284,23 +329,37 @@ export function registerCoreCommands(ctx: EngineContext): void {
     description: 'Alterna o balanco de camera ao caminhar.'
   });
 
-  commands.register('/tp', (args, { player }) => {
+  commands.register('/tp', (args, ctx) => {
+    const { player } = ctx;
     if (!player) return;
     if (args.length >= 3) {
+      const x = parseFloat(args[0]);
+      const y = parseFloat(args[1]);
+      const z = parseFloat(args[2]);
+      if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
+        ctx.emitToMain('chat:message', { text: 'Uso: /tp <x> <y> <z> [yaw] [pitch]' });
+        return;
+      }
       player.teleport(
-        parseFloat(args[0]),
-        parseFloat(args[1]),
-        parseFloat(args[2]),
+        x, y, z,
         args[3] !== undefined ? parseFloat(args[3]) : undefined,
         args[4] !== undefined ? parseFloat(args[4]) : undefined
       );
+      ctx.emitToMain('chat:message', { text: `Teleportado para ${x}, ${y}, ${z}.` });
+    } else {
+      ctx.emitToMain('chat:message', { text: 'Uso: /tp <x> <y> <z> [yaw] [pitch]' });
     }
   }, {
     usage: '<x> <y> <z> [yaw] [pitch]',
     description: 'Teleporta o jogador para coordenadas especificas.'
   });
 
-  commands.register('/spawn', (_args, ctx) => ctx.teleportToSpawn(), {
+  commands.register('/spawn', (args, ctx) => {
+    ctx.teleportToSpawn();
+    if (!args.includes('--silent')) {
+      ctx.emitToMain('chat:message', { text: 'Teleportado para o spawn.' });
+    }
+  }, {
     description: 'Teleporta o jogador para o ponto inicial.'
   });
 

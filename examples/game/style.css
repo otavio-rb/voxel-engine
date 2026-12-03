@@ -547,7 +547,7 @@ html, body {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  pointer-events: auto;
+  pointer-events: none;
   z-index: 40;
 }
 
@@ -599,6 +599,7 @@ html, body {
   flex-direction: row;
   align-items: stretch;
   gap: 4px;
+  pointer-events: auto;
 }
 
 .chat-input-container.active {

@@ -577,9 +577,11 @@ export default class UI {
   private initChat(): void {
     this.inputEl.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') {
+        e.preventDefault();
         this.submitCurrentMessage();
       }
       if (e.key === 'Escape') {
+        e.preventDefault();
         this.toggleChat(false);
       }
     });
@@ -619,9 +621,11 @@ export default class UI {
   }
 
   private handleCommand(command: string): void {
-    const parts = command.trim().split(' ');
+    const parts = command.trim().split(/\s+/);
     const cmd = parts[0].toLowerCase();
     const args = parts.slice(1);
+
+    if (!cmd.startsWith('/')) return;
 
     if (cmd === '/menu') {
       this.onOpenMenu?.();
@@ -641,7 +645,7 @@ export default class UI {
     this.resetChatTimeout();
   }
 
-  public toggleChat(force?: boolean): boolean {
+  public toggleChat(force?: boolean, initialText?: string): boolean {
     const isCurrentlyVisible = this.isChatOpen;
     const shouldShow = force !== undefined ? force : !isCurrentlyVisible;
 
@@ -654,7 +658,12 @@ export default class UI {
       this.inputEl.style.display = 'block';
       if (this.sendBtnEl) this.sendBtnEl.style.display = 'inline-flex';
       if (this.closeBtnEl) this.closeBtnEl.style.display = 'inline-flex';
+      if (initialText !== undefined) {
+        this.inputEl.value = initialText;
+      }
       this.inputEl.focus();
+      const len = this.inputEl.value.length;
+      this.inputEl.setSelectionRange(len, len);
       this.onToggle?.(true);
       this.resetChatTimeout();
       return true;

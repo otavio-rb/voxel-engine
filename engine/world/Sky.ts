@@ -524,22 +524,35 @@ export default class Sky extends Group {
     switch (phase.toLowerCase()) {
       case 'noon':
       case 'midday':
+      case 'meio-dia':
+      case 'meiodia':
         this.dayTime = Math.PI / 2;
         break;
       case 'day':
+      case 'dia':
       case 'sunrise':
+      case 'dawn':
+      case 'manha':
+      case 'amanhecer':
         this.dayTime = 0;
         break;
       case 'night':
+      case 'noite':
       case 'sunset':
+      case 'dusk':
+      case 'tarde':
+      case 'anoitecer':
         this.dayTime = Math.PI;
         break;
       case 'midnight':
+      case 'meia-noite':
+      case 'meianoite':
         this.dayTime = Math.PI * 1.5;
         break;
-      default:
+      default: {
         const t = parseFloat(phase);
         if (!isNaN(t)) this.dayTime = t;
+      }
     }
   }
 }
