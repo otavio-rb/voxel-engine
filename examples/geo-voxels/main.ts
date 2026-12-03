@@ -176,6 +176,10 @@ class Game {
       }
     });
 
+    this.engine.on('ui:openMenu', () => {
+      this.openMenu();
+    });
+
     this.engine.on<{ x: number; y: number; z: number; radius: number }>('blackhole:merger', () => {
       this.playGravitationalWaveSound();
     });

@@ -531,19 +531,11 @@ export default class UI {
 
     const hex = '#' + block.color.toString(16).padStart(6, '0');
     el.style.backgroundColor = hex;
-
-    // Se o bloco emite luz, adiciona brilho estético
-    if (block.luminance && block.luminance > 0) {
-      const glow = Math.min(1.0, block.luminance * 1.2);
-      el.style.boxShadow = `0 0 ${Math.round(glow * 10)}px ${hex}dd, inset 0 0 4px #ffffff66`;
-    } else {
-      el.style.boxShadow = 'inset 0 1px 2px rgba(255,255,255,0.25), inset 0 -1px 3px rgba(0,0,0,0.5)';
-    }
-
-    if (block.meshType === 'microvoxel') {
-      el.style.borderRadius = '3px';
-      el.style.border = '1px solid rgba(255,255,255,0.2)';
-    }
+    el.style.boxShadow = 'none';
+    el.style.borderRadius = '0';
+    el.style.border = block.luminance && block.luminance > 0
+      ? '1px solid rgba(255, 255, 255, 0.45)'
+      : '1px solid rgba(255, 255, 255, 0.16)';
   }
 
   public getBlockDisplayName(blockId: number): string {
@@ -618,11 +610,6 @@ export default class UI {
       return;
     }
 
-    if (cmd === '/help') {
-      this.addChatMessage('Comandos: /clima [limpo|chuva|tempestade|tornado|areia], /tornado, /sandstorm, /dim [dim], /rift, /kamehameha, /volcano, /star, /planet, /blackhole, /nuke, /raio, /laser, /tp, /time, /shaders [on|off]');
-      return;
-    }
-
     this.onCommand?.(cmd, args);
   }
 
@@ -641,6 +628,7 @@ export default class UI {
     const shouldShow = force !== undefined ? force : !isCurrentlyVisible;
 
     if (shouldShow) {
+      this.chatEl.classList.add('open');
       if (this.inputContainerEl) {
         this.inputContainerEl.classList.add('active');
         this.inputContainerEl.style.display = 'flex';
@@ -653,6 +641,7 @@ export default class UI {
       this.resetChatTimeout();
       return true;
     } else {
+      this.chatEl.classList.remove('open');
       if (this.inputContainerEl) {
         this.inputContainerEl.classList.remove('active');
         this.inputContainerEl.style.display = 'none';
@@ -686,19 +675,14 @@ export default class UI {
       graphContainer.id = 'perf-graph-container';
       graphContainer.innerHTML = `
         <div class="perf-graph-header">
-          <span class="perf-graph-title">📊 Latência de Quadro</span>
+          <span class="perf-graph-title">LATÊNCIA DE QUADRO</span>
           <span id="perf-graph-badge" class="perf-badge">16.6 ms</span>
         </div>
         <canvas id="perf-graph"></canvas>
         <div class="perf-graph-footer">
           <span id="perf-fps">60 FPS</span>
-          <span id="perf-avg">Média: 16.6ms</span>
-          <span id="perf-worst">Pico: 16.6ms</span>
-        </div>
-        <div class="perf-graph-legend">
-          <span class="legend-tag"><span class="legend-dot dot-green"></span>&le;16.7ms (60 FPS)</span>
-          <span class="legend-tag"><span class="legend-dot dot-amber"></span>&le;33.3ms (30 FPS)</span>
-          <span class="legend-tag"><span class="legend-dot dot-red"></span>&gt;33.3ms Pico</span>
+          <span id="perf-avg">Média 16.6 ms</span>
+          <span id="perf-worst">Pico 16.6 ms</span>
         </div>
       `;
       document.body.appendChild(graphContainer);
@@ -757,8 +741,8 @@ export default class UI {
     const canvas = this.perfGraphCanvas;
     const ctx = this.perfGraphCtx;
     const dpr = window.devicePixelRatio || 1;
-    const cssWidth = canvas.clientWidth || 290;
-    const cssHeight = canvas.clientHeight || 90;
+    const cssWidth = canvas.clientWidth || 260;
+    const cssHeight = canvas.clientHeight || 76;
 
     const targetWidth = Math.floor(cssWidth * dpr);
     const targetHeight = Math.floor(cssHeight * dpr);
@@ -787,32 +771,32 @@ export default class UI {
 
     const y30 = cssHeight - (33.33 / maxScaleMs) * cssHeight;
     if (y30 >= 0 && y30 <= cssHeight) {
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.4)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.18)';
       ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
+      ctx.setLineDash([2, 3]);
       ctx.beginPath();
       ctx.moveTo(0, y30);
       ctx.lineTo(cssWidth, y30);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(251, 191, 36, 0.7)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
       ctx.font = '9px Consolas, monospace';
-      ctx.fillText('33.3ms (30 FPS)', 4, y30 - 2);
+      ctx.fillText('33.3ms', 4, y30 - 2);
     }
 
     const y60 = cssHeight - (16.67 / maxScaleMs) * cssHeight;
     if (y60 >= 0 && y60 <= cssHeight) {
-      ctx.strokeStyle = 'rgba(74, 222, 128, 0.45)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
       ctx.lineWidth = 1;
-      ctx.setLineDash([3, 3]);
+      ctx.setLineDash([2, 3]);
       ctx.beginPath();
       ctx.moveTo(0, y60);
       ctx.lineTo(cssWidth, y60);
       ctx.stroke();
 
-      ctx.fillStyle = 'rgba(74, 222, 128, 0.8)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.55)';
       ctx.font = '9px Consolas, monospace';
-      ctx.fillText('16.7ms (60 FPS)', 4, y60 - 2);
+      ctx.fillText('16.7ms', 4, y60 - 2);
     }
 
     ctx.setLineDash([]);
@@ -822,16 +806,16 @@ export default class UI {
 
     for (let i = 0; i < history.length; i++) {
       const val = history[i];
-      const barH = Math.min(cssHeight, Math.max(2, (val / maxScaleMs) * cssHeight));
+      const barH = Math.min(cssHeight, Math.max(1, (val / maxScaleMs) * cssHeight));
       const x = (offset + i) * barWidth;
       const y = cssHeight - barH;
 
       if (val <= 16.7) {
-        ctx.fillStyle = '#4ade80';
+        ctx.fillStyle = 'rgba(180, 215, 190, 0.72)';
       } else if (val <= 33.3) {
-        ctx.fillStyle = '#fbbf24';
+        ctx.fillStyle = 'rgba(218, 185, 120, 0.78)';
       } else {
-        ctx.fillStyle = '#f87171';
+        ctx.fillStyle = 'rgba(210, 110, 110, 0.82)';
       }
       ctx.fillRect(x, y, Math.max(1, barWidth - 0.5), barH);
     }
@@ -845,8 +829,8 @@ export default class UI {
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+      ctx.lineWidth = 1;
       ctx.stroke();
     }
 
@@ -860,10 +844,10 @@ export default class UI {
       this.perfFpsEl.innerText = `${stats.fps} FPS`;
     }
     if (this.perfAvgEl) {
-      this.perfAvgEl.innerText = `Média: ${avg.toFixed(1)}ms`;
+      this.perfAvgEl.innerText = `Média ${avg.toFixed(1)} ms`;
     }
     if (this.perfWorstEl) {
-      this.perfWorstEl.innerText = `Pico: ${worst.toFixed(1)}ms`;
+      this.perfWorstEl.innerText = `Pico ${worst.toFixed(1)} ms`;
     }
   }
 
@@ -881,7 +865,7 @@ export default class UI {
       : (stats.gpuRenderer || 'WebGL Graphics');
     const gpuVramLabel = stats.gpuTotalVram ? ` (${stats.gpuTotalVram})` : '';
     const gpuDisplayName = isBraveShielded
-      ? `${gpuRenderer} <span class="stat-subhint">(Shields ativo — desligue no localhost para ver a RX 9060 XT)</span>`
+      ? `${gpuRenderer} <span class="stat-subhint">(Shields ativo)</span>`
       : `${gpuRenderer}${gpuVramLabel}`;
     const vramStr = `${stats.gpuMemoryMB ? stats.gpuMemoryMB.toFixed(1) : '0.0'} MB (alocada)`;
 
@@ -932,33 +916,33 @@ export default class UI {
 
     this.statsEl.innerHTML = `
       <div class="stat-section">
-        <div class="stat-section-title">⚡ SISTEMA &amp; HARDWARE</div>
-        <div class="stat-row"><span class="stat-label">CPU:</span> <span class="stat-value">${coresStr}</span></div>
-        <div class="stat-row"><span class="stat-label">GPU:</span> <span class="stat-value">${gpuDisplayName}</span></div>
-        <div class="stat-row"><span class="stat-label">VRAM em Uso:</span> <span class="stat-value">${vramStr}</span></div>
-        <div class="stat-row"><span class="stat-label">RAM da Aba (Processo):</span> <span class="stat-value highlight-fps">~${totalProcessMB} MB (Task Manager)</span></div>
-        <div class="stat-row"><span class="stat-label">├ Workers (${totalWorkers}x threads):</span> <span class="stat-value">~${workersFootprintMB} MB</span></div>
-        <div class="stat-row"><span class="stat-label">├ Voxels &amp; Terreno (RAM):</span> <span class="stat-value">~${voxelRamMB} MB</span></div>
-        <div class="stat-row"><span class="stat-label">└ Heap JS (Interface):</span> <span class="stat-value">${mainUsedMB} MB (${mainTotalMB} MB alocado)</span></div>
-        <div class="stat-row"><span class="stat-label">Workers:</span> <span class="stat-value">${workersStr}</span></div>
+        <div class="stat-section-title">DESEMPENHO (F3)</div>
+        <div class="stat-row"><span class="stat-label">FPS</span> <span class="stat-value highlight-fps">${fps} (${frameMs} ms)</span></div>
+        <div class="stat-row"><span class="stat-label">Render</span> <span class="stat-value">${renderMs} ms</span></div>
+        <div class="stat-row"><span class="stat-label">Pior quadro</span> <span class="stat-value">${worstMs} ms</span></div>
       </div>
       <div class="stat-section">
-        <div class="stat-section-title">⏱️ DESEMPENHO (F3)</div>
-        <div class="stat-row"><span class="stat-label">FPS:</span> <span class="stat-value highlight-fps">${fps} FPS (${frameMs} ms)</span></div>
-        <div class="stat-row"><span class="stat-label">Desenho (Render):</span> <span class="stat-value">${renderMs} ms</span></div>
-        <div class="stat-row"><span class="stat-label">Pior Quadro (Spike):</span> <span class="stat-value">${worstMs} ms</span></div>
+        <div class="stat-section-title">SISTEMA</div>
+        <div class="stat-row"><span class="stat-label">CPU</span> <span class="stat-value">${coresStr}</span></div>
+        <div class="stat-row"><span class="stat-label">GPU</span> <span class="stat-value">${gpuDisplayName}</span></div>
+        <div class="stat-row"><span class="stat-label">VRAM</span> <span class="stat-value">${vramStr}</span></div>
+        <div class="stat-row"><span class="stat-label">RAM estimada</span> <span class="stat-value">~${totalProcessMB} MB</span></div>
+        <div class="stat-row stat-subrow"><span class="stat-label">Workers (${totalWorkers} threads)</span> <span class="stat-value">~${workersFootprintMB} MB</span></div>
+        <div class="stat-row stat-subrow"><span class="stat-label">Voxels / Terreno</span> <span class="stat-value">~${voxelRamMB} MB</span></div>
+        <div class="stat-row stat-subrow"><span class="stat-label">Heap JS</span> <span class="stat-value">${mainUsedMB} / ${mainTotalMB} MB</span></div>
+        <div class="stat-row"><span class="stat-label">Threads</span> <span class="stat-value">${workersStr}</span></div>
       </div>
       <div class="stat-section">
-        <div class="stat-section-title">📍 JOGADOR</div>
-        <div class="stat-row"><span class="stat-label">Posição:</span> <span class="stat-value">X: ${x} Y: ${y} Z: ${z}</span></div>
-        <div class="stat-row"><span class="stat-label">Chunk:</span> <span class="stat-value">${chunkStr}</span></div>
-        <div class="stat-row"><span class="stat-label">Olhar:</span> <span class="stat-value">${facingStr}</span></div>
+        <div class="stat-section-title">JOGADOR</div>
+        <div class="stat-row"><span class="stat-label">Posição</span> <span class="stat-value">${x}, ${y}, ${z}</span></div>
+        <div class="stat-row"><span class="stat-label">Chunk</span> <span class="stat-value">${chunkStr}</span></div>
+        <div class="stat-row"><span class="stat-label">Direção</span> <span class="stat-value">${facingStr}</span></div>
       </div>
       <div class="stat-section">
-        <div class="stat-section-title">🌍 MUNDO &amp; RENDER</div>
-        <div class="stat-row"><span class="stat-label">Dimensão:</span> <span class="stat-value">${dimension} (${chunks})</span></div>
-        <div class="stat-row"><span class="stat-label">Cena:</span> <span class="stat-value">${renderCalls}</span></div>
-        <div class="stat-row"><span class="stat-label">Buffers:</span> <span class="stat-value">${memory}</span></div>
+        <div class="stat-section-title">MUNDO</div>
+        <div class="stat-row"><span class="stat-label">Dimensão</span> <span class="stat-value">${dimension} (${chunks})</span></div>
+        <div class="stat-row"><span class="stat-label">Cena</span> <span class="stat-value">${renderCalls}</span></div>
+        <div class="stat-row"><span class="stat-label">Buffers</span> <span class="stat-value">${memory}</span></div>
       </div>
     `;
   }

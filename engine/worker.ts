@@ -11,7 +11,7 @@ export {
   type RenderEvent,
   type BlockInteractionEvent
 } from './runtime/EngineRuntime';
-export { CommandRegistry, type CommandHandler } from './runtime/CommandRegistry';
+export { CommandRegistry, type CommandHandler, type CommandMeta, type CommandEntry } from './runtime/CommandRegistry';
 
 export { PostProcessor, type ScreenPass } from './render/PostProcessor';
 

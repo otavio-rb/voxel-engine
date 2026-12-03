@@ -6,6 +6,17 @@ import { volcanoPlugin } from './volcano';
 import { weatherPlugin } from './weather';
 import { wildlifePlugin } from './wildlife';
 
+const menuPlugin: EnginePlugin = {
+  name: 'menu',
+  setup(ctx) {
+    ctx.commands.register('/menu', () => {
+      ctx.emitToMain('ui:openMenu', {});
+    }, {
+      description: 'Abre o menu principal.'
+    });
+  }
+};
+
 /** Default plugin bundle for geo-voxels (decoupled from multiplayer server). */
 export const gamePlugins: EnginePlugin[] = [
   dimensionsPlugin,
@@ -13,7 +24,8 @@ export const gamePlugins: EnginePlugin[] = [
   effectsPlugin,
   volcanoPlugin,
   wildlifePlugin,
-  blockParticlesPlugin
+  blockParticlesPlugin,
+  menuPlugin
 ];
 
 export {

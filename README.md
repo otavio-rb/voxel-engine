@@ -1,96 +1,119 @@
 # @voxel/engine (voxel-engine.js)
 
-[🇧🇷 Português](README.md) · [🇺🇸 English](README.en.md) · [Documentação Web / Web Docs](docs/index.html)
+[Português](README.md) | [English](README.en.md) | [Documentação](https://voxel-engine-js.vercel.app/docs/) | [Referência de API](https://voxel-engine-js.vercel.app/docs/api/) | [Demo](https://voxel-engine-js.vercel.app/)
 
-Motor voxel 3D de alta performance para navegadores web desenvolvido em **TypeScript** e **Three.js**, estruturado sobre uma arquitetura estrita de concorrência com **Web Workers** e desacoplamento total entre o núcleo da engine e a camada de aplicação.
+Motor voxel 3D para navegadores web desenvolvido em TypeScript e Three.js, estruturado sobre concorrência multi-thread com Web Workers e isolamento estrito entre o núcleo da engine e a camada de aplicação.
 
-O motor oferece dois paradigmas de renderização intercambiáveis (**Polygonal Greedy Meshing** e **GPU Volumetric Raymarching via DDA 3D**), simulação de fluidos por **Autômato Celular 3D**, propagação volumétrica de luz por flood fill e física cinemática de alta precisão.
-
-**Demo online:** https://voxel-engine-js.vercel.app/  
-**Documentação Técnica da Engine:** [Acessar /docs/](docs/index.html) ou navegue para `http://localhost:5173/docs/` no dev server.
+- **Aplicação principal:** https://voxel-engine-js.vercel.app/
+- **Documentação técnica:** https://voxel-engine-js.vercel.app/docs/
+- **Referência de API:** https://voxel-engine-js.vercel.app/docs/api/
 
 ---
 
-## Destaques da Engine
+## Aplicações Online
 
-- **Renderização Multi-Paradigma**:
-  - **Greedy Meshing Adaptativo**: Mesclagem de faces coplanares e descarte de oclusão interna em fatias 2D com *Smooth Lighting* e *Ambient Occlusion* (AO) por vértice, reduzindo em mais de 80% a geometria enviada à GPU.
-  - **GPU Volumetric Raymarching (DDA em Textura 3D)**: Renderização direta de dados volumétricos em fragment shader sem geração de malha poligonal, com aceleração espacial hierárquica (*Two-Level DDA / BrickMap*), ideal para minivoxels e destruição sub-bloco contínua.
-- **Concorrência Assíncrona Multi-Threaded (Zero Frame-Drops)**:
-  - Separação estrita em três threads: **Main Thread** (DOM, input e viewport), **Engine Worker** (física, entidades, ciclo de vida e grafo Three.js) e **Chunk Worker** (geração procedural de ruídos 3D e síntese de malhas).
-  - Transferência de dados pesados de geometria e volumetria sem custo de cópia de memória via `Transferable Objects` (`ArrayBuffer`).
-- **Simulador de Fluidos por Autômato Celular 3D (`FluidCellularAutomata`)**:
-  - Simulação física em reticulado tridimensional discreto: gravidade terminal, escorrimento em encostas/degraus e espalhamento lateral por pressão hidrostática de coluna.
-  - Reações termoquímicas em tempo real (ex.: contato água + lava solidificando em basalto com partículas de vapor).
-  - Otimização com estado de repouso (*Sleeping Cells*): corpos d'água planos (lagos, aquíferos e oceanos) entram em repouso absoluto, consumindo 0 ciclos de CPU até serem perturbados.
-  - Suporte a nascentes contínuas (`WaterSpring`) para alimentação perpétua de cachoeiras dinâmicas.
-- **Iluminação Volumétrica 3D (Dual-Channel Flood Fill)**:
-  - Canais independentes de **Sky Light** (luz solar atenuada verticalmente) e **Block Light** (fontes de luz emitidas) em níveis de 0 a 15.
-  - Propagação tridimensional em fila BFS com costura assíncrona entre bordas de chunks contíguos.
-  - Atualização incremental pontual: ao quebrar ou inserir blocos emissores/opacos, apenas os nós afetados são recalculados.
-- **Física Cinemática de Precisão (Minecraft 1.8 Faithful)**:
-  - Loop físico discreto a 20 ticks/s desacoplado da taxa de quadros de renderização (câmera com interpolação suave a 60/144+ Hz).
-  - Colisão contínua com resolução AABB por eixo, atrito configurável por bloco (*slipperiness*), sprint-jump contínuo e trava anti-queda em quinas ao agachar (*sneak lock*).
-- **Escala de Resolução Paramétrica (`voxelsPerBlock`)**:
-  - Resolução ajustável por mundo: de blocos volumosos tradicionais (1 voxel/bloco) até minivoxels de altíssima fidelidade (ex.: 16 subvoxels/bloco, ~6.25 cm por voxel).
-- **Arquitetura Modular Extensível**:
-  - Sistema universal de registros: blocos, itens, dimensões, partículas e geradores procedurais.
-  - API de plugins com ganchos de ciclo de vida (`setup`, `fixedUpdate`, `chunk:ready`).
-  - Terminal de comandos em tempo real (`CommandRegistry`).
+| Aplicação | Link | Descrição |
+| :--- | :--- | :--- |
+| Documentação Técnica | https://voxel-engine-js.vercel.app/docs/ | Manual arquitetural, guias de uso e referência de API |
+| Jogo Principal (`examples/game`) | https://voxel-engine-js.vercel.app/ | Mundo voxel 1 m³, dimensões, clima e multiplayer via WebSocket |
+| Tiny-Voxels (`examples/tiny-voxels`) | https://voxel-engine-js.vercel.app/examples/tiny-voxels/ | Voxels de 4 cm (25 vx/m), raymarching em BrickMap global e escultura |
+| Geo-Voxels (`examples/geo-voxels`) | https://voxel-engine-js.vercel.app/examples/geo-voxels/ | Reconstrução 1:1 de relevo real e edificações do OpenStreetMap |
+
+---
+
+## Sumário
+
+- [Visão Geral](#visão-geral)
+- [Características Técnicas](#características-técnicas)
+- [Arquitetura de Módulos](#arquitetura-de-módulos)
+  - [Topologia de Threads](#topologia-de-threads)
+- [Guia de Integração](#guia-de-integração)
+- [Subsistemas Centrais](#subsistemas-centrais)
+- [Aplicações de Referência](#aplicações-de-referência)
+- [Desenvolvimento Local](#desenvolvimento-local)
+- [Licença](#licença)
+
+---
+
+## Visão Geral
+
+O `@voxel/engine` separa interface, simulação física e síntese de chunks em threads dedicadas por meio de Web Workers. A thread principal controla apenas o canvas e a captura de entrada; a lógica de mundo, física e renderização ocorre no Engine Worker; e a geração procedural, iluminação e tesselação executam em um pool de Chunk Workers.
+
+O motor oferece dois caminhos de renderização intercambiáveis (Greedy Meshing poligonal e Raymarching volumétrico sobre BrickMap global em GPU), simulação de fluidos por autômato celular 3D, propagação volumétrica de luz com canais separados (sky light e block light) e física cinemática em passo fixo desacoplado da taxa de quadros.
+
+---
+
+## Características Técnicas
+
+| Subsistema | Implementação |
+| :--- | :--- |
+| Concorrência | 3 domínios: Main Thread (canvas/input), Engine Worker (loop fixo e cena) e pool de Chunk Workers |
+| Transferência entre threads | `Transferable Objects` (`ArrayBuffer`) sem cópia de memória para buffers de malha e volume |
+| Renderização poligonal | Greedy Meshing em fatias 2D com descarte de faces ocultas, iluminação suave e Ambient Occlusion por vértice |
+| Renderização volumétrica | Raymarching DDA em GPU sobre BrickMap esparso global (`GlobalBrickMap` + `GlobalRaymarchPass`) em um único draw call |
+| LOD de longo alcance | `FarFieldStreamer` com amostragem por `stride` para estender a distância de visão em mundos densos |
+| Simulação de fluidos | Autômato celular 3D (`FluidCellularAutomata`) com gravidade, escoamento em encostas, equalização hidrostática, estado de repouso (*sleeping cells*) e reações entre fluidos |
+| Iluminação volumétrica | Flood fill BFS em dois canais de 4 bits (0 a 15): Sky Light e Block Light, com costura assíncrona entre chunks e recálculo incremental |
+| Física cinemática | Passo fixo desacoplado da taxa de renderização, colisão AABB por eixo, atrito configurável por bloco e trava de borda ao agachar (*sneak*) |
+| Escala paramétrica | Resolução configurável por mundo via `voxelsPerBlock` (de blocos de 1 m³ até subvoxels de poucos centímetros) |
+| Extensibilidade | Registros tipados de blocos, entidades, dimensões, comandos (`CommandRegistry`), geradores procedurais e plugins (`EnginePlugin`) |
 
 ---
 
 ## Arquitetura de Módulos
 
-O repositório impõe uma barreira arquitetural estrita verificada em CI (`npm run check:boundary`). O núcleo em `engine/` é totalmente independente e agnóstico a qualquer jogo ou demonstração específica contida em `examples/`.
+O repositório impõe uma fronteira estrita entre o núcleo em `engine/` e as aplicações em `examples/`, validada estaticamente via `npm run check:boundary`.
 
 ```
-engine/                     @voxel/engine (Pacote do motor)
-  ├── index.ts              Ponto de entrada na Main Thread (VoxelEngine)
-  ├── worker.ts             Ponto de entrada do Engine Worker (@voxel/engine/worker)
-  ├── chunk-worker.ts       Ponto de entrada do Chunk Worker (@voxel/engine/chunk-worker)
-  ├── core/                 Orquestração de viewport, canvas, eventos e bridge de workers
-  ├── world/                ProceduralWorld, geradores, chunks carregados e costura de bordas
-  ├── chunk/                Chunk, ChunkManager, ChunkGeometry (Greedy/Naive Meshing)
-  ├── render/               VoxelRaymarch, pipeline de materiais, shaders GLSL e uniforms
-  ├── physics/              AABB, raycast de precisão, FluidCellularAutomata e colisão
-  ├── player/               PlayerPhysics (cinemática 20Hz), controles e câmera
-  ├── blocks/               BlockRegistry (metadados, opacidade, luminosidade e fluidos)
+engine/                     Núcleo da engine (@voxel/engine)
+  ├── index.ts              Entrada da Main Thread (VoxelEngine)
+  ├── worker.ts             Entrada do Engine Worker (@voxel/engine/worker)
+  ├── chunk-worker.ts       Entrada do Chunk Worker (@voxel/engine/chunk-worker)
+  ├── blocks/               BlockRegistry (propriedades físicas, opacidade, luz e fluidos)
+  ├── camera/               Controladores e rigs de câmera
+  ├── chunk/                ChunkData e ChunkGeometry (Greedy Meshing)
+  ├── core/                 VoxelEngine, GameLoop, EventEmitter e FrameProfiler
+  ├── dimension/            DimensionRegistry e parâmetros de atmosfera e gravidade
+  ├── effects/              VoxelParticles e emissores
+  ├── entities/             Entity, EntityManager e EntityRegistry
+  ├── physics/              AABBPhysics, VoxelRaycaster, FluidCellularAutomata e WaterSimulator
+  ├── player/               Player, PlayerInteraction e HeadlessControls
+  ├── render/               ShaderPipeline, PostProcessor, ShadowMap e brickmap/ (DDA GPU)
   ├── runtime/              EngineRuntime, ChunkRuntime e CommandRegistry
-  ├── dimension/            DimensionManager, parâmetros gravitacionais e atmosfera
-  ├── effects/              VoxelParticles e gerenciamento de emissores
-  └── types.ts              Contratos, opções de inicialização e interfaces TypeScript
+  ├── utils/                Utilitários determinísticos (RNG)
+  ├── wasm/                 Módulos WebAssembly auxiliares
+  ├── world/                ProceduralWorld, LightEngine, WorkerPool, FarFieldStreamer e generation/
+  └── types.ts              Contratos e interfaces TypeScript
 
-examples/                   Aplicações de exemplo construídas sobre a engine
-  ├── tiny-voxels/          Micro-voxels (16 vx/bloco), raymarch DDA em GPU e cachoeiras vivas
-  └── game/                 Jogo voxel completo com múltiplas dimensões e multiplayer via WS
+examples/                   Aplicações construídas sobre a API pública da engine
+  ├── game/                 Jogo voxel completo com múltiplas dimensões e multiplayer via WebSocket
+  ├── geo-voxels/           Exploração topográfica 1:1 a partir do OpenStreetMap e elevação real
+  └── tiny-voxels/          Micro-voxels de 4 cm (25 vx/m) com BrickMap global e escultura esférica
 ```
 
-### Pipeline de Execução Multi-Threaded
+### Topologia de Threads
 
 ```mermaid
 flowchart LR
-    %% Subgraph 1: Main Thread
-    subgraph MT ["🖥️ Main Thread · 60/144+ FPS"]
+    subgraph MT ["Main Thread"]
         direction TB
-        VE["<b>VoxelEngine</b><br/><small>Orquestrador da Viewport</small>"]
-        Canvas["<b>Canvas WebGL</b><br/><small>Renderização Three.js</small>"]
-        Input["<b>Input Controller</b><br/><small>Pointer Lock · Teclado · Mouse</small>"]
-        HUD["<b>DOM / Overlay</b><br/><small>HUD · Chat · Menus</small>"]
+        VE["VoxelEngine"]
+        Canvas["Canvas WebGL"]
+        Input["Input Controller"]
+        HUD["DOM / HUD"]
 
         Input --> VE
         VE --> Canvas
         VE --> HUD
     end
 
-    %% Subgraph 2: Engine Worker
-    subgraph EW ["⚙️ Engine Worker · 20 Hz Fixo"]
+    subgraph EW ["Engine Worker"]
         direction TB
-        ER["<b>EngineRuntime</b><br/><small>Loop de Simulação</small>"]
-        PW["<b>ProceduralWorld</b><br/><small>Chunks Ativos & Streaming</small>"]
-        PP["<b>PlayerPhysics</b><br/><small>Cinemática & AABB Sneak</small>"]
-        FCA["<b>FluidCellularAutomata</b><br/><small>Fluidos 3D & Reações</small>"]
-        Plugins["<b>Plugin System</b><br/><small>EngineContext & Comandos</small>"]
+        ER["EngineRuntime"]
+        PW["ProceduralWorld"]
+        PP["Player / AABBPhysics"]
+        FCA["FluidCellularAutomata"]
+        Plugins["Plugins / Commands"]
 
         ER --> PW
         ER --> PP
@@ -98,80 +121,64 @@ flowchart LR
         ER --> Plugins
     end
 
-    %% Subgraph 3: Chunk Worker
-    subgraph CW ["🧱 Chunk Worker · Background Task"]
+    subgraph CW ["Chunk Worker Pool"]
         direction TB
-        CR["<b>ChunkRuntime</b><br/><small>Gerenciador de Tarefas</small>"]
-        WG["<b>WorldGenerator</b><br/><small>Ruído 3D Simplex & Biomas</small>"]
-        Light["<b>Light Engine</b><br/><small>3D Flood Fill (0-15)</small>"]
-        Mesher["<b>ChunkGeometry</b><br/><small>Greedy Mesher / DDA 3D</small>"]
+        CR["ChunkRuntime"]
+        WG["WorldGenerator"]
+        Light["LightEngine (BFS 0-15)"]
+        Mesher["ChunkGeometry / Volume"]
 
         CR --> WG
         WG --> Light
         Light --> Mesher
     end
 
-    %% Conexões entre Threads
-    VE <== "<b>postMessage</b><br/><i>Inputs, Câmera & Raycast</i>" ==> ER
-    ER <== "<b>Zero-Copy Transferable</b><br/><i>Float32Array Buffers</i>" ==> CR
-    ER -. "<b>Upload GPU</b><br/><i>Malhas & Texturas 3D</i>" .-> Canvas
-
-    %% Estilização Moderna
-    classDef mainThread fill:#0f172a,stroke:#38bdf8,stroke-width:2px,color:#f8fafc;
-    classDef engineWorker fill:#1e1b4b,stroke:#a855f7,stroke-width:2px,color:#f8fafc;
-    classDef chunkWorker fill:#064e3b,stroke:#34d399,stroke-width:2px,color:#f8fafc;
-
-    class VE,Canvas,Input,HUD mainThread;
-    class ER,PW,PP,FCA,Plugins engineWorker;
-    class CR,WG,Light,Mesher chunkWorker;
+    VE <-->|"postMessage (input, stats)"| ER
+    ER <-->|"Transferable ArrayBuffer"| CR
+    ER -.->|"OffscreenCanvas / GPU"| Canvas
 ```
 
 ---
 
-## Como Utilizar a Engine
+## Guia de Integração
 
-### 1. Inicializando na Main Thread
-
-No script da página principal:
+### 1. Inicialização na Main Thread
 
 ```ts
 import { VoxelEngine } from '@voxel/engine';
 
-const engine = new VoxelEngine({
-  canvas: document.getElementById('renderCanvas') as HTMLCanvasElement,
-  // Fábrica para criar o worker que executa o loop da engine:
-  createWorker: () => new Worker(
-    new URL('./workers/engine.worker.ts', import.meta.url),
-    { type: 'module' }
-  )
-});
+const canvas = document.querySelector('canvas') as HTMLCanvasElement;
+const worker = new Worker(
+  new URL('./workers/engine.worker.ts', import.meta.url),
+  { type: 'module' }
+);
 
-await engine.init();
+const engine = new VoxelEngine({ canvas, worker });
+engine.on('stats', (stats) => {
+  // Telemetria de quadro, chunks e memoria
+});
+engine.start();
 ```
 
-### 2. Configurando o Engine Worker
-
-No arquivo `engine.worker.ts`:
+### 2. Configuração do Engine Worker
 
 ```ts
-import { runEngineWorker, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
+import { runEngineWorker, type EnginePlugin } from '@voxel/engine/worker';
 
-// Plugin customizado para lógica do seu projeto
 const meuPlugin: EnginePlugin = {
   name: 'meu-plugin',
-  setup(ctx: EngineContext) {
+  setup(ctx) {
     ctx.commands.register(['/ping'], () => {
-      ctx.emitToMain('chat:message', { text: 'pong!' });
+      ctx.emitToMain('chat:message', { text: 'pong' });
     });
 
     ctx.on('fixedUpdate', ({ deltaMs }) => {
-      // Executado a cada tick físico fixo (20 Hz)
+      // Executado a cada passo fixo de simulacao
     });
   }
 };
 
 runEngineWorker({
-  // Fábrica para instanciar workers de processamento pesado de chunks
   createChunkWorker: () => new Worker(
     new URL('./chunk.worker.ts', import.meta.url),
     { type: 'module' }
@@ -179,15 +186,12 @@ runEngineWorker({
   plugins: [meuPlugin],
   world: {
     chunkSize: 32,
-    voxelsPerBlock: 1, // 1 = voxel padrão, 16 = minivoxels
-    fluidSimulation: 'cellular_automata'
+    voxelsPerBlock: 1
   }
 });
 ```
 
-### 3. Registrando Blocos e Gerador no Chunk Worker
-
-No arquivo `chunk.worker.ts`:
+### 3. Registro de Blocos e Gerador no Chunk Worker
 
 ```ts
 import {
@@ -198,26 +202,6 @@ import {
   type WorldGenerator
 } from '@voxel/engine/chunk-worker';
 
-// Registra tipos de blocos
-blockRegistry.register({
-  id: 1,
-  name: 'Pedra',
-  color: 0x7A7D84,
-  solid: true,
-  opaque: true
-});
-
-blockRegistry.register({
-  id: 2,
-  name: 'Água Cristalina',
-  color: 0x3388CC,
-  solid: false,
-  fluid: true,
-  transparent: true,
-  lightOpacity: 2
-});
-
-// Registra um gerador de mundo procedural
 class MeuGerador implements WorldGenerator {
   public readonly id = 'meu_gerador';
 
@@ -227,113 +211,79 @@ class MeuGerador implements WorldGenerator {
       for (let z = startZ; z < endZ; z++) {
         const height = Math.floor(ctx.simplex.noise(x * 0.02, z * 0.02) * 10) + 16;
         for (let y = startY; y < endY; y++) {
-          if (y <= height) {
-            ctx.setBlock(x, y, z, 1);
-          } else if (y <= 14) {
-            ctx.setBlock(x, y, z, 2);
-          }
+          if (y <= height) ctx.setBlock(x, y, z, 1);
+          else if (y <= 14) ctx.setBlock(x, y, z, 2);
         }
       }
     }
   }
 }
 
-worldGeneratorRegistry.register(new MeuGerador());
-runChunkWorker();
+runChunkWorker({
+  setup() {
+    blockRegistry.register({ id: 1, name: 'Pedra', color: 0x7A7D84, solid: true, opaque: true });
+    blockRegistry.register({ id: 2, name: 'Água', color: 0x3388CC, solid: false, fluid: true, transparent: true });
+    worldGeneratorRegistry.register(new MeuGerador());
+  }
+});
 ```
 
----
-
-## Módulos Centrais da Engine
-
-### 1. `FluidCellularAutomata` (Simulação de Fluidos em Partículas)
-Localização: `engine/physics/FluidCellularAutomata.ts`
-
-Simulador tridimensional por autômato celular baseado em conservação física:
-- **Fluxo por Gravidade**: Fluido desloca-se verticalmente para baixo no espaço contíguo passável.
-- **Cascata em Encostas**: Queda diagonal ao deslizar por rampas, bordas e desfiladeiros.
-- **Espalhamento Hidrostático**: Nivelamento horizontal acionado exclusivamente sob pressão de coluna de voxels superiores ou bordas de penhasco (*ledges*).
-- **Repouso Otimizado (*Sleep State*)**: Células estáveis são removidas do conjunto ativo; grandes corpos d'água estáticos possuem custo zero de processamento.
-- **Termoquímica Dinâmica**: Reação exotérmica instantânea entre materiais aquosos e magmáticos (geração de Basalto com ejeção de partículas de vapor).
-- **Nascentes Naturais (`WaterSpring`)**: Emissão periódica contínua em fontes abertas, sustentando cascatas e cachoeiras vivas sem risco de transbordamento.
-
-### 2. `VoxelRaymarch` (Renderização Volumétrica em GPU)
-Localização: `engine/render/VoxelRaymarch.ts`
-
-Pipeline de raymarching em fragment shader para representação de voxels em alta resolução:
-- Renderiza volumes armazenados em texturas 3D (`Data3DTexture`) sem gerar vértices na CPU.
-- **Hierarchical DDA (BrickMap)**: Pula caixas delimitadoras de blocos vazios (*empty space skipping*), reduzindo passos de amostragem por raio em até 6x em terrenos abertos.
-- Ideal para mundos com micro-relevo escavável onde a contagem de quads poligonais inviabilizaria o pipeline tradicional.
-
-### 3. `ChunkGeometry` (Greedy Meshing e Otimização Geométrica)
-Localização: `engine/chunk/ChunkGeometry.ts`
-
-Síntese poligonal para renderização clássica em GPU:
-- Varredura de oclusão bidimensional descartando faces cegas entre blocos sólidos.
-- Fusão de retângulos coplanares contíguos de mesmo material e mesmo estado de iluminação.
-- Geração simultânea de normais, cores por vértice, coordenadas UV e atributos de *Ambient Occlusion*.
-
-### 4. `PlayerPhysics` (Cinemática e Controle de Jogador)
-Localização: `engine/player/PlayerPhysics.ts`
-
-Motor cinemático fiel aos padrões de precisão:
-- Resolução de colisões AABB contínuas em caixas de 0.6 × 1.8 blocos.
-- Diferenciação de atrito em superfícies terrestres, aquáticas e viscosas.
-- Suporte a agachamento com trava em bordas (*sneak*), prevenindo quedas acidentais em desníveis.
+Para documentação detalhada de cada etapa, consulte o manual completo em https://voxel-engine-js.vercel.app/docs/.
 
 ---
 
-## Exemplos Inclusos
+## Subsistemas Centrais
 
-O repositório disponibiliza implementações completas demonstrando as capacidades da engine em diferentes configurações:
+- **Simulação de Fluidos (`engine/physics/FluidCellularAutomata.ts`)**: Autômato celular conservativo em grade 3D com fluxo gravitacional, escoamento diagonal em encostas, equalização hidrostática horizontal, hibernação de células em repouso (*sleeping cells*), reações entre fluidos (ex.: água e lava formando basalto) e nascentes contínuas.
+- **BrickMap e Raymarching em GPU (`engine/render/brickmap/`)**: Estrutura esparsa global composta por grade de indireção e atlas de bricks `8x8x8` (`GlobalBrickMap` e `GlobalRaymarchPass`). Apenas bricks heterogêneos ocupam espaço no atlas; regiões uniformes (ar ou rocha maciça) são representadas por uma única entrada na grade.
+- **Greedy Meshing (`engine/chunk/ChunkGeometry.ts`)**: Varredura em fatias 2D com descarte de faces internas entre blocos opacos, fusão de quads coplanares de mesmo material e estado de luz, e cálculo de normais, UVs e Ambient Occlusion por vértice.
+- **Física e Colisão (`engine/physics/AABBPhysics.ts`, `engine/player/Player.ts`)**: Resolução de colisões AABB por eixo em passo fixo, atrito configurável por superfície, movimentação em fluidos e trava de borda ao agachar (*sneak*).
 
-1. **`examples/tiny-voxels` (Minivoxels & Raymarching DDA)**:
-   - Resolução fina de 16 minivoxels por bloco (escala de 6.25 cm).
-   - Renderização por GPU Raymarching volumétrico e Greedy Meshing alternáveis.
-   - Autômato celular de fluidos integrado com cachoeiras naturais ativas.
-   - Geração procedural volumétrica com 5 biomas ricos (*Picos Alpinos*, *Santuário de Sakura*, *Cânions de Terracota*, *Bosque de Outono* e *Vales Fluviais*).
-   - Ferramentas de escultura esférica contínua com brocas de raio ajustável.
+---
 
-2. **`examples/game` (Jogo Voxel Completo & Multiplayer)**:
-   - Resolução de bloco clássico de 1m³.
-   - Sistema multi-dimensional (*Overworld*, *Nether*, *Lunar*, *Volcanic*, *Cavern*).
-   - Ciclo dinâmico de dia/noite e sistema climático (chuva, neve, tempestade com raios e tornados físicos).
-   - Sincronização de jogadores e modificações de blocos em tempo real via WebSocket.
+## Aplicações de Referência
+
+1. **[`examples/game`](https://voxel-engine-js.vercel.app/)** — Aplicação principal em escala de 1 m³ por bloco, com múltiplas dimensões (*Overworld*, *Aether*, *Nether*, *Volcanic*, *Cavern*, *Lunar*), ciclo dia/noite, sistema climático e multiplayer via WebSocket.
+2. **[`examples/tiny-voxels`](https://voxel-engine-js.vercel.app/examples/tiny-voxels/)** — Mundo procedural em voxels de 4 cm (25 voxels/m), renderizado por raymarching em BrickMap global em um único draw call, com anel de LOD distante (`FarFieldStreamer`) e ferramentas de escultura esférica. Ver [examples/tiny-voxels/README.md](examples/tiny-voxels/README.md).
+3. **[`examples/geo-voxels`](https://voxel-engine-js.vercel.app/examples/geo-voxels/)** — Exploração de mapas reais em escala 1:1 (1 bloco = 1 metro) gerados a partir de dados do OpenStreetMap e Modelos Digitais de Elevação. Ver [examples/geo-voxels/README.md](examples/geo-voxels/README.md).
 
 ---
 
 ## Desenvolvimento Local
 
 ### Pré-requisitos
-- **Node.js** (v18 ou superior)
-- **npm** (incluso com Node)
+
+- Node.js 18 ou superior
+- npm
 
 ### Comandos
 
 ```bash
-# Instalar dependências
+# Instalar dependencias
 npm install
 
-# Iniciar servidor local de desenvolvimento (Vite)
+# Iniciar servidor de desenvolvimento (Vite)
+# A aplicacao principal sobe em http://localhost:5173/
+# A documentacao local fica disponivel em http://localhost:5173/docs/
 npm run dev
 
-# Validação completa de qualidade (TypeScript + Checagem de Fronteira de Engine + Shared Chunks)
+# Checagem de tipos, fronteira da engine e escrita em chunks compartilhados
 npm run check
 
-# Compilação para produção
+# Build de producao
 npm run build
 
-# Pré-visualização do build de produção
+# Pre-visualizacao do build
 npm run preview
 ```
 
 ### Scripts de Validação
 
-- `npm run check:boundary`: Garante que o diretório `engine/` não importe nenhum arquivo de `examples/` ou código externo ao motor.
-- `npm run check:shared`: Valida a integridade da política de Copy-on-Write em buffers de chunks compartilhados.
+- `npm run check:boundary`: Verifica que nenhum arquivo dentro de `engine/` importa código de `examples/`.
+- `npm run check:shared`: Valida a política de Copy-on-Write em buffers de chunks compartilhados.
 
 ---
 
 ## Licença
 
-Distribuído sob licença MIT. Consulte o arquivo `LICENSE` para mais detalhes.
+Distribuído sob licença MIT. Consulte o arquivo [LICENSE](LICENSE).

@@ -34,7 +34,7 @@
         <div class="chat-input-container">
           <input type="text" class="chat-input" placeholder="Digite um comando (/help, /volcano, /dim aether)..." spellcheck="false" />
           <button type="button" id="chat-send-btn" class="chat-btn chat-send-btn" title="Enviar">Enviar</button>
-          <button type="button" id="chat-close-btn" class="chat-btn chat-close-btn" title="Fechar">✕</button>
+          <button type="button" id="chat-close-btn" class="chat-btn chat-close-btn" title="Fechar">×</button>
         </div>
       </div>
 
@@ -44,13 +44,12 @@
         <div class="inventory-panel">
           <div class="inventory-header">
             <div class="inventory-title">
-              <span class="inv-icon">📦</span>
               <span>Inventário de Blocos</span>
             </div>
             <div class="inventory-search-box">
-              <input type="text" id="inventory-search" placeholder="🔍 Buscar bloco..." autocomplete="off" spellcheck="false" />
+              <input type="text" id="inventory-search" placeholder="Buscar bloco..." autocomplete="off" spellcheck="false" />
             </div>
-            <button type="button" id="inventory-close-btn" class="inventory-close-btn" title="Fechar (E / Esc)">✕</button>
+            <button type="button" id="inventory-close-btn" class="inventory-close-btn" title="Fechar (E / Esc)">×</button>
           </div>
 
           <div class="inventory-categories">
@@ -69,7 +68,7 @@
 
           <div class="inventory-footer">
             <div class="inv-footer-hint">
-              <span>💡 Dica: Clique em um bloco para equipar no slot ativo, ou use as teclas <strong>1-9</strong> ao passar o mouse</span>
+              <span>Clique em um bloco para equipar no slot ativo, ou pressione <strong>1-9</strong> com o cursor sobre o bloco</span>
             </div>
             <div class="inventory-hotbar-preview-wrapper">
               <span class="inv-hotbar-title">Barra Rápida (1-9)</span>
@@ -92,7 +91,12 @@
           </svg>
         </button>
         <button id="mobile-btn-inventory" class="mobile-top-btn" type="button" aria-label="Abrir Inventário" title="Abrir Inventário">
-          <span style="font-size: 19px; line-height: 1;">🎒</span>
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7"></rect>
+            <rect x="14" y="3" width="7" height="7"></rect>
+            <rect x="14" y="14" width="7" height="7"></rect>
+            <rect x="3" y="14" width="7" height="7"></rect>
+          </svg>
         </button>
         <button id="mobile-btn-pause" class="mobile-top-btn" type="button" aria-label="Pausar / Menu" title="Pausar / Menu">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor">
@@ -118,11 +122,9 @@
       <div id="mobile-right-controls">
         <div class="mobile-actions-row">
           <button id="btn-mobile-break" class="mobile-btn mobile-btn-break" type="button" aria-label="Quebrar Bloco">
-            <span class="mobile-btn-icon">⛏️</span>
             <span class="mobile-btn-label">Quebrar</span>
           </button>
           <button id="btn-mobile-place" class="mobile-btn mobile-btn-place" type="button" aria-label="Colocar Bloco">
-            <span class="mobile-btn-icon">🧱</span>
             <span class="mobile-btn-label">Colocar</span>
           </button>
         </div>

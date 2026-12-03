@@ -11,14 +11,53 @@ export function registerCoreCommands(ctx: EngineContext): void {
     if (startEmitted) return;
     startEmitted = true;
     ctx.emit('start');
+  }, { hidden: true });
+
+  commands.register(['/help', '/ajuda'], (args, ctx) => {
+    const query = args[0];
+    if (query) {
+      const entry = ctx.commands.getEntry(query);
+      if (!entry || entry.hidden) {
+        ctx.emitToMain('chat:message', { text: `Comando desconhecido: ${query}. Use /help para listar todos.` });
+        return;
+      }
+      const header = entry.usage ? `${entry.name} ${entry.usage}` : entry.name;
+      const aliases = entry.aliases.length > 0 ? ` (aliases: ${entry.aliases.join(', ')})` : '';
+      const desc = entry.description ? ` - ${entry.description}` : '';
+      ctx.emitToMain('chat:message', { text: `${header}${aliases}${desc}` });
+      return;
+    }
+
+    const visible = ctx.commands.entries()
+      .filter((e) => !e.hidden)
+      .sort((a, b) => a.name.localeCompare(b.name));
+
+    const formatted = visible.map((e) => {
+      const aliasSuffix = e.aliases.length > 0 ? ` (${e.aliases.join(', ')})` : '';
+      return `${e.name}${aliasSuffix}`;
+    });
+
+    ctx.emitToMain('chat:message', {
+      text: `Comandos disponiveis (${visible.length}):\n${formatted.join(', ')}\nUse /help <comando> para ver uso e detalhes.`
+    });
+  }, {
+    usage: '[comando]',
+    description: 'Lista todos os comandos disponiveis ou exibe detalhes de um comando.'
   });
 
   commands.register('/time', (args, { world }) => {
     world.setTime(args[0] || 'noon');
+  }, {
+    usage: '<dawn|noon|sunset|night|0-24000>',
+    description: 'Define o horario do dia.'
   });
 
-  commands.register('/fly', (_args, { player }) => player?.setMode('debug'));
-  commands.register('/walk', (_args, { player }) => player?.setMode('normal'));
+  commands.register('/fly', (_args, { player }) => player?.setMode('debug'), {
+    description: 'Ativa voo livre (sem colisao).'
+  });
+  commands.register('/walk', (_args, { player }) => player?.setMode('normal'), {
+    description: 'Ativa modo normal com gravidade e colisao.'
+  });
 
   // `/shaders on|off` liga o conjunto; `/shaders <preset>` escolhe quanto custa.
   commands.register('/shaders', (args, ctx) => {
@@ -33,6 +72,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
       return;
     }
     ctx.setShadersEnabled(false);
+  }, {
+    usage: '[on|off|low|medium|high|ultra]',
+    description: 'Alterna shaders ou seleciona preset de qualidade.'
   });
 
   commands.register(['/tonemap'], (args, ctx) => {
@@ -40,6 +82,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
     if (curve === 'aces' || curve === 'agx' || curve === 'hable' || curve === 'reinhard') {
       ctx.cinematicPass.setTonemap(curve);
     }
+  }, {
+    usage: '<aces|agx|hable|reinhard>',
+    description: 'Define a curva de tonemapping.'
   });
 
   // Granulado de filme: desligado por padrao, `/grain 0.015` e um acabamento discreto.
@@ -58,29 +103,44 @@ export function registerCoreCommands(ctx: EngineContext): void {
     }
     const res = parseInt(arg, 10);
     if (!isNaN(res)) ctx.world.setShadows(true, { resolution: res });
+  }, {
+    usage: '[on|off|<resolucao>]',
+    description: 'Liga/desliga sombras direcionais ou ajusta resolucao do shadow map.'
   });
 
   // Passo de quantizacao da direcao da luz, em graus. 0 = segue o sol continuamente (default).
   commands.register('/shadowstep', (args, ctx) => {
     const val = parseFloat(args[0]);
     if (!isNaN(val)) ctx.world.setShadows(true, { angleStepDegrees: val });
+  }, {
+    usage: '<graus>',
+    description: 'Define passo de quantizacao angular da sombra.'
   });
 
   // Quantizacao da posicao da camera de sombra na grade de texels (default off).
   commands.register('/shadowsnap', (args, ctx) => {
     const val = args[0]?.toLowerCase();
     ctx.world.setShadows(true, { snapToTexel: val === 'on' || val === '1' || val === 'true' });
+  }, {
+    usage: '<on|off>',
+    description: 'Ativa/desativa snap da camera de sombra na grade de texels.'
   });
 
   // Largura da penumbra. 0 = sombra dura, 0.06 = default, 0.2 = bem difusa.
   commands.register('/shadowsoft', (args, ctx) => {
     const val = parseFloat(args[0]);
     if (!isNaN(val)) ctx.world.setShadows(true, { softness: val });
+  }, {
+    usage: '<valor>',
+    description: 'Define a suavizacao (penumbra) das sombras.'
   });
 
   commands.register(['/temperature', '/temp'], (args, ctx) => {
     const val = parseFloat(args[0]);
     if (!isNaN(val)) ctx.cinematicPass.setTemperature(val);
+  }, {
+    usage: '<-1..1>',
+    description: 'Ajusta o balanco de temperatura de cor global.'
   });
 
   commands.register('/grain', (args, ctx) => {
@@ -95,12 +155,18 @@ export function registerCoreCommands(ctx: EngineContext): void {
     }
     const val = parseFloat(arg);
     if (!isNaN(val)) ctx.cinematicPass.setGrain(val);
+  }, {
+    usage: '[on|off|<intensidade>]',
+    description: 'Controla o granulado de filme.'
   });
 
   commands.register('/exposure', (args, ctx) => {
     const day = parseFloat(args[0]);
     const night = parseFloat(args[1]);
     if (!isNaN(day)) ctx.cinematicPass.setExposure(day, isNaN(night) ? undefined : night);
+  }, {
+    usage: '<dia> [noite]',
+    description: 'Define a exposicao de camera para dia e noite.'
   });
 
   commands.register('/ssao', (args, ctx) => {
@@ -114,6 +180,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
         ctx.shaders.ssao.enabled = val > 0;
       }
     }
+  }, {
+    usage: '[on|off|<intensidade>]',
+    description: 'Controla oclusao de ambiente em espaco de tela (SSAO).'
   });
 
   commands.register(['/godrays', '/volumetric'], (args, ctx) => {
@@ -127,6 +196,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
         ctx.shaders.volumetric.enabled = val > 0;
       }
     }
+  }, {
+    usage: '[on|off|<forca>]',
+    description: 'Controla raios volumetricos de luz.'
   });
 
   commands.register(['/postfx', '/cinematic'], (args, ctx) => {
@@ -135,6 +207,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
     } else {
       ctx.cinematicPass.enabled = args[0].toLowerCase() === 'on';
     }
+  }, {
+    usage: '[on|off]',
+    description: 'Alterna o passe de pos-processamento cinematico.'
   });
 
   commands.register('/bloom', (args, ctx) => {
@@ -149,6 +224,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
       ctx.cinematicPass.setBloom(0.085);
       ctx.shaders.bloom.enabled = true;
     }
+  }, {
+    usage: '<on|off|valor>',
+    description: 'Controla a intensidade do bloom.'
   });
 
   commands.register('/vignette', (args, ctx) => {
@@ -161,6 +239,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
     } else if (args[0].toLowerCase() === 'on') {
       ctx.cinematicPass.setVignette(0.26);
     }
+  }, {
+    usage: '<on|off|valor>',
+    description: 'Controla a intensidade da vinheta.'
   });
 
   /**
@@ -184,15 +265,23 @@ export function registerCoreCommands(ctx: EngineContext): void {
       `${st.farChunks} chunks | luzes ${st.activeLights} | ` +
       `VRAM ${(st.gpuBytes / 1048576).toFixed(0)} MB`
     );
+  }, {
+    description: 'Exibe estatisticas de uso do atlas BrickMap no console.'
   });
 
   commands.register('/wireframe', (args, { world }) => {
     world.toggleWireframe(args[0] === 'on' ? true : args[0] === 'off' ? false : undefined);
+  }, {
+    usage: '[on|off]',
+    description: 'Alterna exibicao em wireframe.'
   });
 
   commands.register(['/bobbing', '/balanco'], (args, { player }) => {
     if (!player) return;
     player.viewBobbing = args[0] === 'on' ? true : args[0] === 'off' ? false : !player.viewBobbing;
+  }, {
+    usage: '[on|off]',
+    description: 'Alterna o balanco de camera ao caminhar.'
   });
 
   commands.register('/tp', (args, { player }) => {
@@ -206,15 +295,23 @@ export function registerCoreCommands(ctx: EngineContext): void {
         args[4] !== undefined ? parseFloat(args[4]) : undefined
       );
     }
+  }, {
+    usage: '<x> <y> <z> [yaw] [pitch]',
+    description: 'Teleporta o jogador para coordenadas especificas.'
   });
 
-  commands.register('/spawn', (_args, ctx) => ctx.teleportToSpawn());
+  commands.register('/spawn', (_args, ctx) => ctx.teleportToSpawn(), {
+    description: 'Teleporta o jogador para o ponto inicial.'
+  });
 
   commands.register('/regen', (args, ctx) => {
     ctx.started = true;
     const worldType = args[0];
     ctx.world.reset(worldType ? { worldType } : undefined);
     ctx.teleportToSpawn();
+  }, {
+    usage: '[tipo]',
+    description: 'Regenera o mundo atual ou carrega outro tipo de mundo.'
   });
 
   commands.register('/set', (args, { world, player }) => {
@@ -228,6 +325,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
     } else if (args[0] === 'player' && args[1] === 'gravity' && args[2]) {
       player?.setGravity(parseFloat(args[2]));
     }
+  }, {
+    usage: '<chunk height N | render distance N | player gravity N>',
+    description: 'Ajusta parametros de chunk, distancia de visao ou gravidade.'
   });
 
   commands.register('/fluid', (args, ctx) => {
@@ -263,6 +363,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
         text: `💧 Fluidos: modo=${ctx.world.fluidMode} | células ativas=${ctx.world.fluidCA.activeCount}`
       });
     }
+  }, {
+    usage: '[on|off|ca|scalar|clear|wake [raio]]',
+    description: 'Controla a simulacao de fluidos.'
   });
 }
 

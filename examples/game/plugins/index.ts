@@ -7,6 +7,17 @@ import { wildlifePlugin } from './wildlife';
 import { blockParticlesPlugin } from './blockParticles';
 import { networkPlugin } from './network';
 
+const menuPlugin: EnginePlugin = {
+  name: 'menu',
+  setup(ctx) {
+    ctx.commands.register('/menu', () => {
+      ctx.emitToMain('ui:openMenu', {});
+    }, {
+      description: 'Abre o menu principal.'
+    });
+  }
+};
+
 /** Order matters: plugins receive `fixedUpdate` in this order. */
 export const gamePlugins: EnginePlugin[] = [
   dimensionsPlugin,
@@ -15,6 +26,7 @@ export const gamePlugins: EnginePlugin[] = [
   volcanoPlugin,
   wildlifePlugin,
   blockParticlesPlugin,
-  networkPlugin
+  networkPlugin,
+  menuPlugin
 ];
 

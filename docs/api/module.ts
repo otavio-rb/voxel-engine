@@ -380,7 +380,7 @@ function moduleBody(module: ApiModule): string {
         <h1>${module.name}</h1>
         <span class="kind">${KIND_LABEL[module.kind]}</span>
       </div>
-      <a class="api-module-file" href="https://github.com/voxel/engine/blob/main/${module.file}" target="_blank" rel="noreferrer">
+      <a class="api-module-file" href="https://github.com/otavio-rb/voxel-engine/blob/main/${module.file}" target="_blank" rel="noreferrer">
         <span class="material-symbols-outlined">code</span>${module.file}
       </a>
     </header>

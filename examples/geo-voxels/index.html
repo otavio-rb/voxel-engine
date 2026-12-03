@@ -116,13 +116,12 @@
           <!-- Cabeçalho do Inventário -->
           <div class="inventory-header">
             <div class="inventory-title">
-              <span class="inv-icon">🧱</span>
               <span>Catálogo de Blocos</span>
             </div>
             <div class="inventory-search-box">
               <input type="text" id="inventory-search" placeholder="Buscar bloco..." autocomplete="off" />
             </div>
-            <button id="inventory-close-btn" class="inventory-close-btn" title="Fechar (E ou ESC)">✕</button>
+            <button id="inventory-close-btn" class="inventory-close-btn" title="Fechar (E ou ESC)">×</button>
           </div>
 
           <!-- Abas de Categorias -->
@@ -143,10 +142,10 @@
           <!-- Rodapé do Inventário: Prévia sincronizada da Hotbar -->
           <div class="inventory-footer">
             <div class="inv-footer-hint">
-              💡 <strong>Clique</strong> em um bloco para equipar no slot ativo ou pressione <strong>1–9</strong> passando o mouse sobre o bloco.
+              <strong>Clique</strong> em um bloco para equipar no slot ativo ou pressione <strong>1-9</strong> com o cursor sobre o bloco.
             </div>
             <div class="inventory-hotbar-preview-wrapper">
-              <div class="inv-hotbar-title">Equipado na Hotbar (Slots 1 – 9)</div>
+              <div class="inv-hotbar-title">Barra Rápida (1-9)</div>
               <div id="inventory-hotbar-preview" class="inventory-hotbar-preview"></div>
             </div>
           </div>
@@ -158,7 +157,7 @@
         <div class="chat-input-container">
           <input class="chat-input" type="text" placeholder="Digite /help para comandos..." />
           <button id="chat-send-btn" class="chat-btn chat-send-btn" type="button" title="Enviar comando (Enter)">Enviar</button>
-          <button id="chat-close-btn" class="chat-btn chat-close-btn" type="button" title="Fechar chat (ESC)">✕</button>
+          <button id="chat-close-btn" class="chat-btn chat-close-btn" type="button" title="Fechar chat (ESC)">×</button>
         </div>
       </div>
 
@@ -194,17 +193,15 @@
         <div id="mobile-right-controls">
           <div class="mobile-actions-row">
             <button id="btn-mobile-break" class="mobile-btn mobile-btn-break" type="button">
-              <span class="mobile-btn-icon">⛏</span>
               <span class="mobile-btn-label">Quebrar</span>
             </button>
             <button id="btn-mobile-place" class="mobile-btn mobile-btn-place" type="button">
-              <span class="mobile-btn-icon">🧱</span>
               <span class="mobile-btn-label">Colocar</span>
             </button>
           </div>
           <div class="mobile-movement-row">
             <button id="btn-mobile-down" class="mobile-btn mobile-btn-sub" type="button" aria-label="Descer">▼ Descer</button>
-            <button id="btn-mobile-fly" class="mobile-btn mobile-btn-sub" type="button" aria-label="Alternar Voo">🕊 Voo</button>
+            <button id="btn-mobile-fly" class="mobile-btn mobile-btn-sub" type="button" aria-label="Alternar Voo">Voo</button>
             <button id="btn-mobile-jump" class="mobile-btn mobile-btn-jump" type="button" aria-label="Pular">▲ Pular</button>
           </div>
         </div>
