@@ -2497,6 +2497,12 @@ export default class ProceduralWorld extends Group {
     const reach = this.raymarchReach();
     u.uFogNear.value = Math.min(this.opaqueMaterial.uniforms.uFogNear.value, reach * 0.55);
     u.uFogFar.value = Math.min(this.opaqueMaterial.uniforms.uFogFar.value, reach);
+    const dome = this.sky.domeUniforms;
+    u.uFogToSky.value = this.isUnderwater ? 0 : 1;
+    u.uSkyDay.value.copy(dome.uDayColor.value);
+    u.uSkyNight.value.copy(dome.uNightColor.value);
+    u.uSkyHorizon.value.copy(dome.uHorizonColor.value);
+    u.uSkySunHeight.value = dome.uSunHeight.value;
 
     // A janela anda em passo de CHUNK, nao de brick. Em passo de brick a caixa de um chunk
     // poderia cruzar a emenda do toro, e o upload de um chunk deixaria de caber num unico

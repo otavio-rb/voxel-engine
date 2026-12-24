@@ -17,6 +17,7 @@ import {
 import { blockRegistry } from '../../blocks/BlockRegistry';
 import { AIR_TEXEL, BRICK, type GlobalBrickMap } from './GlobalBrickMap';
 import { MAX_ACTIVE_LIGHTS, type EmissiveLightField } from './EmissiveLightField';
+import { SKY_DOME_RADIUS, SKY_GRADIENT_GLSL } from '../../world/Sky';
 
 /**
  * Paleta indexada por id de bloco: RGB e a cor, A e a emissao (0 a 1).
@@ -99,6 +100,12 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   uniform float uFogNear;
   uniform float uFogFar;
+  /** 1: a nevoa termina na cor do domo de ceu; 0: em uSkyColor (debaixo d'agua). */
+  uniform float uFogToSky;
+  uniform vec3 uSkyDay;
+  uniform vec3 uSkyNight;
+  uniform vec3 uSkyHorizon;
+  uniform float uSkySunHeight;
   uniform float uVoxelGrain;
   uniform float uVoxelEdge;
   uniform float uVoxelEdgeFade;
@@ -110,6 +117,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform int uMaxBrickSteps;
   uniform float uDebugSteps;
 
+  ${SKY_GRADIENT_GLSL}
 
   const uint AIR = ${AIR_TEXEL}u;
   const uint TAG_UNIFORM = 0x80000000u;
@@ -426,6 +434,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     // Sem acerto, o pixel pertence ao ceu: deixa o Sky desenhar por baixo.
     if (!hit.valid) discard;
 
+    // Totalmente na nevoa o pixel ja E o ceu: deixa o domo desenhar, com sol e estrelas.
+    float fog = smoothstep(uFogNear, uFogFar, hit.t);
+    if (uFogToSky > 0.5 && fog > 0.998) discard;
+
     vec3 worldHit = ro + rd * hit.t;
     vec4 clip = uViewProjection * vec4(worldHit, 1.0);
     gl_FragDepth = clamp((clip.z / clip.w) * 0.5 + 0.5, 0.0, 1.0);
@@ -525,8 +537,11 @@ const FRAGMENT_SHADER = /* glsl */ `
       shaded *= 1.0 - uVoxelEdge * line * fade;
     }
 
-    float fog = smoothstep(uFogNear, uFogFar, hit.t);
-    pc_fragColor = vec4(mix(shaded, uSkyColor, fog), 1.0);
+    // Mesma direcao que o domo usa (posicao no domo, nao a do raio), senao as cores nao casam.
+    vec3 fogColor = uFogToSky > 0.5
+      ? skyGradient(normalize(ro + rd * ${SKY_DOME_RADIUS.toFixed(1)}), uSkyDay, uSkyNight, uSkyHorizon, uSkySunHeight)
+      : uSkyColor;
+    pc_fragColor = vec4(mix(shaded, fogColor, fog), 1.0);
   }
 `;
 
@@ -601,6 +616,11 @@ export class GlobalRaymarchPass {
 
         uFogNear: { value: 96 * s },
         uFogFar: { value: 200 * s },
+        uFogToSky: { value: 1 },
+        uSkyDay: { value: new Color(0x87ceeb) },
+        uSkyNight: { value: new Color(0x050510) },
+        uSkyHorizon: { value: new Color(0xffa07a) },
+        uSkySunHeight: { value: 1 },
         uVoxelGrain: { value: options.voxelGrain },
         uVoxelEdge: { value: options.voxelEdge },
         uVoxelEdgeFade: { value: options.voxelEdgeFadeBlocks * s },
