@@ -160,6 +160,9 @@ export interface ProceduralWorldOptions extends WorldConfig {
 /** Como `editSphere` trata cada voxel da esfera. */
 export type SphereEditMode = 'destroy' | 'fill' | 'paint';
 
+/** Jobs de terreno que cada worker pode ter na fila. Dois ticks de trabalho, no caso mais leve. */
+const REQUESTS_PER_WORKER = 4;
+
 /** Teto por tick da copia de chunks novos para as texturas do brickmap. */
 const PUBLISH_BUDGET_MS = 2.5;
 
@@ -191,6 +194,8 @@ interface LoadedChunk extends LightChunk {
   sharedWater?: boolean;
   /** `light` e compartilhado; idem. */
   sharedLight?: boolean;
+  /** Saiu do alcance e espera em `unloadQueue`. */
+  unloadQueued?: boolean;
   /** Raymarch: esta em `publishQueue`. */
   publishQueued?: boolean;
   /** Raymarch: classificacao vinda do worker. Some ao publicar, e na primeira escrita. */
@@ -603,14 +608,19 @@ export default class ProceduralWorld extends Group {
   public profiler: FrameProfiler | null = null;
 
   /**
-   * Chunks gerados esperando costura de luz, e chunks pedidos esperando despacho.
+   * Chunks gerados esperando costura de luz, chunks fora de alcance esperando descarga, e o
+   * cursor dos que falta pedir.
    *
-   * Os dois existiam como rajada sem orcamento: a costura rodava no callback de chegada do
+   * Isso existia como rajada sem orcamento: a costura rodava no callback de chegada do
    * chunk, e `updateChunks` despachava TODOS os chunks desejados de uma vez (na primeira vez,
    * mais de mil). Ambos na thread que renderiza.
    */
   private readonly stitchQueue: Array<{ key: string; presumedSky: boolean }> = [];
-  private readonly requestQueue: string[] = [];
+  private readonly unloadQueue: LoadedChunk[] = [];
+  /** O que se quer em volta da camera (ver `offsetsFor`), e ate onde ja foi pedido. */
+  private requestOffsets: Int16Array = new Int16Array(0);
+  private requestCursor = 0;
+  private offsetsId = '';
 
   readonly params: WorldParams = {
     seed: Math.floor(Math.random() * 100_000),
@@ -1581,19 +1591,21 @@ export default class ProceduralWorld extends Group {
     }
     this.profiler?.add('luz:costura', performance.now() - stitchStart);
 
+    const unloadStart = performance.now();
+    // Num teletransporte o mundo inteiro sai de uma vez, e o novo so aparece depois disso.
+    this.drainUnloadQueue(this.unloadQueue.length > 3000 ? 8.0 : 2.0);
+    this.profiler?.add('chunk:descarga', performance.now() - unloadStart);
+
     if (this.chunkRenderer === 'raymarch') {
       const publishStart = performance.now();
-      this.drainPublishQueue(PUBLISH_BUDGET_MS);
+      // Depois da descarga, e so com ela em dia: os dois podem disputar o mesmo texel.
+      if (this.unloadQueue.length === 0) this.drainPublishQueue(PUBLISH_BUDGET_MS);
       this.profiler?.add('chunk:publicar', performance.now() - publishStart);
     }
 
     // 0b. Despacho de geracao, tambem com orcamento.
     const requestStart = performance.now();
-    const requestLimit = this.chunkRenderer === 'raymarch' ? 5.0 : 2.0;
-    while (this.requestQueue.length > 0 && (performance.now() - requestStart) < requestLimit) {
-      const key = this.requestQueue.pop()!;   // a fila esta ordenada do mais longe para o mais perto
-      if (!this.loadedChunks.has(key) && !this.pendingChunks.has(key)) this.requestChunk(key);
-    }
+    this.pumpRequests(1.5);
     this.profiler?.add('chunk:pedido', performance.now() - requestStart);
 
     // 1. Process chunk meshes (from async rebuilds)
@@ -2259,41 +2271,20 @@ export default class ProceduralWorld extends Group {
     if (!force && cx === this.lastPlayerChunkX && cy === this.lastPlayerChunkY && cz === this.lastPlayerChunkZ) return;
     this.lastPlayerChunkX = cx; this.lastPlayerChunkY = cy; this.lastPlayerChunkZ = cz;
     
-    const desired = new Set<string>();
-    const radiusSq = this.renderDistance * this.renderDistance;
-    
-    // Dynamic vertical range around player position (supporting deep underground downwards)
-    const minCy = Math.max(this.chunkYMin, cy - this.verticalRenderDistanceDown);
-    const maxCy = Math.min(this.chunkYMax, cy + this.verticalRenderDistance);
 
-    for (let dx = -this.renderDistance; dx <= this.renderDistance; dx++) {
-      for (let dz = -this.renderDistance; dz <= this.renderDistance; dz++) {
-        if (dx * dx + dz * dz > radiusSq) continue;
-        
-        // A) Deep Dynamic Layer (Dynamic Vertical Load from player point)
-        for (let targetCy = minCy; targetCy <= maxCy; targetCy++) {
-          desired.add(this.chunkKey((cx + dx) * this.chunkSize, targetCy * this.chunkSize, (cz + dz) * this.chunkSize));
-        }
-        
-        // B) Surface Pinning Layer (Permanent view of terrain near the surface)
-        if (this.surfacePinRange && cy >= -2) {
-          for (let baseCy = this.surfacePinRange[0]; baseCy <= this.surfacePinRange[1]; baseCy++) {
-            desired.add(this.chunkKey((cx + dx) * this.chunkSize, baseCy * this.chunkSize, (cz + dz) * this.chunkSize));
-          }
-        }
+    // Quem saiu do alcance vai para uma fila, drenada com orcamento no `tick`.
+    for (const chunk of this.loadedChunks.values()) {
+      if (!chunk.unloadQueued && !this.isDesiredChunk(chunk)) {
+        chunk.unloadQueued = true;
+        this.unloadQueue.push(chunk);
       }
     }
-    
-    const toUnload: string[] = [];
-    for (const key of this.loadedChunks.keys()) {
-      if (!desired.has(key)) toUnload.push(key);
+
+    // Sao poucos: `pumpRequests` so despacha o que os workers vencem em alguns quadros.
+    for (const key of this.pendingChunks) {
+      if (!this.isDesiredNumeric(key)) { this.pool.cancel(key); this.pendingChunks.delete(key); }
     }
-    for (const key of toUnload) this.unloadChunk(key);
-    
-    for (const key of Array.from(this.pendingChunks)) {
-      if (!desired.has(key)) { this.pool.cancel(key); this.pendingChunks.delete(key); }
-    }
-    
+
     // Chunks que cruzaram a fronteira de um anel precisam de uma malha nova no novo passo.
     if (this.lodRings.length > 0) {
       for (const [key, chunk] of this.loadedChunks) {
@@ -2303,15 +2294,79 @@ export default class ProceduralWorld extends Group {
       }
     }
 
-    // Mais perto primeiro, e drenado com orcamento em `tick`: despachar tudo de uma vez era
-    // uma rajada de mais de mil jobs numa unica volta do laco de render.
-    this.requestQueue.length = 0;
-    for (const k of desired) {
-      if (!this.loadedChunks.has(k) && !this.pendingChunks.has(k)) this.requestQueue.push(k);
+    this.requestOffsets = this.offsetsFor(cy);
+    this.requestCursor = 0;
+  }
+
+  /**
+   * Deslocamentos `(dx, dy, dz)` em chunks de tudo que se quer em volta do chunk da camera, do
+   * mais perto para o mais longe.
+   *
+   * A lista nao depende de onde a camera esta em X e Z, e em Y so quando ha camada de superficie
+   * fixa. Por isso ela e montada e ordenada uma vez e percorrida por um cursor: montar um
+   * `Set` com as 23 mil chaves e ordenar o que faltava, a cada chunk atravessado, chegou a
+   * 99 ms num quadro so.
+   */
+  private offsetsFor(cy: number): Int16Array {
+    const pin = cy >= -2 ? this.surfacePinRange : null;
+    const id = `${this.renderDistance}_${pin ? cy : 'livre'}`;
+    if (id === this.offsetsId) return this.requestOffsets;
+    this.offsetsId = id;
+
+    const levels = new Set<number>();
+    for (let dy = -this.verticalRenderDistanceDown; dy <= this.verticalRenderDistance; dy++) levels.add(dy);
+    if (pin) for (let level = pin[0]; level <= pin[1]; level++) levels.add(level - cy);
+
+    const R = this.renderDistance;
+    const found: Array<[number, number, number]> = [];
+    for (let dx = -R; dx <= R; dx++) {
+      for (let dz = -R; dz <= R; dz++) {
+        if (dx * dx + dz * dz > R * R) continue;
+        for (const dy of levels) found.push([dx, dy, dz]);
+      }
     }
-    this.requestQueue.sort(
-      (a, b) => this.keyDistanceNumeric(b, cx, cy, cz) - this.keyDistanceNumeric(a, cx, cy, cz)
-    );
+    found.sort((a, b) =>
+      (a[0] * a[0] + a[1] * a[1] + a[2] * a[2]) - (b[0] * b[0] + b[1] * b[1] + b[2] * b[2]));
+    return Int16Array.from(found.flat());
+  }
+
+  /**
+   * Pede aos workers os proximos chunks que faltam, do mais perto para o mais longe.
+   *
+   * So mantem na fila do pool o bastante para ninguem ficar ocioso entre dois ticks. O resto
+   * espera no cursor, que nao custa nada para descartar quando a camera muda de lugar.
+   */
+  private pumpRequests(budgetMs: number): void {
+    const { total, queued } = this.pool.getStats();
+    let room = total * REQUESTS_PER_WORKER - queued;
+    if (room <= 0) return;
+
+    const start = performance.now();
+    const offsets = this.requestOffsets;
+    const s = this.chunkSize;
+    let i = this.requestCursor;
+    for (; i < offsets.length && room > 0; i += 3) {
+      if (i % 768 === 0 && performance.now() - start >= budgetMs) break;
+      const cy = this.lastPlayerChunkY + offsets[i + 1];
+      if (!this.isDesiredLevel(cy)) continue;
+      const key = this.chunkKey(
+        (this.lastPlayerChunkX + offsets[i]) * s, cy * s, (this.lastPlayerChunkZ + offsets[i + 2]) * s);
+      if (this.loadedChunks.has(key) || this.pendingChunks.has(key)) continue;
+      this.requestChunk(key);
+      room--;
+    }
+    this.requestCursor = i;
+  }
+
+  /** Descarrega o que saiu do alcance. Quem voltou a ser desejado enquanto esperava, fica. */
+  private drainUnloadQueue(budgetMs: number): void {
+    const start = performance.now();
+    while (this.unloadQueue.length > 0) {
+      const chunk = this.unloadQueue.pop()!;
+      chunk.unloadQueued = false;
+      if (this.loadedChunks.get(chunk.key) === chunk && !this.isDesiredChunk(chunk)) this.unloadChunk(chunk.key);
+      if (performance.now() - start >= budgetMs) break;
+    }
   }
 
   private requestChunk(key: string): void {
@@ -2412,7 +2467,8 @@ export default class ProceduralWorld extends Group {
   }
 
   private onChunkReady(response: WorkerResponse): void {
-    this.pendingChunks.delete(response.chunkKey);
+    // Pedido cancelado enquanto o worker ja trabalhava nele: ninguem espera o resultado.
+    if (!this.pendingChunks.delete(response.chunkKey)) return;
     if (!this.loadedChunks.has(response.chunkKey)) {
         const chunk: LoadedChunk = {
             key: response.chunkKey,
@@ -3026,16 +3082,28 @@ export default class ProceduralWorld extends Group {
     return (kx - cx) ** 2 + (ky - cy) ** 2 + (kz - cz) ** 2;
   }
 
+  private isDesiredLevel(cy: number): boolean {
+    return cy >= this.chunkYMin && cy <= this.chunkYMax;
+  }
+
+  private isDesiredChunk({ data }: LoadedChunk): boolean {
+    const s = this.chunkSize;
+    return this.isDesiredAt(data.startX / s, data.startY / s, data.startZ / s, 1.0);
+  }
+
   private isDesiredNumeric(key: string, margin = 1.0): boolean {
     const [startX, startY, startZ] = this.decodeKey(key);
     const kx = Math.floor(startX / this.chunkSize);
     const ky = Math.floor(startY / this.chunkSize);
     const kz = Math.floor(startZ / this.chunkSize);
-    
+    return this.isDesiredAt(kx, ky, kz, margin);
+  }
+
+  private isDesiredAt(kx: number, ky: number, kz: number, margin: number): boolean {
     // Fora da faixa vertical CONFIGURADA do mundo. Estava fixo em -32..8, os limites do
     // mundo classico de chunks de 16: num mundo com outra faixa (o tiny-voxels vai de -8 a
     // 49) isso recusava a superficie inteira.
-    if (ky < this.chunkYMin || ky > this.chunkYMax) return false;
+    if (!this.isDesiredLevel(ky)) return false;
 
     const dx = kx - this.lastPlayerChunkX;
     const dy = ky - this.lastPlayerChunkY;
