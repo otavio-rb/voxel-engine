@@ -1516,6 +1516,8 @@ export default class ProceduralWorld extends Group {
       }
     }
 
+    // Com o relogio parado o ceu ainda precisa seguir a camera (delta 0 nao avanca a hora).
+    if (this.isTimePaused) this.sky.tick(this.camera, 0);
     if (!this.isTimePaused) {
         this.sky.tick(this.camera, delta);
         this.elapsedTime += delta / 1000;
