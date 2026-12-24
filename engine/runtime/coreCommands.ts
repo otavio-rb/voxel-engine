@@ -307,7 +307,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
       `[brickmap] proximo ${st.slotsUsed}/${st.totalSlots} (${pct(st.slotsUsed, st.totalSlots)}), ` +
       `pico ${st.peakSlotsUsed}, falhas ${st.allocFailures} | ` +
       `distante ${st.farSlotsUsed}/${st.farTotalSlots} (${pct(st.farSlotsUsed, st.farTotalSlots)}), ` +
-      `${st.farChunks} chunks | luzes ${st.activeLights} | ` +
+      `${st.farChunks} chunks, falhas ${st.farAllocFailures} | luzes ${st.activeLights} | ` +
       `VRAM ${(st.gpuBytes / 1048576).toFixed(0)} MB`
     );
   }, {

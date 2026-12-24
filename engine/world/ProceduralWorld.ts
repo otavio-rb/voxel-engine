@@ -2696,6 +2696,7 @@ export default class ProceduralWorld extends Group {
     slotsUsed: number; totalSlots: number; peakSlotsUsed: number;
     allocFailures: number; gpuBytes: number; activeLights: number;
     farSlotsUsed: number; farTotalSlots: number; farChunks: number;
+    farAllocFailures: number;
   } | null {
     if (!this.brickMap) return null;
     return {
@@ -2707,7 +2708,8 @@ export default class ProceduralWorld extends Group {
       activeLights: this.lightField?.activeCount ?? 0,
       farSlotsUsed: this.farBrickMap?.slotsUsed ?? 0,
       farTotalSlots: this.farBrickMap?.totalSlots ?? 0,
-      farChunks: this.farStreamer?.loadedCount ?? 0
+      farChunks: this.farStreamer?.loadedCount ?? 0,
+      farAllocFailures: this.farBrickMap?.allocFailures ?? 0
     };
   }
   private asyncRebuild(key: string, chunk: LoadedChunk): void {
