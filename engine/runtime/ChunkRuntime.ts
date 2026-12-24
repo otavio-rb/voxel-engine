@@ -5,6 +5,7 @@ import { ChunkDataResult, ChunkJobData, WorkerResponse, ChunkBorders, ChunkLight
 import { blockRegistry } from '../blocks/BlockRegistry';
 import RNG from '../utils/rng';
 import { LightEngine } from '../world/LightEngine';
+import { LIGHT_RADIUS_BLOCKS, clusterLights, findSprings, packBricks } from '../render/brickmap/brickFormat';
 
 let lightEngine: LightEngine | null = null;
 
@@ -100,6 +101,14 @@ function handleJob(job: ChunkJobData): void {
     // joga-la fora la custava 96 KB de lixo por chunk uniforme.
     if (shareable) chunkDataResult.blocks = new Int16Array(0);
   }
+  const springs = job.findSprings && !shareable ? findSprings(chunkDataResult.blocks) : null;
+  const scan = job.voxelsOnly && !shareable;
+  const bricks = scan ? packBricks(chunkDataResult.blocks, job.size) : undefined;
+  const lights = scan
+    ? clusterLights(
+        chunkDataResult.blocks, job.size, job.startX, job.startY, job.startZ,
+        LIGHT_RADIUS_BLOCKS * (job.voxelsPerBlock ?? 1))
+    : null;
   const dry = job.voxelsOnly === true && uniformValue(chunkDataResult.waterLevels) === 0;
   if (dry) chunkDataResult.waterLevels = new Uint8Array(0);
 
@@ -113,6 +122,9 @@ function handleJob(job: ChunkJobData): void {
     uniform:      shareable ? uniform! : undefined,
     uniformLight: shareable && uniformLight !== null ? uniformLight : undefined,
     dry: dry || undefined,
+    bricks,
+    lights:  lights ?? undefined,
+    springs: springs ?? undefined,
   };
 
   // Transfer the ArrayBuffers instead of copying them (zero-copy).
@@ -122,6 +134,7 @@ function handleJob(job: ChunkJobData): void {
   ];
   for (const slice of Object.values(borders)) transferables.push(slice.buffer as ArrayBuffer);
 
+  if (bricks) transferables.push(bricks.tags.buffer as ArrayBuffer, bricks.texels.buffer as ArrayBuffer);
   if (light) transferables.push(light.buffer as ArrayBuffer);
 
   if (geometry) {

@@ -40,7 +40,8 @@ import { EntityManager } from '../entities/EntityManager';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
 import { LightChunk, LightEngine } from './LightEngine';
-import { BRICK, GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
+import { BRICK, type ClusterLight, type PackedBricks } from '../render/brickmap/brickFormat';
+import { GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
 import { GlobalRaymarchPass } from '../render/brickmap/GlobalRaymarchPass';
 
@@ -159,6 +160,9 @@ export interface ProceduralWorldOptions extends WorldConfig {
 /** Como `editSphere` trata cada voxel da esfera. */
 export type SphereEditMode = 'destroy' | 'fill' | 'paint';
 
+/** Teto por tick da copia de chunks novos para as texturas do brickmap. */
+const PUBLISH_BUDGET_MS = 2.5;
+
 /** Luz de todo chunk do raymarch, que nao usa o `LightEngine`: ver `queueLightEdit`. */
 const NO_LIGHT = new Uint8Array(0);
 
@@ -187,6 +191,11 @@ interface LoadedChunk extends LightChunk {
   sharedWater?: boolean;
   /** `light` e compartilhado; idem. */
   sharedLight?: boolean;
+  /** Raymarch: esta em `publishQueue`. */
+  publishQueued?: boolean;
+  /** Raymarch: classificacao vinda do worker. Some ao publicar, e na primeira escrita. */
+  bricks?: PackedBricks;
+  clusterLights?: ClusterLight[];
   /** Raymarch: o chunk ja foi publicado no brickmap global (e precisa ser retirado no unload). */
   inBrickMap?: boolean;
   /** Passo de LOD da malha atual (1 = resolucao cheia); undefined enquanto nao houver malha. */
@@ -532,13 +541,14 @@ export default class ProceduralWorld extends Group {
   private readonly lightField: EmissiveLightField | null = null;
   private readonly raymarchPass: GlobalRaymarchPass | null = null;
   /**
-   * Chunks que chegaram antes do renderer existir.
+   * Chunks carregados que ainda nao foram copiados para as texturas.
    *
-   * O `GpuTexture3D` so pode subir dados depois que o three criou o objeto WebGL, e isso
-   * exige o renderer -- que o mundo so recebe em `attachRenderer`. Sem esta fila, todo chunk
-   * carregado no primeiro instante virava um buraco permanente no mundo.
+   * Existe por dois motivos. Dez chunks podem chegar no mesmo quadro, e copiar todos na hora
+   * era uma travada. E o `GpuTexture3D` so aceita dados depois que o mundo recebe o renderer
+   * em `attachRenderer`: sem a fila, o que carregasse antes disso virava um buraco permanente.
    */
-  private readonly pendingBrickUploads: LoadedChunk[] = [];
+  private readonly publishQueue: LoadedChunk[] = [];
+  private publishQueueSorted = true;
 
   /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
   public raymarchDebugSteps = false;
@@ -1571,6 +1581,12 @@ export default class ProceduralWorld extends Group {
     }
     this.profiler?.add('luz:costura', performance.now() - stitchStart);
 
+    if (this.chunkRenderer === 'raymarch') {
+      const publishStart = performance.now();
+      this.drainPublishQueue(PUBLISH_BUDGET_MS);
+      this.profiler?.add('chunk:publicar', performance.now() - publishStart);
+    }
+
     // 0b. Despacho de geracao, tambem com orcamento.
     const requestStart = performance.now();
     const requestLimit = this.chunkRenderer === 'raymarch' ? 5.0 : 2.0;
@@ -2311,6 +2327,7 @@ export default class ProceduralWorld extends Group {
         neighbourBorderBlocks: {}, // Na criacao inicial nao precisa de bordas (buildMesh=false)
         computeLight: this.chunkRenderer !== 'raymarch',
         voxelsOnly: this.chunkRenderer === 'raymarch',
+        findSprings: this.fluidMode === 'cellular_automata',
         presumeSky: this.presumesSky(startY),
         buildMesh: false, // We only want terrain data first!
         greedyMeshing: this.greedyMeshing
@@ -2355,6 +2372,9 @@ export default class ProceduralWorld extends Group {
    * em todo chunk uniforme do mesmo valor no mundo.
    */
   private materializeBlocks(chunk: LoadedChunk): void {
+    // Quem chama vai escrever: a classificacao que o worker mandou deixa de valer.
+    chunk.bricks = undefined;
+    chunk.clusterLights = undefined;
     if (!chunk.sharedBlocks) return;
     chunk.sharedBlocks = false;
     chunk.data.blocks = new Int16Array(chunk.data.blocks);
@@ -2437,14 +2457,17 @@ export default class ProceduralWorld extends Group {
         this.loadedChunks.set(response.chunkKey, chunk);
 
         // Escaneia fluidos naturais gerados no chunk para simulação por autômato celular
-        if (this.fluidCA && this.fluidMode === 'cellular_automata' && !chunk.sharedBlocks) {
-          this.fluidCA.scanChunk(chunk.data);
+        if (response.springs && this.fluidMode === 'cellular_automata') {
+          const { startX, startY, startZ } = chunk.data;
+          this.fluidCA.addChunkSprings(startX, startY, startZ, response.springs);
         }
 
         if (this.chunkRenderer === 'raymarch') {
-          // No raymarch, a textura 3D e o shader cuidam da iluminacao em tempo real.
-          // Desenha instantaneamente sem atraso na fila de costura de luz!
-          this.publishChunk(chunk);
+          // Sem costura de luz: a iluminacao e do shader. Falta so a copia para as texturas,
+          // que tem orcamento por quadro (ver `drainPublishQueue`).
+          chunk.bricks = response.bricks;
+          chunk.clusterLights = response.lights;
+          this.queuePublish(chunk);
           return;
         }
 
@@ -2575,13 +2598,13 @@ export default class ProceduralWorld extends Group {
     if (!brickMap) return;
 
     if (!brickMap.isAttached) {
-      // Ainda sem renderer. Ver `pendingBrickUploads`.
-      if (!chunk.inBrickMap) {
-        chunk.inBrickMap = true;
-        this.pendingBrickUploads.push(chunk);
-      }
+      this.queuePublish(chunk);
       return;
     }
+    chunk.publishQueued = false;
+    const { bricks, clusterLights: lights } = chunk;
+    chunk.bricks = undefined;
+    chunk.clusterLights = undefined;
 
     const { startX, startY, startZ, blocks } = chunk.data;
 
@@ -2594,8 +2617,15 @@ export default class ProceduralWorld extends Group {
       return;
     }
 
-    brickMap.uploadChunk(chunk.key, startX, startY, startZ, blocks);
-    this.lightField?.scanChunk(chunk.key, startX, startY, startZ, blocks, this.chunkSize);
+    if (chunk.sharedBlocks) {
+      // Solido uniforme: nenhum voxel exposto, logo nenhuma luz.
+      brickMap.uploadUniformChunk(chunk.key, startX, startY, startZ, blocks[0]);
+      this.lightField?.removeChunk(chunk.key);
+    } else {
+      brickMap.uploadChunk(chunk.key, startX, startY, startZ, blocks, bricks);
+      if (bricks) this.lightField?.setChunk(chunk.key, lights);
+      else this.lightField?.scanChunk(chunk.key, startX, startY, startZ, blocks, this.chunkSize);
+    }
     chunk.inBrickMap = true;
 
     if (!chunk.readyNotified) {
@@ -2606,7 +2636,40 @@ export default class ProceduralWorld extends Group {
     }
   }
 
+  private queuePublish(chunk: LoadedChunk): void {
+    if (chunk.publishQueued) return;
+    chunk.publishQueued = true;
+    this.publishQueue.push(chunk);
+    this.publishQueueSorted = false;
+  }
+
+  /**
+   * Copia para as texturas o que couber em `budgetMs`, do mais perto para o mais longe.
+   *
+   * Chunk descarregado, ou ja publicado por uma edicao enquanto esperava, sai com
+   * `publishQueued` falso e e so pulado.
+   */
+  private drainPublishQueue(budgetMs: number): void {
+    const queue = this.publishQueue;
+    if (queue.length === 0 || !this.brickMap?.isAttached) return;
+    const start = performance.now();
+    if (!this.publishQueueSorted) {
+      const { x, y, z } = this.camera.position;
+      const half = this.chunkSize / 2;
+      const distance = ({ data }: LoadedChunk) =>
+        (data.startX + half - x) ** 2 + (data.startY + half - y) ** 2 + (data.startZ + half - z) ** 2;
+      queue.sort((a, b) => distance(b) - distance(a));
+      this.publishQueueSorted = true;
+    }
+    while (queue.length > 0) {
+      const chunk = queue.pop()!;
+      if (chunk.publishQueued) this.publishChunk(chunk);
+      if (performance.now() - start >= budgetMs) break;
+    }
+  }
+
   private unpublishChunk(chunk: LoadedChunk): void {
+    chunk.publishQueued = false;
     if (!chunk.inBrickMap) return;
     const { startX, startY, startZ } = chunk.data;
     this.brickMap?.removeChunk(chunk.key, startX, startY, startZ);
@@ -2615,7 +2678,7 @@ export default class ProceduralWorld extends Group {
   }
 
   /**
-   * Entrega o renderer ao caminho de raymarch e drena o que chegou antes dele.
+   * Entrega o renderer ao caminho de raymarch. O que chegou antes dele sai da fila no `tick`.
    *
    * O mundo e construido antes do primeiro quadro, mas as texturas do brickmap so podem
    * existir depois que o three tem um contexto WebGL. O runtime chama isto uma vez.
@@ -2627,12 +2690,6 @@ export default class ProceduralWorld extends Group {
     this.brickMap.assertWindowCoversView(
       this.renderDistance, this.verticalRenderDistanceDown, this.verticalRenderDistance
     );
-
-    const queued = this.pendingBrickUploads.splice(0, this.pendingBrickUploads.length);
-    for (const chunk of queued) {
-      chunk.inBrickMap = false;
-      this.publishChunk(chunk);
-    }
   }
 
   /** Numeros do brickmap para o relatorio de memoria e para o HUD de depuracao. */

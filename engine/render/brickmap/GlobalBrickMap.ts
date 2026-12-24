@@ -1,20 +1,9 @@
 import type { WebGLRenderer } from 'three';
 import { GpuTexture3D } from './GpuTexture3D';
-
-/** Lado de um brick, em voxels. 8^3 = 512 voxels por brick. */
-export const BRICK = 8;
-const BRICK_VOXELS = BRICK * BRICK * BRICK;
-
-/** Como -1 (ar, em Int16Array) aparece ao ler o mesmo buffer como Uint8. */
-export const AIR_TEXEL = 255;
-
-/* Tags do texel de indirecao (32 bits). Ver `publishBrick`. */
-/** Brick 100% ar: o raio pula 8 voxels num passo e nunca toca o atlas. */
-const TAG_EMPTY = 0x00000000;
-/** Brick 100% solido e de um unico bloco: colide na face de entrada, sem micro-DDA. */
-const TAG_UNIFORM = 0x80000000;
-/** Brick misto: os bits baixos indexam o slot no atlas. */
-const TAG_MIXED = 0x40000000;
+import {
+  AIR_TEXEL, BRICK, BRICK_VOXELS, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_UNIFORM,
+  packBricks, readBrick, type PackedBricks
+} from './brickFormat';
 
 export interface GlobalBrickMapOptions {
   /** Lado do chunk, em voxels. Precisa ser multiplo de BRICK. */
@@ -93,6 +82,7 @@ export class GlobalBrickMap {
   /** Buffers de staging reusados: zero alocacao por chunk no caminho quente. */
   private readonly brickStaging = new Uint8Array(BRICK_VOXELS);
   private readonly chunkIndirStaging: Uint32Array;
+  private readonly uniformTags: PackedBricks;
   private readonly oneTexel = new Uint32Array(1);
 
   /** Alto-da-agua de uso do atlas, para o relatorio de memoria e para detectar pressao. */
@@ -132,6 +122,7 @@ export class GlobalBrickMap {
     this.freeCount = slots;
 
     this.chunkIndirStaging = new Uint32Array(this.chunkBricks ** 3);
+    this.uniformTags = { tags: new Uint32Array(this.chunkBricks ** 3), texels: new Uint8Array(0) };
   }
 
   public get totalSlots(): number {
@@ -194,11 +185,14 @@ export class GlobalBrickMap {
    *
    * Reusa os slots que o chunk ja detinha: um chunk reconstruido nao devolve e repede 64
    * slots, o que fragmentaria a pilha livre a cada edicao.
+   *
+   * `packed` e a classificacao feita no worker; sem ela (edicao), sai daqui mesmo.
    */
   public uploadChunk(
     key: string,
     startX: number, startY: number, startZ: number,
-    blocks: Int16Array
+    blocks: ArrayLike<number>,
+    packed: PackedBricks = packBricks(blocks, this.chunkSize)
   ): void {
     if (!this.isAttached) return;
 
@@ -214,12 +208,20 @@ export class GlobalBrickMap {
     }
 
     const indir = this.chunkIndirStaging;
+    if (packed.texels.length > 0) this.atlas.bindForWrites();
 
     for (let lbz = 0; lbz < cb; lbz++) {
       for (let lby = 0; lby < cb; lby++) {
         for (let lbx = 0; lbx < cb; lbx++) {
           const local = (lbz * cb + lby) * cb + lbx;
-          const value = this.publishBrick(blocks, lbx, lby, lbz, slots, local);
+          const tag = packed.tags[local];
+          let value = tag;
+          if ((tag & TAG_MIXED) !== 0) {
+            const at = (tag & SLOT_MASK) * BRICK_VOXELS;
+            value = this.storeMixed(packed.texels.subarray(at, at + BRICK_VOXELS), slots, local);
+          } else {
+            this.releaseSlot(slots, local);
+          }
 
           // A staging segue o layout da textura: x rapido, depois y, depois z.
           indir[local] = value;
@@ -241,57 +243,21 @@ export class GlobalBrickMap {
     if (used > this.peakSlotsUsed) this.peakSlotsUsed = used;
   }
 
+  /** Publica um chunk inteiro de um unico bloco solido: nenhum slot, so a indirecao. */
+  public uploadUniformChunk(
+    key: string,
+    startX: number, startY: number, startZ: number,
+    id: number
+  ): void {
+    this.uniformTags.tags.fill((TAG_UNIFORM | (id & 0xff)) >>> 0);
+    this.uploadChunk(key, startX, startY, startZ, [], this.uniformTags);
+  }
+
   /**
-   * Classifica um brick do chunk e, se for misto, sobe os 512 ids para o atlas.
-   * Devolve o texel de indirecao que o representa.
+   * Guarda um brick misto no atlas, reusando o slot dele se houver, e devolve o texel de
+   * indirecao. Quem chama ja ligou o atlas com `bindForWrites`.
    */
-  private publishBrick(
-    blocks: Int16Array,
-    lbx: number, lby: number, lbz: number,
-    slots: Int32Array, local: number
-  ): number {
-    const s = this.chunkSize;
-    const x0 = lbx * BRICK;
-    const y0 = lby * BRICK;
-    const z0 = lbz * BRICK;
-
-    const staging = this.brickStaging;
-    let airCount = 0;
-    let firstId = -1;
-    let uniform = true;
-    let w = 0;
-
-    for (let vz = 0; vz < BRICK; vz++) {
-      const zBase = (z0 + vz) * s;
-      for (let vy = 0; vy < BRICK; vy++) {
-        // `blocks` e indexado [y][z][x]; o atlas e [z][y][x]. A conversao e aqui,
-        // uma vez por voxel na carga, e nao no shader a cada passo do DDA.
-        const rowBase = (y0 + vy) * s * s + zBase + x0;
-        for (let vx = 0; vx < BRICK; vx++) {
-          const b = blocks[rowBase + vx];
-          if (b < 0) {
-            airCount++;
-            uniform = false;
-            staging[w++] = AIR_TEXEL;
-          } else {
-            if (firstId === -1) firstId = b;
-            else if (firstId !== b) uniform = false;
-            staging[w++] = b;
-          }
-        }
-      }
-    }
-
-    if (airCount === BRICK_VOXELS) {
-      this.releaseSlot(slots, local);
-      return TAG_EMPTY;
-    }
-
-    if (uniform) {
-      this.releaseSlot(slots, local);
-      return TAG_UNIFORM | (firstId & 0xff);
-    }
-
+  private storeMixed(texels: Uint8Array, slots: Int32Array, local: number): number {
     let slot = slots[local];
     if (slot < 0) {
       slot = this.acquireSlot();
@@ -299,15 +265,16 @@ export class GlobalBrickMap {
         // Atlas cheio. Degradar para solido uniforme e melhor que para ar: um buraco no
         // terreno deixa o jogador cair pelo mundo, uma mancha de pedra so fica feia.
         this.allocFailures++;
-        return TAG_UNIFORM | ((firstId < 0 ? 0 : firstId) & 0xff);
+        const solid = texels.find((id) => id !== AIR_TEXEL) ?? 0;
+        return (TAG_UNIFORM | solid) >>> 0;
       }
       slots[local] = slot;
     }
 
-    this.atlas.writeBox(
+    this.atlas.put(
       this.slotOriginX(slot), this.slotOriginY(slot), this.slotOriginZ(slot),
       BRICK, BRICK, BRICK,
-      staging
+      texels
     );
     return TAG_MIXED | slot;
   }
@@ -366,7 +333,7 @@ export class GlobalBrickMap {
   public touchVoxel(
     key: string,
     startX: number, startY: number, startZ: number,
-    blocks: Int16Array,
+    blocks: ArrayLike<number>,
     vx: number, vy: number, vz: number
   ): void {
     if (!this.isAttached) return;
@@ -380,7 +347,14 @@ export class GlobalBrickMap {
     if (lbx < 0 || lbx >= cb || lby < 0 || lby >= cb || lbz < 0 || lbz >= cb) return;
 
     const local = (lbz * cb + lby) * cb + lbx;
-    const value = this.publishBrick(blocks, lbx, lby, lbz, slots, local);
+    let value = readBrick(blocks, this.chunkSize, lbx, lby, lbz, this.brickStaging, 0);
+    if (value === TAG_MIXED) {
+      this.atlas.bindForWrites();
+      value = this.storeMixed(this.brickStaging, slots, local);
+    } else {
+      this.releaseSlot(slots, local);
+    }
+    if (this.slotsUsed > this.peakSlotsUsed) this.peakSlotsUsed = this.slotsUsed;
 
     const bx = Math.floor(startX / BRICK) + lbx;
     const by = Math.floor(startY / BRICK) + lby;

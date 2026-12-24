@@ -18,6 +18,8 @@ export interface BlockPosition {
   z: number;
 }
 
+import type { ClusterLight, PackedBricks } from './render/brickmap/brickFormat';
+
 export interface TerrainParams {
   scale: number;
   magnitude: number;
@@ -60,6 +62,8 @@ export interface ChunkJobData {
    * vazios os arrays que a thread do mundo substitui por um compartilhado.
    */
   voxelsOnly?: boolean;
+  /** Devolve as nascentes do chunk em `springs`, para o automato de fluidos. */
+  findSprings?: boolean;
   /**
    * Se true (default), faz fusao de faces adjacentes coplanares na malha (Greedy Meshing).
    * Se false, emite quads individuais por face exposta (Naive Meshing).
@@ -159,6 +163,12 @@ export interface WorkerResponse {
   uniformLight?: number;
   /** So com `voxelsOnly`: nenhuma celula tem fluido, e `waterLevels` veio vazio. */
   dry?: boolean;
+  /** So com `voxelsOnly`, e so em chunk nao uniforme: os bricks ja classificados. */
+  bricks?: PackedBricks;
+  /** Idem: as luzes do chunk, ja agrupadas por brick. */
+  lights?: ClusterLight[];
+  /** Com `findSprings`: indices locais das nascentes, se houver. */
+  springs?: number[];
 }
 
 export interface WorldConfig {

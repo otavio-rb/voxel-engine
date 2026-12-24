@@ -15,7 +15,8 @@ import {
   type PerspectiveCamera
 } from 'three';
 import { blockRegistry } from '../../blocks/BlockRegistry';
-import { AIR_TEXEL, BRICK, type GlobalBrickMap } from './GlobalBrickMap';
+import { AIR_TEXEL, BRICK } from './brickFormat';
+import type { GlobalBrickMap } from './GlobalBrickMap';
 import { MAX_ACTIVE_LIGHTS, type EmissiveLightField } from './EmissiveLightField';
 import { SKY_DOME_RADIUS, SKY_GRADIENT_GLSL } from '../../world/Sky';
 
