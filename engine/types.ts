@@ -163,6 +163,11 @@ export interface WorkerResponse {
   uniformLight?: number;
   /** So com `voxelsOnly`: nenhuma celula tem fluido, e `waterLevels` veio vazio. */
   dry?: boolean;
+  /**
+   * So com `voxelsOnly`: os ids em 8 bits, e `chunkData.blocks` vazio. Nao vem quando algum id
+   * do chunk passa de 127. Com sinal, porque ar e -1 e continua sendo -1 para quem le.
+   */
+  compactBlocks?: Int8Array;
   /** So com `voxelsOnly`, e so em chunk nao uniforme: os bricks ja classificados. */
   bricks?: PackedBricks;
   /** Idem: as luzes do chunk, ja agrupadas por brick. */

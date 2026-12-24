@@ -71,12 +71,12 @@ export function readBrick(
       for (let vx = 0; vx < BRICK; vx++) {
         const b = blocks[row + vx];
         if (b !== first) mixed = true;
-        out[w++] = b < 0 ? AIR_TEXEL : b;
+        out[w++] = b < 0 ? AIR_TEXEL : b > MAX_ATLAS_ID ? MAX_ATLAS_ID : b;
       }
     }
   }
   if (mixed) return TAG_MIXED;
-  return first < 0 ? TAG_EMPTY : (TAG_UNIFORM | (first & 0xff)) >>> 0;
+  return first < 0 ? TAG_EMPTY : (TAG_UNIFORM | Math.min(first, MAX_ATLAS_ID)) >>> 0;
 }
 
 const packScratch = new Map<number, Uint8Array>();
@@ -101,6 +101,21 @@ export function packBricks(blocks: ArrayLike<number>, size: number): PackedBrick
     }
   }
   return { tags, texels: scratch.slice(0, mixed * BRICK_VOXELS) };
+}
+
+/** Maior id que cabe num chunk de 8 bits com sinal. */
+export const MAX_COMPACT_ID = 127;
+/** Maior id que o atlas de 8 bits representa: 255 e o ar. */
+export const MAX_ATLAS_ID = 254;
+
+/** Os ids em 8 bits, ou `null` se algum nao couber. */
+export function compactBlocks(blocks: Int16Array): Int8Array | null {
+  const out = new Int8Array(blocks.length);
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i] > MAX_COMPACT_ID) return null;
+    out[i] = blocks[i];
+  }
+  return out;
 }
 
 let emissionTable: Uint8Array | null = null;

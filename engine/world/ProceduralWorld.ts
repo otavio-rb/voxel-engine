@@ -39,8 +39,8 @@ import { FrameProfiler } from '../core/FrameProfiler';
 import { EntityManager } from '../entities/EntityManager';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
-import { LightChunk, LightEngine } from './LightEngine';
-import { BRICK, type ClusterLight, type PackedBricks } from '../render/brickmap/brickFormat';
+import { LightEngine, type LightChunk, type VoxelArray } from './LightEngine';
+import { BRICK, MAX_ATLAS_ID, MAX_COMPACT_ID, type ClusterLight, type PackedBricks } from '../render/brickmap/brickFormat';
 import { GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
 import { GlobalRaymarchPass } from '../render/brickmap/GlobalRaymarchPass';
@@ -181,10 +181,13 @@ export interface ChunkReadyEvent {
   chunkSize: number;
 }
 
+/** `ChunkDataResult` como o mundo o guarda: no raymarch os ids ficam em 8 bits. */
+type StoredChunkData = Omit<ChunkDataResult, 'blocks'> & { blocks: VoxelArray };
+
 interface LoadedChunk extends LightChunk {
   key: string;
   /** Block data kept in memory so destroyed blocks can be applied and the mesh rebuilt. */
-  data: ChunkDataResult;
+  data: StoredChunkData;
   /** Pre-computed border slices for O(1) neighbour-border lookup. */
   borders: ChunkBorders;
   /** Individual Three.js meshes for this chunk. */
@@ -533,7 +536,7 @@ export default class ProceduralWorld extends Group {
   // apontam para o mesmo array por valor, e quem escreve materializa uma copia privada
   // primeiro (copy-on-write). Medido neste projeto, 68% a 90% dos chunks carregados sao
   // uniformes, e e isso que torna possivel carregar longe nos tres eixos.
-  private readonly sharedBlocksByValue = new Map<number, Int16Array>();
+  private readonly sharedBlocksByValue = new Map<number, VoxelArray>();
   private readonly sharedSliceByValue  = new Map<number, Int16Array>();
   private readonly sharedWaterZero: Uint8Array;
   private readonly sharedLightByValue  = new Map<number, Uint8Array>();
@@ -712,6 +715,12 @@ export default class ProceduralWorld extends Group {
         Math.min(this.verticalRenderDistanceDown, span) +
         Math.min(this.verticalRenderDistance, span) + 3;
 
+      const tooBig = blockRegistry.getAll().filter((block) => block.id > MAX_ATLAS_ID);
+      if (tooBig.length > 0) {
+        console.error(
+          `[raymarch] blocos com id acima de ${MAX_ATLAS_ID} aparecem com a cor do ${MAX_ATLAS_ID}: ` +
+          tooBig.map((block) => `${block.name} (${block.id})`).join(', '));
+      }
       this.brickMap = new GlobalBrickMap({
         chunkSize: this.chunkSize,
         windowBricks: {
@@ -1701,7 +1710,7 @@ export default class ProceduralWorld extends Group {
         chunk.readyNotified = true;
         this.events.emit<ChunkReadyEvent>('chunk:ready', {
             key: response.chunkKey,
-            data: chunk.data,
+            data: chunk.data as ChunkDataResult,
             chunkSize: this.chunkSize
         });
     }
@@ -1765,7 +1774,7 @@ export default class ProceduralWorld extends Group {
     const chunk = this.loadedChunks.get(key);
     if (!chunk) return;
     // Escrever num chunk uniforme exige copia privada primeiro (ver materializeBlocks).
-    this.materializeBlocks(chunk);
+    this.materializeBlocks(chunk, blockType);
 
     const lx = bx - chunk.data.startX;
     const ly = by - chunk.data.startY;
@@ -1832,7 +1841,7 @@ export default class ProceduralWorld extends Group {
     }
 
     this.asyncRebuild(key, chunk);
-    this.rebuildAdjacentChunks(bx, by, bz, chunk.data);
+    this.rebuildAdjacentChunks(bx, by, bz, chunk.data as ChunkDataResult);
   }
 
   public getWaterLevel(bx: number, by: number, bz: number): number {
@@ -1852,7 +1861,7 @@ export default class ProceduralWorld extends Group {
     const chunk = this.loadedChunks.get(key);
     if (!chunk) return;
     // Escrever num chunk uniforme exige copia privada primeiro (ver materializeBlocks).
-    this.materializeBlocks(chunk);
+    this.materializeBlocks(chunk, type);
     const lx = bx - chunk.data.startX;
     const ly = by - chunk.data.startY;
     const lz = bz - chunk.data.startZ;
@@ -1895,7 +1904,7 @@ export default class ProceduralWorld extends Group {
       // depois da chamada seria tarde.
       this.materializeBlocks(chunk);
       this.materializeWater(chunk);
-      const result = WaterSimulator.stepChunk(chunk.data, this.chunkSize, waterAccess);
+      const result = WaterSimulator.stepChunk(chunk.data as ChunkDataResult, this.chunkSize, waterAccess);
 
       if (result.hasChanged) {
         this.asyncRebuild(key, chunk);
@@ -2015,7 +2024,7 @@ export default class ProceduralWorld extends Group {
             chunk = this.loadedChunks.get(key);
             if (chunk) {
               // Uma vez por chunk do lote, nao por voxel.
-              this.materializeBlocks(chunk);
+              this.materializeBlocks(chunk, newType);
               modifiedChunks.set(key, chunk);
             }
           }
@@ -2121,7 +2130,7 @@ export default class ProceduralWorld extends Group {
     const chunk = this.loadedChunks.get(key);
     if (!chunk) return false;
 
-    this.materializeBlocks(chunk);
+    this.materializeBlocks(chunk, type);
     const s = this.chunkSize;
     const lx = bx - chunk.data.startX;
     const ly = by - chunk.data.startY;
@@ -2419,10 +2428,11 @@ export default class ProceduralWorld extends Group {
     );
   }
 
-  private sharedBlocksFor(value: number): Int16Array {
+  private sharedBlocksFor(value: number): VoxelArray {
     let arr = this.sharedBlocksByValue.get(value);
     if (!arr) {
-      arr = new Int16Array(this.chunkSize ** 3).fill(value);
+      const compact = this.chunkRenderer === 'raymarch' && value <= MAX_COMPACT_ID;
+      arr = new (compact ? Int8Array : Int16Array)(this.chunkSize ** 3).fill(value);
       this.sharedBlocksByValue.set(value, arr);
     }
     return arr;
@@ -2453,14 +2463,19 @@ export default class ProceduralWorld extends Group {
    * Precisa ser chamado antes de QUALQUER escrita nesses arrays: enquanto `sharedBlocks`
    * esta marcado, eles sao os arrays compartilhados por valor, e escrever neles apareceria
    * em todo chunk uniforme do mesmo valor no mundo.
+   *
+   * `id` e o bloco que vai ser escrito: um chunk em 8 bits passa para 16 se ele nao couber.
    */
-  private materializeBlocks(chunk: LoadedChunk): void {
+  private materializeBlocks(chunk: LoadedChunk, id: number = AIR): void {
     // Quem chama vai escrever: a classificacao que o worker mandou deixa de valer.
     chunk.bricks = undefined;
     chunk.clusterLights = undefined;
+    if (id > MAX_COMPACT_ID && chunk.data.blocks instanceof Int8Array) {
+      chunk.data.blocks = new Int16Array(chunk.data.blocks);
+    }
     if (!chunk.sharedBlocks) return;
     chunk.sharedBlocks = false;
-    chunk.data.blocks = new Int16Array(chunk.data.blocks);
+    chunk.data.blocks = chunk.data.blocks.slice();
     for (const key of ['negX', 'posX', 'negY', 'posY', 'negZ', 'posZ'] as const) {
       const slice = chunk.borders[key];
       if (slice) chunk.borders[key] = new Int16Array(slice);
@@ -2511,12 +2526,13 @@ export default class ProceduralWorld extends Group {
             neighbors: [null, null, null, null, null, null]
         };
 
+        if (response.compactBlocks) chunk.data.blocks = response.compactBlocks;
         if (response.dry) {
           chunk.data.waterLevels = this.sharedWaterZero;
           chunk.sharedWater = true;
         }
         if (response.uniform !== undefined && !this.shareUniformChunks && chunk.data.blocks.length === 0) {
-          chunk.data.blocks = new Int16Array(this.sharedBlocksFor(response.uniform));
+          chunk.data.blocks = this.sharedBlocksFor(response.uniform).slice();
         }
 
         if (this.shareUniformChunks && response.uniform !== undefined) {
@@ -2716,7 +2732,7 @@ export default class ProceduralWorld extends Group {
     if (!chunk.readyNotified) {
       chunk.readyNotified = true;
       this.events.emit<ChunkReadyEvent>('chunk:ready', {
-        key: chunk.key, data: chunk.data, chunkSize: this.chunkSize
+        key: chunk.key, data: this.publicData(chunk), chunkSize: this.chunkSize
       });
     }
   }
@@ -2751,6 +2767,16 @@ export default class ProceduralWorld extends Group {
       if (chunk.publishQueued) this.publishChunk(chunk);
       if (performance.now() - start >= budgetMs) break;
     }
+  }
+
+  /** Os dados do chunk como a API os promete: ids em 16 bits, convertidos so se alguem ler. */
+  private publicData(chunk: LoadedChunk): ChunkDataResult {
+    const { data } = chunk;
+    if (data.blocks instanceof Int16Array) return data as ChunkDataResult;
+    return Object.defineProperty({ ...data }, 'blocks', {
+      enumerable: true, configurable: true,
+      get: () => new Int16Array(data.blocks)
+    }) as unknown as ChunkDataResult;
   }
 
   private unpublishChunk(chunk: LoadedChunk): void {
@@ -2813,7 +2839,7 @@ export default class ProceduralWorld extends Group {
         startY: sy, endY: sy + this.chunkSize, 
         startZ: sz, endZ: sz + this.chunkSize,
         worldParams: this.params, voxelsPerBlock: this.voxelsPerBlock, neighbourBorderBlocks: this.getNeighbourBorderBlocks(sx, sy, sz),
-        existingBlocks: chunk.data.blocks,
+        existingBlocks: chunk.data.blocks as Int16Array, // so o raymarch guarda em 8 bits
         existingWaterLevels: chunk.data.waterLevels,
         light: chunk.light,
         neighbourBorderLight: this.light.neighborBorders(chunk),

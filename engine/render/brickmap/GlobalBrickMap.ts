@@ -1,7 +1,7 @@
 import type { WebGLRenderer } from 'three';
 import { GpuTexture3D } from './GpuTexture3D';
 import {
-  AIR_TEXEL, BRICK, BRICK_VOXELS, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_UNIFORM,
+  AIR_TEXEL, BRICK, BRICK_VOXELS, MAX_ATLAS_ID, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_UNIFORM,
   packBricks, readBrick, type PackedBricks
 } from './brickFormat';
 
@@ -249,7 +249,7 @@ export class GlobalBrickMap {
     startX: number, startY: number, startZ: number,
     id: number
   ): void {
-    this.uniformTags.tags.fill((TAG_UNIFORM | (id & 0xff)) >>> 0);
+    this.uniformTags.tags.fill((TAG_UNIFORM | Math.min(id, MAX_ATLAS_ID)) >>> 0);
     this.uploadChunk(key, startX, startY, startZ, [], this.uniformTags);
   }
 
