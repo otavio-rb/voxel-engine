@@ -1375,6 +1375,8 @@ export default class ProceduralWorld extends Group {
   /** Liga as sombras direcionais e, opcionalmente, reconfigura o mapa. */
   public setShadows(enabled: boolean, options?: ShadowMapOptions): void {
     this.shadowEnabled = enabled;
+    // A sombra do raymarch e um raio no shader: nao ha malha para projetar nem quem leia o mapa.
+    if (this.chunkRenderer === 'raymarch') return;
     if (enabled && !this.shadowMap) {
       this.shadowMap = new ShadowMap({
         radiusBlocks: 96 * this.voxelsPerBlock,
@@ -1740,6 +1742,10 @@ export default class ProceduralWorld extends Group {
 
     const mesh = new Mesh(geometry, material);
     mesh.frustumCulled = true;
+    // O vertice ja esta em coordenada de mundo e a malha nunca se move: recompor a matriz de
+    // cada uma, duas vezes por quadro (sombra e cena), era trabalho para nada.
+    mesh.matrixAutoUpdate = false;
+    mesh.matrixWorldAutoUpdate = false;
     // So o terreno opaco projeta sombra. A agua e transparente e o ceu cobriria tudo.
     if (material === this.opaqueMaterial) mesh.layers.enable(SHADOW_LAYER);
     return mesh;
