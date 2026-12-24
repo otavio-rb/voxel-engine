@@ -620,6 +620,8 @@ export default class ProceduralWorld extends Group {
   /** O que se quer em volta da camera (ver `offsetsFor`), e ate onde ja foi pedido. */
   private requestOffsets: Int16Array = new Int16Array(0);
   private requestCursor = 0;
+  /** Sobe a cada troca de mundo; job despachado antes disso tem o resultado ignorado. */
+  private worldEpoch = 0;
   private offsetsId = '';
 
   readonly params: WorldParams = {
@@ -1157,24 +1159,7 @@ export default class ProceduralWorld extends Group {
     this.opaqueMaterial.uniforms.uSkyColor.value.copy(fogColor);
     this.waterMaterial.uniforms.uSkyColor.value.copy(fogColor);
 
-    this.disposeAll();
-    this.loadedChunks.clear();
-    this.pendingChunks.clear();
-    this.meshQueue.length = 0;
-    this.rebuildMeshQueue.length = 0;
-    this.rebuildQueue.length = 0;
-    this.rebuildSet.clear();
-    this.pendingRebuildChunks.clear();
-    this.staleRebuildChunks.clear();
-    this.light.dirty.clear();
-    this.activeWaterChunks.clear();
-    this.waterTickTimer   = 0;
-    this.lastChunk = null;
-    this.lastChunkKey = null;
-    this.lastPlayerChunkX = Infinity;
-    this.lastPlayerChunkY = Infinity;
-    this.lastPlayerChunkZ = Infinity;
-    this.elapsedTime      = 0;
+    this.clearChunks();
 
     if (targetPosition) {
       this.lastUpdatePos.copy(targetPosition);
@@ -1195,7 +1180,22 @@ export default class ProceduralWorld extends Group {
         }
         if (newParams.terrain) Object.assign(this.params.terrain, newParams.terrain);
     }
+    this.clearChunks();
+    this.sky.setDimension(this.activeDimension);
+    this.updateChunks(true);
+  }
+
+  /** Esvazia o mundo e tudo que estava em andamento nele. */
+  private clearChunks(): void {
     this.disposeAll();
+    // O que ainda esta nos workers e do mundo anterior: as chaves sao as mesmas, e um resultado
+    // atrasado plantaria no mundo novo um chunk (ou uma malha) do velho.
+    this.worldEpoch++;
+    this.pool.clear();
+    this.stitchQueue.length = 0;
+    this.unloadQueue.length = 0;
+    this.publishQueue.length = 0;
+    this.fluidCA.clear();
     this.loadedChunks.clear();
     this.pendingChunks.clear();
     this.meshQueue.length = 0;
@@ -1213,8 +1213,6 @@ export default class ProceduralWorld extends Group {
     this.lastPlayerChunkY = Infinity;
     this.lastPlayerChunkZ = Infinity;
     this.elapsedTime      = 0;
-    this.sky.setDimension(this.activeDimension);
-    this.updateChunks(true);
   }
 
   private disposeAll(): void {
@@ -2190,16 +2188,22 @@ export default class ProceduralWorld extends Group {
   }
 
   getBlock(bx: number, by: number, bz: number): number {
-    const key = this.keyForBlock(bx, by, bz);
-    let chunk: LoadedChunk | undefined;
-    if (key === this.lastChunkKey && this.lastChunk) { chunk = this.lastChunk; }
-    else { chunk = this.loadedChunks.get(key); if (chunk) { this.lastChunk = chunk; this.lastChunkKey = key; } }
-    
-    if (!chunk) return -1;
-    const lx = bx - chunk.data.startX;
-    const ly = by - chunk.data.startY;
-    const lz = bz - chunk.data.startZ;
-    const idx = ly * this.chunkSize * this.chunkSize + lz * this.chunkSize + lx;
+    // Fisica e mira leem centenas de voxels vizinhos por quadro, quase todos no mesmo chunk:
+    // comparar coordenada evita montar a chave (uma string) em cada leitura.
+    const s = this.chunkSize;
+    let chunk = this.lastChunk;
+    if (!chunk || !(
+      bx >= chunk.data.startX && bx < chunk.data.startX + s &&
+      by >= chunk.data.startY && by < chunk.data.startY + s &&
+      bz >= chunk.data.startZ && bz < chunk.data.startZ + s
+    )) {
+      const key = this.keyForBlock(bx, by, bz);
+      const found = this.loadedChunks.get(key);
+      if (!found) return AIR;
+      this.lastChunk = chunk = found;
+      this.lastChunkKey = key;
+    }
+    const idx = ((by - chunk.data.startY) * s + (bz - chunk.data.startZ)) * s + (bx - chunk.data.startX);
     return chunk.data.blocks[idx];
   }
   isBlockSolid(bx: number, by: number, bz: number): boolean { 
@@ -2371,6 +2375,7 @@ export default class ProceduralWorld extends Group {
 
   private requestChunk(key: string): void {
     this.pendingChunks.add(key);
+    const epoch = this.worldEpoch;
     const [startX, startY, startZ] = this.decodeKey(key);
     this.pool.dispatch(
       {
@@ -2387,7 +2392,7 @@ export default class ProceduralWorld extends Group {
         buildMesh: false, // We only want terrain data first!
         greedyMeshing: this.greedyMeshing
       },
-      (response) => this.onChunkReady(response),
+      (response) => { if (epoch === this.worldEpoch) this.onChunkReady(response); },
     );
   }
 
@@ -2773,6 +2778,7 @@ export default class ProceduralWorld extends Group {
       return;
     }
     this.pendingRebuildChunks.add(key);
+    const epoch = this.worldEpoch;
     const [sx, sy, sz] = this.decodeKey(key);
     const lodStep = this.lodStepFor(key);
     chunk.lod = lodStep;
@@ -2792,7 +2798,7 @@ export default class ProceduralWorld extends Group {
         greedyMeshing: this.greedyMeshing,
         lodStep: lodStep
       },
-      (response) => this.onRebuildReady(response),
+      (response) => { if (epoch === this.worldEpoch) this.onRebuildReady(response); },
       true // highPriority: meshing jobs take precedence over distant terrain generation
     );
   }
