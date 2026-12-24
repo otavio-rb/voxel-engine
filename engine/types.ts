@@ -163,6 +163,11 @@ export interface WorkerResponse {
 
 export interface WorldConfig {
   /**
+   * Semente do terreno. Omitida, cada sessao sorteia a sua; fixa, o mundo sai identico em toda
+   * execucao, que e o que um teste ou uma medicao precisa para comparar duas versoes.
+   */
+  seed?: number;
+  /**
    * Quantos voxels cabem em um bloco (um metro). 1 e o voxel classico; 8 significa
    * minivoxels de 1/8 de bloco. Nao muda o grid: um voxel continua valendo uma unidade
    * da cena. O que muda e o tamanho do jogador, da fisica, do alcance e da nevoa,

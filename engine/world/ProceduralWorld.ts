@@ -620,6 +620,7 @@ export default class ProceduralWorld extends Group {
   constructor(config: ProceduralWorldOptions) {
     super();
 
+    if (config.seed !== undefined) this.params.seed = config.seed;
     this.voxelsPerBlock = config.voxelsPerBlock ?? 1;
     this.voxelGrain = config.voxelGrain ?? 0.06;
     this.voxelEdge = config.voxelEdge ?? 0.0;
