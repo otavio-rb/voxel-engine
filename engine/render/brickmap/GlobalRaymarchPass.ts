@@ -14,6 +14,7 @@ import {
   Vector3,
   type PerspectiveCamera
 } from 'three';
+import type { GpuTimer } from '../GpuTimer';
 import { blockRegistry } from '../../blocks/BlockRegistry';
 import { AIR_TEXEL, BRICK } from './brickFormat';
 import type { GlobalBrickMap } from './GlobalBrickMap';
@@ -571,6 +572,8 @@ export class GlobalRaymarchPass {
   public readonly mesh: Mesh;
   public readonly material: ShaderMaterial;
 
+  public gpuTimer: GpuTimer | null = null;
+
   private readonly palette: DataTexture;
   private readonly invViewProjection = new Matrix4();
   private readonly viewProjection = new Matrix4();
@@ -649,7 +652,9 @@ export class GlobalRaymarchPass {
     // `onBeforeRender` roda imediatamente antes do draw, com a camera que vai ser usada.
     this.mesh.onBeforeRender = (_renderer, _scene, camera) => {
       this.update(camera as PerspectiveCamera);
+      this.gpuTimer?.mark('gpu:raymarch');
     };
+    this.mesh.onAfterRender = () => this.gpuTimer?.mark('gpu:cena');
   }
 
   public get windowBricksX(): number { return this.brickMap.nx; }

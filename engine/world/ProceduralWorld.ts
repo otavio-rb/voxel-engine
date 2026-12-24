@@ -41,6 +41,7 @@ import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
 import { LightEngine, type LightChunk, type VoxelArray } from './LightEngine';
 import { BRICK, MAX_ATLAS_ID, MAX_COMPACT_ID, type ClusterLight, type PackedBricks } from '../render/brickmap/brickFormat';
+import type { GpuTimer } from '../render/GpuTimer';
 import { GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
 import { GlobalRaymarchPass } from '../render/brickmap/GlobalRaymarchPass';
@@ -2807,6 +2808,11 @@ export default class ProceduralWorld extends Group {
     this.brickMap.assertWindowCoversView(
       this.renderDistance, this.verticalRenderDistanceDown, this.verticalRenderDistance
     );
+  }
+
+  /** Separa o tempo de GPU do raymarch do resto da cena. */
+  public setGpuTimer(timer: GpuTimer): void {
+    if (this.raymarchPass) this.raymarchPass.gpuTimer = timer;
   }
 
   /** Numeros do brickmap para o relatorio de memoria e para o HUD de depuracao. */

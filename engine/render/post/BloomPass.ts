@@ -45,6 +45,7 @@ export interface BloomPassOptions {
  * especular na agua) nao vire um borrao piscante entre quadros.
  */
 export class BloomPass implements ScreenPass {
+  public readonly label = 'bloom';
   public enabled = true;
   public readonly order = 30;
   public readonly material: ShaderMaterial;

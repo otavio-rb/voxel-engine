@@ -8,6 +8,7 @@ import { EventEmitter } from '../core/EventEmitter';
 import { BlockPosition } from '../types';
 import { CommandRegistry } from './CommandRegistry';
 import { registerCoreCommands } from './coreCommands';
+import { GpuTimer } from '../render/GpuTimer';
 import { PostProcessor } from '../render/PostProcessor';
 import { CinematicPass } from '../render/CinematicPass';
 import { ShaderPipeline, type ShaderQuality } from '../render/ShaderPipeline';
@@ -481,6 +482,11 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
    */
   const profiler = new FrameProfiler();
   world.profiler = profiler;
+
+  const gpuTimer = new GpuTimer(renderer);
+  gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
+  ctx.postProcessor.gpuTimer = gpuTimer;
+  world.setGpuTimer(gpuTimer);
 
   // Reutilizados a cada quadro: o estado do ceu vai para os passes de tela sem alocar.
   const sunDirection = new Vector3();

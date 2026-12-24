@@ -32,6 +32,7 @@ export interface VolumetricPassOptions {
  *    enche os vales de bruma dourada no nascer do sol, em vez do mesmo veu cinza em tudo.
  */
 export class VolumetricPass implements ScreenPass {
+  public readonly label = 'volumetrico';
   public enabled = true;
   public readonly order = 20;
   public readonly needsDepth = true;

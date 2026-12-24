@@ -20,6 +20,8 @@ import {
   WebGLRenderTarget
 } from 'three';
 
+import type { GpuTimer } from './GpuTimer';
+
 /**
  * Estado da cena que os passes de tela precisam para parecerem fisicamente plausiveis
  * (sol, ceu, hora do dia, profundidade). O `PostProcessor` preenche isso uma vez por
@@ -64,6 +66,8 @@ export interface PostFrame {
  */
 export interface ScreenPass {
   enabled: boolean;
+  /** Nome do passe nas medicoes de GPU. */
+  readonly label?: string;
   readonly material: ShaderMaterial;
   /** Passes run in ascending order (default 0). */
   readonly order?: number;
@@ -148,6 +152,9 @@ export class PostProcessor {
     resolution: new Vector2(1, 1)
   };
 
+  /** Cronometro de GPU opcional; o runtime injeta o dele. */
+  public gpuTimer: GpuTimer | null = null;
+
   private readonly passes: ScreenPass[] = [];
   private sceneTarget: WebGLRenderTarget | null = null;
   private pingPongTargets: [WebGLRenderTarget, WebGLRenderTarget] | null = null;
@@ -177,6 +184,12 @@ export class PostProcessor {
   }
 
   public render(scene: Scene, camera: Camera): void {
+    this.gpuTimer?.mark('gpu:cena');
+    this.draw(scene, camera);
+    this.gpuTimer?.endFrame();
+  }
+
+  private draw(scene: Scene, camera: Camera): void {
     const active = this.enabled ? this.passes.filter(p => p.enabled) : [];
     if (active.length === 0) {
       this.renderer.setRenderTarget(null);
@@ -206,6 +219,7 @@ export class PostProcessor {
         const last = i === active.length - 1;
         const writeTarget = last ? null : this.pingPongTargets![writeIndex];
 
+        this.gpuTimer?.mark(`gpu:${pass.label ?? 'passe'}`);
         pass.prepare?.(this.renderer, readTexture, this.frame);
         pass.material.uniforms.tDiffuse.value = readTexture;
         this.bindFrameUniforms(pass.material);
