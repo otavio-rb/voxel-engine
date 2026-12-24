@@ -85,7 +85,7 @@ function handleJob(job: ChunkJobData): void {
       ? buildGeometry(chunkDataResult, job)
       : undefined;
       
-  const borders = computeBorders(chunkDataResult, job.size);
+  const borders = job.voxelsOnly ? {} : computeBorders(chunkDataResult, job.size);
   const light = !job.existingBlocks && job.computeLight
     ? getLightEngine(job.size).computeLocal(chunkDataResult.blocks, job.presumeSky ?? false)
     : undefined;
@@ -110,13 +110,8 @@ function handleJob(job: ChunkJobData): void {
   const transferables: ArrayBuffer[] = [
     chunkDataResult.blocks.buffer as ArrayBuffer,
     chunkDataResult.waterLevels.buffer as ArrayBuffer,
-    borders.negX!.buffer as ArrayBuffer,
-    borders.posX!.buffer as ArrayBuffer,
-    borders.negY!.buffer as ArrayBuffer,
-    borders.posY!.buffer as ArrayBuffer,
-    borders.negZ!.buffer as ArrayBuffer,
-    borders.posZ!.buffer as ArrayBuffer,
   ];
+  for (const slice of Object.values(borders)) transferables.push(slice.buffer as ArrayBuffer);
 
   if (light) transferables.push(light.buffer as ArrayBuffer);
 

@@ -55,6 +55,11 @@ export interface ChunkJobData {
   /** Whether to construct and return 3D geometry. */
   buildMesh?: boolean;
   /**
+   * So os voxels interessam (caminho de raymarch): o worker nao calcula nem transfere as
+   * fatias de fronteira, que existem para o meshing esconder faces entre chunks.
+   */
+  voxelsOnly?: boolean;
+  /**
    * Se true (default), faz fusao de faces adjacentes coplanares na malha (Greedy Meshing).
    * Se false, emite quads individuais por face exposta (Naive Meshing).
    */

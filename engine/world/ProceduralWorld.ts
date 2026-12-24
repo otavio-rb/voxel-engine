@@ -159,6 +159,9 @@ export interface ProceduralWorldOptions extends WorldConfig {
 /** Como `editSphere` trata cada voxel da esfera. */
 export type SphereEditMode = 'destroy' | 'fill' | 'paint';
 
+/** Luz de todo chunk do raymarch, que nao usa o `LightEngine`: ver `queueLightEdit`. */
+const NO_LIGHT = new Uint8Array(0);
+
 /** Payload of the `chunk:ready` event, fired the first time a chunk gets a mesh. */
 export interface ChunkReadyEvent {
   key: string;
@@ -1774,7 +1777,7 @@ export default class ProceduralWorld extends Group {
     if (lz === 0         && chunk.borders.negZ) chunk.borders.negZ[ly * s + lx] = blockType;
     if (lz === s - 1     && chunk.borders.posZ) chunk.borders.posZ[ly * s + lx] = blockType;
 
-    this.light.queueEdit(chunk, idx);
+    this.queueLightEdit(chunk, idx);
     this.light.flushEdits();
 
     if (this.fluidCA && this.fluidMode === 'cellular_automata') {
@@ -1832,7 +1835,7 @@ export default class ProceduralWorld extends Group {
     if (lz === 0         && chunk.borders.negZ) chunk.borders.negZ[ly * s + lx] = type;
     if (lz === s - 1     && chunk.borders.posZ) chunk.borders.posZ[ly * s + lx] = type;
 
-    this.light.queueEdit(chunk, idx); // aplicado em lote no próximo tick
+    this.queueLightEdit(chunk, idx); // aplicado em lote no próximo tick
     this.activeWaterChunks.add(key);
   }
 
@@ -2000,7 +2003,7 @@ export default class ProceduralWorld extends Group {
 
           chunk.data.blocks[idx] = newType;
           if (chunk.data.waterLevels) chunk.data.waterLevels[idx] = newIsFluid ? 255 : 0;
-          this.light.queueEdit(chunk, idx);
+          this.queueLightEdit(chunk, idx);
           changed.push({ pos: new Vector3(x, y, z), blockType: currentType });
 
           // Atualiza buffers de borda se na borda do chunk
@@ -2312,6 +2315,7 @@ export default class ProceduralWorld extends Group {
         worldParams: this.params, voxelsPerBlock: this.voxelsPerBlock,
         neighbourBorderBlocks: {}, // Na criacao inicial nao precisa de bordas (buildMesh=false)
         computeLight: this.chunkRenderer !== 'raymarch',
+        voxelsOnly: this.chunkRenderer === 'raymarch',
         presumeSky: this.presumesSky(startY),
         buildMesh: false, // We only want terrain data first!
         greedyMeshing: this.greedyMeshing
@@ -2365,6 +2369,12 @@ export default class ProceduralWorld extends Group {
     }
   }
 
+  /** Agenda a reiluminacao de uma celula editada. O raymarch ilumina no shader e nao tem o que refazer. */
+  private queueLightEdit(chunk: LoadedChunk, idx: number): void {
+    if (this.chunkRenderer === 'raymarch') return;
+    this.light.queueEdit(chunk, idx);
+  }
+
   /** Copia privada do array de luz. Chamado pelo gancho `beforeLightWrite`. */
   private materializeLight(chunk: LoadedChunk): void {
     if (!chunk.sharedLight) return;
@@ -2381,7 +2391,10 @@ export default class ProceduralWorld extends Group {
             borders: response.borders,
             opaqueMesh: null,
             waterMesh: null,
-            light: response.light ?? this.light.createLightArray(),
+            // No raymarch a luz e do shader: nenhum array de luz por chunk, so um vazio comum.
+            light: this.chunkRenderer === 'raymarch'
+              ? NO_LIGHT
+              : response.light ?? this.light.createLightArray(),
             neighbors: [null, null, null, null, null, null]
         };
 
@@ -2389,7 +2402,7 @@ export default class ProceduralWorld extends Group {
           const v = response.uniform;
           chunk.data.blocks = this.sharedBlocksFor(v);
           chunk.data.waterLevels = this.sharedWaterZero;
-          chunk.borders = {
+          if (this.chunkRenderer !== 'raymarch') chunk.borders = {
             negX: this.sharedSliceFor(v), posX: this.sharedSliceFor(v),
             negY: this.sharedSliceFor(v), posY: this.sharedSliceFor(v),
             negZ: this.sharedSliceFor(v), posZ: this.sharedSliceFor(v)
@@ -2663,6 +2676,8 @@ export default class ProceduralWorld extends Group {
   }
 
   private rebuildAdjacentChunks(bx: number, by: number, bz: number, data: ChunkDataResult): void {
+    // O brickmap nao guarda copia de borda: a edicao so muda o chunk que contem o voxel.
+    if (this.chunkRenderer === 'raymarch') return;
     const offsets: Array<[number, number, number]> = [];
     if (bx === data.startX) offsets.push([-this.chunkSize, 0, 0]);
     if (bx === data.endX - 1) offsets.push([this.chunkSize, 0, 0]);
