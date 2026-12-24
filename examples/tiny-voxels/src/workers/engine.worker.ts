@@ -120,6 +120,8 @@ runEngineWorker({
 
     initialDimension: 'micro_world'
   },
+  // So age em GPU que nao sustenta 7 ms por quadro; `/resolution off` desliga.
+  dynamicResolution: { targetMs: 7, minScale: 0.6 },
   playerScale: DEFAULT_PLAYER_SCALE,
   // Logo acima da planicie, nao 30 m acima dela: com 20 m de visao, cair de alto e
   // atravessar nevoa sem ver nada ate aterrissar. `settleSpawn` ajusta o resto.

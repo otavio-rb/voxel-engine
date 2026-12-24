@@ -8,6 +8,7 @@ import { EventEmitter } from '../core/EventEmitter';
 import { BlockPosition } from '../types';
 import { CommandRegistry } from './CommandRegistry';
 import { registerCoreCommands } from './coreCommands';
+import { DynamicResolution, type DynamicResolutionOptions } from '../render/DynamicResolution';
 import { GpuTimer } from '../render/GpuTimer';
 import { PostProcessor } from '../render/PostProcessor';
 import { CinematicPass } from '../render/CinematicPass';
@@ -35,6 +36,11 @@ export interface EngineWorkerOptions {
    * ao jogo sem precisar de mais uma lista de campos aqui.
    */
   world?: Partial<Omit<ProceduralWorldOptions, 'camera' | 'createChunkWorker'>>;
+  /**
+   * Baixa a resolucao interna quando a GPU passa do tempo alvo. Desligada por padrao; muda em
+   * jogo com `/resolution`.
+   */
+  dynamicResolution?: boolean | DynamicResolutionOptions;
   /** Block IDs bound to the number keys / mouse wheel. */
   hotbar?: number[];
   spawnPoint?: BlockPosition;
@@ -486,6 +492,10 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   const gpuTimer = new GpuTimer(renderer);
   gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
   ctx.postProcessor.gpuTimer = gpuTimer;
+  if (options.dynamicResolution) {
+    ctx.postProcessor.dynamicResolution = new DynamicResolution(
+      options.dynamicResolution === true ? {} : options.dynamicResolution);
+  }
   world.setGpuTimer(gpuTimer);
 
   // Reutilizados a cada quadro: o estado do ceu vai para os passes de tela sem alocar.

@@ -20,6 +20,7 @@ import {
   WebGLRenderTarget
 } from 'three';
 
+import type { DynamicResolution } from './DynamicResolution';
 import type { GpuTimer } from './GpuTimer';
 
 /**
@@ -152,6 +153,14 @@ export class PostProcessor {
     resolution: new Vector2(1, 1)
   };
 
+  /**
+   * Fracao da resolucao do canvas em que a cena e os passes rodam; o ultimo passe amplia para o
+   * canvas. Sem passe ativo a cena vai direto para a tela, sempre em resolucao cheia.
+   */
+  public renderScale = 1;
+  /** Quando presente, governa `renderScale` pelo tempo de GPU. */
+  public dynamicResolution: DynamicResolution | null = null;
+
   /** Cronometro de GPU opcional; o runtime injeta o dele. */
   public gpuTimer: GpuTimer | null = null;
 
@@ -187,6 +196,9 @@ export class PostProcessor {
     this.gpuTimer?.mark('gpu:cena');
     this.draw(scene, camera);
     this.gpuTimer?.endFrame();
+    if (this.dynamicResolution && this.gpuTimer) {
+      this.renderScale = this.dynamicResolution.update(this.gpuTimer.lastFrameMs);
+    }
   }
 
   private draw(scene: Scene, camera: Camera): void {
@@ -286,7 +298,8 @@ export class PostProcessor {
   /** Targets are created on first use and follow the drawing buffer size. */
   private ensureTargets(wantsDepth: boolean): void {
     this.renderer.getDrawingBufferSize(this.size);
-    const w = Math.max(1, this.size.x), h = Math.max(1, this.size.y);
+    const w = Math.max(1, Math.round(this.size.x * this.renderScale));
+    const h = Math.max(1, Math.round(this.size.y * this.renderScale));
     this.texel.set(1 / w, 1 / h);
     this.frame.resolution.set(w, h);
 

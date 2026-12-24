@@ -1,3 +1,4 @@
+import { DynamicResolution } from '../render/DynamicResolution';
 import type { EngineContext } from './EngineRuntime';
 
 /** Commands every engine instance understands. Games may override any of them. */
@@ -120,6 +121,28 @@ export function registerCoreCommands(ctx: EngineContext): void {
   }, {
     usage: '[on|off|low|medium|high|ultra]',
     description: 'Alterna shaders ou seleciona preset de qualidade.'
+  });
+
+  commands.register(['/resolution', '/resolucao'], (args, ctx) => {
+    const post = ctx.postProcessor;
+    const say = (text: string) => {
+      if (!args.includes('--silent')) ctx.emitToMain('chat:message', { text });
+    };
+    if (args[0] === 'auto') {
+      const min = Number.parseFloat(args[1]);
+      post.dynamicResolution = new DynamicResolution(Number.isFinite(min) ? { minScale: min } : {});
+      say(`Resolucao: automatica, minimo ${Math.round(post.dynamicResolution.minScale * 100)}%.`);
+      return;
+    }
+    const scale = args[0] === 'off' ? 1 : Number.parseFloat(args[0]);
+    if (Number.isFinite(scale)) {
+      post.dynamicResolution = null;
+      post.renderScale = Math.min(1, Math.max(0.25, scale));
+    }
+    say(`Resolucao: ${Math.round(post.renderScale * 100)}%${post.dynamicResolution ? ' (automatica)' : ''}.`);
+  }, {
+    usage: '[auto [minimo]|off|0.25-1]',
+    description: 'Resolucao interna: automatica pelo tempo de GPU, cheia ou fixa.'
   });
 
   commands.register(['/tonemap'], (args, ctx) => {
