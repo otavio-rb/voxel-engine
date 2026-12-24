@@ -690,14 +690,14 @@ for (const b of blocos) {
         entry: "// módulo interno da engine: importe pelo caminho do arquivo\nimport ChunkData from 'engine/chunk/ChunkData';",
         file: 'engine/chunk/ChunkData.ts',
         summary:
-          'O volume de um chunk: <code>size³</code> células em <code>Int8Array</code>, mais os níveis de água em <code>Uint8Array</code>. Implementa <code>ChunkContext</code>, então é ele que o seu <code>WorldGenerator</code> recebe. Coordenadas são sempre de <b>mundo</b>: com <code>stride &gt; 1</code> o mesmo chunk cobre <code>size * stride</code> voxels por eixo — é assim que um chunk de LOD custa o mesmo que um normal.',
+          'O volume de um chunk: <code>size³</code> células em <code>Int8Array</code>, mais os níveis de água em <code>Uint8Array</code>. Implementa <code>ChunkContext</code>, então é ele que o seu <code>WorldGenerator</code> recebe. Coordenadas são sempre de <b>mundo</b>.',
         summaryPlain: 'O volume de um chunk e o contexto que o gerador recebe.',
         members: [
-          { kind: 'constructor', signature: 'new ChunkData({ size, height, startX…endZ, worldParams, simplex?, voxelsPerBlock?, stride? })', desc: 'O construtor já chama o gerador de <code>worldParams.worldType</code>.' },
+          { kind: 'constructor', signature: 'new ChunkData({ size, height, startX…endZ, worldParams, simplex?, voxelsPerBlock? })', desc: 'O construtor já chama o gerador de <code>worldParams.worldType</code>.' },
           { kind: 'method', signature: 'setBlock(x, y, z, type)', desc: 'Coordenadas de mundo; fora do chunk vira no-op / <code>-1</code>.' },
           { kind: 'method', signature: 'getBlock(x, y, z)', desc: 'Coordenadas de mundo; fora do chunk vira no-op / <code>-1</code>.' },
           { kind: 'method', signature: 'clearBlock(x, y, z)', desc: 'Coordenadas de mundo; fora do chunk vira no-op / <code>-1</code>.' },
-          { kind: 'method', signature: 'idx(x, y, z): number', desc: 'Índice da célula, ou <code>-1</code>. É aqui que a divisão por <code>stride</code> acontece.' },
+          { kind: 'method', signature: 'idx(x, y, z): number', desc: 'Índice da célula, ou <code>-1</code> fora do chunk.' },
           { kind: 'method', signature: 'octaveBaseNoise(x, z, scaleMult, octaves)', desc: 'Ruído fractal normalizado, pela seed do mundo.' },
           { kind: 'property', signature: 'blocks: Int8Array', desc: 'Layout <code>(y * size + z) * size + x</code>; água de 0 a 255.' },
           { kind: 'property', signature: 'waterLevels: Uint8Array', desc: 'Layout <code>(y * size + z) * size + x</code>; água de 0 a 255.' },
@@ -919,10 +919,9 @@ onStop(() => clearInterval(timer));`
         members: [
           { kind: 'property', signature: 'id: string', desc: 'Casa com <code>worldParams.worldType</code> e com <code>DimensionDefinition.generatorId</code>.' },
           { kind: 'method', signature: 'generate(ctx: ChunkContext): void', desc: 'Escreve no volume com <code>ctx.setBlock</code>.' },
-          { kind: 'property', signature: 'ctx.startX…endZ', desc: '<code>stride &gt; 1</code> é um chunk de LOD: avance os laços de <code>stride</code> em <code>stride</code>.' },
-          { kind: 'property', signature: 'ctx.size', desc: '<code>stride &gt; 1</code> é um chunk de LOD: avance os laços de <code>stride</code> em <code>stride</code>.' },
-          { kind: 'property', signature: 'ctx.stride', desc: '<code>stride &gt; 1</code> é um chunk de LOD: avance os laços de <code>stride</code> em <code>stride</code>.' },
-          { kind: 'property', signature: 'ctx.voxelsPerBlock', desc: '<code>stride &gt; 1</code> é um chunk de LOD: avance os laços de <code>stride</code> em <code>stride</code>.' },
+          { kind: 'property', signature: 'ctx.startX…endZ', desc: 'Limites do chunk em coordenadas de mundo; o fim é exclusivo.' },
+          { kind: 'property', signature: 'ctx.size', desc: 'Lado do chunk, em voxels.' },
+          { kind: 'property', signature: 'ctx.voxelsPerBlock', desc: 'Voxels por bloco deste mundo.' },
           { kind: 'property', signature: 'ctx.simplex', desc: 'Ruído determinístico pela seed do mundo.' },
           { kind: 'method', signature: 'ctx.octaveBaseNoise(x, z, scaleMult, octaves)', desc: 'Ruído determinístico pela seed do mundo.' },
           { kind: 'method', signature: 'worldGeneratorRegistry.register(gen)', desc: 'Singleton por thread; IDs comparados em minúsculas.' },
@@ -940,12 +939,12 @@ onStop(() => clearInterval(timer));`
     // quem EXECUTA é o chunk worker, onde BLOCKS existe como variável livre.
     generate(ctx) {
       const s = ctx.voxelsPerBlock;
-      for (let x = ctx.startX; x < ctx.endX; x += ctx.stride) {
-        for (let z = ctx.startZ; z < ctx.endZ; z += ctx.stride) {
+      for (let x = ctx.startX; x < ctx.endX; x++) {
+        for (let z = ctx.startZ; z < ctx.endZ; z++) {
           const colina = ctx.octaveBaseNoise(x / s, z / s, 1, 4) * 12;
           const terraco = Math.round(colina / 4) * 4; // degraus
           const h = Math.floor((26 + terraco) * s);
-          for (let y = ctx.startY; y < ctx.endY && y <= h; y += ctx.stride) {
+          for (let y = ctx.startY; y < ctx.endY && y <= h; y++) {
             const d = (h - y) / s;
             let t = BLOCKS.stone;
             if (d < 1) t = h > 34 * s ? BLOCKS.snow : BLOCKS.grass;
@@ -953,7 +952,7 @@ onStop(() => clearInterval(timer));`
             if (d > 8 && Math.abs(ctx.simplex.noise3d(x / s / 7, y / s / 7, z / s / 7)) > 0.72) t = BLOCKS.glowstone;
             ctx.setBlock(x, y, z, t);
           }
-          for (let y = h + 1; y <= 26 * s; y += ctx.stride) ctx.setBlock(x, y, z, BLOCKS.water);
+          for (let y = h + 1; y <= 26 * s; y++) ctx.setBlock(x, y, z, BLOCKS.water);
         }
       }
     }
@@ -1136,7 +1135,7 @@ print('troque a ordem das camadas em "terrain": mountains() antes de hills() nã
           'A válvula de escape em campo de densidade: uma função <code>sample({ x, y, z, ctx })</code> que olha um ponto e devolve <code>{ density, material }</code> — <code>density &gt; 0</code> é sólido, o resto é ar. Sem heightmap, sem bioma, sem camada no meio: o loop pelo volume e as chamadas de <code>ctx.setBlock</code> ficam por conta desta função. Ainda é só um <code>WorldGenerator</code> por baixo — nada aqui é inexpressável escrevendo <code>generate(ctx)</code> na mão, isto só faz o loop por você.',
         summaryPlain: 'Um sample(x,y,z) por voxel, densidade + material — a engine cuida do loop.',
         members: [
-          { kind: 'method', signature: 'customGenerator(options: { id, sample, materials? }): WorldGenerator', desc: 'Chamado uma vez por voxel do chunk (respeitando <code>ctx.stride</code>). Devolver <code>null</code> deixa o voxel como estava (ar).' },
+          { kind: 'method', signature: 'customGenerator(options: { id, sample, materials? }): WorldGenerator', desc: 'Chamado uma vez por voxel do chunk. Devolver <code>null</code> deixa o voxel como estava (ar).' },
           { kind: 'property', signature: 'sample({ x, y, z, ctx }): { density: number; material: number | string } | null', desc: '<code>material</code> pode ser o id numérico direto, ou uma chave resolvida via <code>materials</code>.' },
           { kind: 'property', signature: 'materials?: Record&lt;string, number&gt;', desc: 'Deixa <code>sample</code> devolver <code>material: "alien-rock"</code> em vez de memorizar id numérico — resolvido aqui, não por nome adivinhado na engine.' }
         ],
@@ -1448,52 +1447,6 @@ cena.onFrame(() => {
     ' · ambiente #' + sky.ambient.color.getHexString()
   );
 });`
-        }
-      },
-      {
-        id: 'far-field-streamer',
-        name: 'FarFieldStreamer',
-        kind: 'class',
-        entry: "// não exportado pelos barrels: o ProceduralWorld instancia internamente\n// ligue com world: { lodRings: [4, 7, 10] }",
-        file: 'engine/world/FarFieldStreamer.ts',
-        summary:
-          'O horizonte. Mantém chunks de LOD alto muito além da distância normal, com orçamento próprio de jobs por quadro, para que a silhueta do mundo exista sem pagar o preço de chunks em resolução cheia. Um chunk com <code>stride 8</code> cobre 512 voxels de mundo pelo armazenamento de 64.',
-        summaryPlain: 'O horizonte em LOD: silhueta longe sem custo de resolução cheia.',
-        members: [
-          { kind: 'property', signature: 'world: { lodRings: number[] }', desc: 'Distâncias em chunks: cheia até o 1º, metade até o 2º, um quarto até o 3º, um oitavo além. Cada passo precisa dividir <code>chunkSize</code>.' },
-          { kind: 'property', signature: 'ChunkJobData.lodStep', desc: 'Como o LOD chega ao gerador: ele só avança os laços de <code>stride</code> em <code>stride</code>.' },
-          { kind: 'property', signature: 'ChunkContext.stride', desc: 'Como o LOD chega ao gerador: ele só avança os laços de <code>stride</code> em <code>stride</code>.' },
-          { kind: 'method', signature: 'update(camX, camY, camZ)', desc: 'Chamado pelo mundo a cada quadro; descarta o que saiu de alcance.' },
-          { kind: 'method', signature: 'dispose()', desc: 'Chamado pelo mundo a cada quadro; descarta o que saiu de alcance.' }
-        ],
-        example: {
-          title: 'O horizonte com anéis de LOD',
-          note: 'Alcance de 12 chunks com <code>lodRings: [4, 7, 10]</code>. Troque para <code>undefined</code> e baixe <code>renderDistance</code> para 6, execute de novo, e compare a silhueta e a memória de voxel.',
-          code: `const demo = worldSandbox({
-  world: {
-    chunkSize: 32,
-    renderDistance: 12,
-    verticalRenderDistance: 2,
-    lodRings: [4, 7, 10]   // → undefined para desligar o campo distante
-  },
-  spawn: [0, 90, 0], lookAt: [0, 26, 0], distance: 320,
-  shaders: 'low'
-});
-
-await demo.ready();
-
-demo.onFrame(() => {
-  const info = demo.renderer.info;
-  demo.hud(
-    'lodRings [4, 7, 10] · renderDistance 12 chunks (384 blocos)\\n' +
-    demo.world.getLoadedChunkCount() + ' chunks carregados · ' +
-    (demo.world.getVoxelRamBytes() / 1048576).toFixed(1) + ' MB de voxel · ' +
-    info.render.triangles.toLocaleString('pt-BR') + ' triângulos · ' + info.render.calls + ' draw calls\\n' +
-    'os chunks distantes guardam 1 célula por 2, 4 ou 8 voxels de mundo — a silhueta fica, o custo não'
-  );
-});
-
-print('o campo distante é servido pelos mesmos chunk workers, com lodStep > 1 no job.');`
         }
       }
     ]

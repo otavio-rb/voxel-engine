@@ -51,7 +51,6 @@ O motor oferece dois caminhos de renderização intercambiáveis (Greedy Meshing
 | Transferência entre threads | `Transferable Objects` (`ArrayBuffer`) sem cópia de memória para buffers de malha e volume |
 | Renderização poligonal | Greedy Meshing em fatias 2D com descarte de faces ocultas, iluminação suave e Ambient Occlusion por vértice |
 | Renderização volumétrica | Raymarching DDA em GPU sobre BrickMap esparso global (`GlobalBrickMap` + `GlobalRaymarchPass`) em um único draw call |
-| LOD de longo alcance | `FarFieldStreamer` com amostragem por `stride` para estender a distância de visão em mundos densos |
 | Simulação de fluidos | Autômato celular 3D (`FluidCellularAutomata`) com gravidade, escoamento em encostas, equalização hidrostática, estado de repouso (*sleeping cells*) e reações entre fluidos |
 | Iluminação volumétrica | Flood fill BFS em dois canais de 4 bits (0 a 15): Sky Light e Block Light, com costura assíncrona entre chunks e recálculo incremental |
 | Física cinemática | Passo fixo desacoplado da taxa de renderização, colisão AABB por eixo, atrito configurável por bloco e trava de borda ao agachar (*sneak*) |
@@ -82,7 +81,7 @@ engine/                     Núcleo da engine (@voxel/engine)
   ├── runtime/              EngineRuntime, ChunkRuntime e CommandRegistry
   ├── utils/                Utilitários determinísticos (RNG)
   ├── wasm/                 Módulos WebAssembly auxiliares
-  ├── world/                ProceduralWorld, LightEngine, WorkerPool, FarFieldStreamer e generation/
+  ├── world/                ProceduralWorld, LightEngine, WorkerPool e generation/
   └── types.ts              Contratos e interfaces TypeScript
 
 examples/                   Aplicações construídas sobre a API pública da engine
@@ -244,7 +243,7 @@ Para documentação detalhada de cada etapa, consulte o manual completo em https
 ## Aplicações de Referência
 
 1. **[`examples/game`](https://voxel-engine-js.vercel.app/)** — Aplicação principal em escala de 1 m³ por bloco, com múltiplas dimensões (*Overworld*, *Aether*, *Nether*, *Volcanic*, *Cavern*, *Lunar*), ciclo dia/noite, sistema climático e multiplayer via WebSocket.
-2. **[`examples/tiny-voxels`](https://voxel-engine-js.vercel.app/examples/tiny-voxels/)** — Mundo procedural em voxels de 4 cm (25 voxels/m), renderizado por raymarching em BrickMap global em um único draw call, com anel de LOD distante (`FarFieldStreamer`) e ferramentas de escultura esférica. Ver [examples/tiny-voxels/README.md](examples/tiny-voxels/README.md).
+2. **[`examples/tiny-voxels`](https://voxel-engine-js.vercel.app/examples/tiny-voxels/)** — Mundo procedural em voxels de 4 cm (25 voxels/m), renderizado por raymarching em BrickMap global em um único draw call, com ferramentas de escultura esférica. Ver [examples/tiny-voxels/README.md](examples/tiny-voxels/README.md).
 3. **[`examples/geo-voxels`](https://voxel-engine-js.vercel.app/examples/geo-voxels/)** — Exploração de mapas reais em escala 1:1 (1 bloco = 1 metro) gerados a partir de dados do OpenStreetMap e Modelos Digitais de Elevação. Ver [examples/geo-voxels/README.md](examples/geo-voxels/README.md).
 
 ---

@@ -65,14 +65,6 @@ export interface ChunkJobData {
    * voxel continuam em resolucao cheia; so a geometria perde detalhe.
    */
   lodStep?: number;
-  /**
-   * Voxels de MUNDO por celula gerada. 1 (default) e resolucao cheia.
-   *
-   * Diferente de `lodStep`, que so reduz a MALHA: aqui o chunk guarda menos celulas e cobre
-   * mais mundo, que e o que torna um anel distante barato tambem em memoria e em contagem
-   * de chunks. Ver ChunkContext.stride e world/FarFieldStreamer.
-   */
-  stride?: number;
   /** Generation jobs: also compute the chunk's own light (see LightEngine.computeLocal). */
   computeLight?: boolean;
   /** With `computeLight`: light the top as open sky. */
@@ -186,25 +178,6 @@ export interface WorldConfig {
    * carregar a mesma altura de ar la em cima.
    */
   verticalRenderDistanceDown?: number;
-  /**
-   * Anel de LOD alem da visao normal. So no raymarch; omitido, nao existe campo distante.
-   *
-   * O terreno dele e gerado em passo grosso e guardado em chunks grandes, entao custa pouco
-   * nos dois tetos que limitam o alcance (slots de atlas e numero de chunks). Ver
-   * world/FarFieldStreamer.
-   */
-  farField?: {
-    /** Voxels de MUNDO por celula: 4, 8, 16. */
-    stride: number;
-    /** Lado do chunk distante em CELULAS; precisa ser multiplo de 8. */
-    chunkCells: number;
-    /** Raio externo do anel, em voxels de mundo. */
-    outerRadius: number;
-    /** Meia-altura do anel, em voxels de mundo. */
-    verticalRadius: number;
-    /** Slots de atlas reservados para este anel. */
-    atlasSlots: number;
-  };
   chunkSize: number;
   chunkHeight: number;
 }

@@ -71,38 +71,8 @@ medido, 99,2% das candidatas sao cristais enterrados que nao iluminam nada.
 
 ## Distancias e o que as fixa
 
-**20 m em resolucao cheia**, e um anel de LOD ate **200 m** por cima disso.
-
-### O anel de LOD
-
-O alcance de visao esbarra em dois tetos ao mesmo tempo, e o LOD de malha que a engine ja
-tinha nao mexe em nenhum deles -- ele reduz triangulos, e diz na propria doc que "os dados de
-voxel continuam em resolucao cheia". Os tetos sao:
-
-| teto | custo |
-| --- | --- |
-| slots de atlas | 512 bytes por brick de 8³ celulas da casca visivel |
-| chunks vivos | um job de worker, uma entrada de Map e um Int8Array cada |
-
-Esticar a visao em resolucao cheia multiplica os dois pelo quadrado da distancia: a 4 cm por
-voxel, ir de 20 m a 200 m levaria ~16.000 chunks a ~1.600.000.
-
-O anel distante (`engine/world/FarFieldStreamer.ts`) gera o terreno com **`stride: 8`** — cada
-celula vale 8 voxels de mundo (32 cm) — em chunks de 64 celulas que cobrem 20,5 m cada. O anel
-inteiro cabe em algumas centenas de chunks e ~120.000 slots.
-
-Ele nao calcula luz, nao gera malha, nao guarda bordas e nao participa de colisao nem de
-edicao: o jogador nunca o toca, porque ao chegar perto o anel fino ja cobriu a regiao.
-
-**A emenda nao aparece** porque o gerador avalia uma funcao de coordenada de MUNDO e `stride`
-so pula coordenadas (`ChunkContext.stride`). Medido, uma celula grossa concorda em solido/ar
-com o voxel fino da mesma coordenada em **100% das amostras**, com stride 2, 4 e 8.
-
-No renderizador, cada anel e um passe de tela cheia com um `uVoxelScale`: o DDA trabalha em
-espaco de CELULA e so a entrada e a saida convertem. E o que permite reusar o shader inteiro
-em vez de uma segunda copia do laco de travessia dentro dele.
-
-### O anel fino
+**20 m, tudo em resolucao cheia.** Nao ha LOD: a nevoa fecha pouco antes da borda carregada,
+derivada do alcance (`ProceduralWorld.raymarchReach`).
 
 Visao de **20 m na horizontal, 18 m para baixo e 10 m para cima**, em chunks de 1,28 m.
 

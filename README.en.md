@@ -51,7 +51,6 @@ The engine provides two interchangeable rendering paths (polygonal Greedy Meshin
 | Cross-thread transfer | Zero-copy `Transferable Objects` (`ArrayBuffer`) for mesh and volume buffers |
 | Polygonal rendering | 2D-slice Greedy Meshing with interior face culling, smooth lighting, and per-vertex Ambient Occlusion |
 | Volumetric rendering | GPU 3D DDA raymarching over a global sparse BrickMap (`GlobalBrickMap` + `GlobalRaymarchPass`) in a single draw call |
-| Far-field LOD | `FarFieldStreamer` with strided sampling to extend view distance in dense voxel worlds |
 | Fluid simulation | 3D cellular automaton (`FluidCellularAutomata`) with gravity, slope cascading, hydrostatic spreading, sleeping cells, and fluid reactions |
 | Volumetric lighting | Dual 4-bit channel BFS flood fill (0 to 15): Sky Light and Block Light, with asynchronous chunk border stitching and incremental updates |
 | Kinematic physics | Fixed-step simulation decoupled from render rate, axis-by-axis AABB collision, per-block friction, and crouch edge lock (*sneak*) |
@@ -82,7 +81,7 @@ engine/                     Engine core (@voxel/engine)
   ├── runtime/              EngineRuntime, ChunkRuntime, and CommandRegistry
   ├── utils/                Deterministic utilities (RNG)
   ├── wasm/                 Auxiliary WebAssembly modules
-  ├── world/                ProceduralWorld, LightEngine, WorkerPool, FarFieldStreamer, and generation/
+  ├── world/                ProceduralWorld, LightEngine, WorkerPool, and generation/
   └── types.ts              TypeScript contracts and interfaces
 
 examples/                   Applications built on the public engine API
@@ -244,7 +243,7 @@ For detailed documentation on every subsystem, see https://voxel-engine-js.verce
 ## Reference Applications
 
 1. **[`examples/game`](https://voxel-engine-js.vercel.app/)** — Main application at 1 m³ block scale, featuring multiple dimensions (*Overworld*, *Aether*, *Nether*, *Volcanic*, *Cavern*, *Lunar*), day/night cycle, weather system, and WebSocket multiplayer.
-2. **[`examples/tiny-voxels`](https://voxel-engine-js.vercel.app/examples/tiny-voxels/)** — Procedural world at 4 cm voxel scale (25 voxels/m), rendered via global BrickMap raymarching in a single draw call, with a far-field LOD ring (`FarFieldStreamer`) and spherical sculpting tools. See [examples/tiny-voxels/README.md](examples/tiny-voxels/README.md).
+2. **[`examples/tiny-voxels`](https://voxel-engine-js.vercel.app/examples/tiny-voxels/)** — Procedural world at 4 cm voxel scale (25 voxels/m), rendered via global BrickMap raymarching in a single draw call, with spherical sculpting tools. See [examples/tiny-voxels/README.md](examples/tiny-voxels/README.md).
 3. **[`examples/geo-voxels`](https://voxel-engine-js.vercel.app/examples/geo-voxels/)** — Real-world exploration at 1:1 scale (1 block = 1 meter) generated from OpenStreetMap vectors and Digital Elevation Models. See [examples/geo-voxels/README.md](examples/geo-voxels/README.md).
 
 ---

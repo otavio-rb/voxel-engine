@@ -22,13 +22,8 @@ export function registerDimensions(): void {
       horizonColor: 0xe0e8f5,
       ambientDayColor: 0xa0d0ff,
       ambientNightColor: 0x14182b,
-      // Em METROS, e dimensionada pelo ANEL DISTANTE, nao pelo fino.
-      //
-      // Estava em 11/19, acompanhando os 20 m de resolucao cheia. Com o anel de LOD indo a
-      // 200 m isso seria duas vezes errado: a nevoa apagaria todo o campo distante, e como
-      // `uFogFar` tambem limita ate onde o raio marcha, o anel nem chegaria a ser tracado.
-      fogNear: 70.0,
-      fogFar: 190.0,
+      // No raymarch a engine fecha a nevoa antes da borda carregada, qualquer que seja a
+      // faixa pedida aqui (ver ProceduralWorld.raymarchReach).
       hasDayNightCycle: true,
       hasClouds: true,
       cloudColor: 0xffffff,

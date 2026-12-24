@@ -110,22 +110,6 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform int uMaxBrickSteps;
   uniform float uDebugSteps;
 
-  /**
-   * Voxels de MUNDO por celula deste nivel. 1 no anel proximo, 4 ou 16 nos distantes.
-   *
-   * Todo o DDA trabalha em espaco de CELULA. A unica diferenca entre um anel e outro e a
-   * conversao na entrada (origem e alcance divididos por isto) e na saida (a distancia do
-   * acerto multiplicada de volta). E o que permite um anel de LOD reusar este shader
-   * inteiro em vez de uma segunda copia do laco de travessia dentro dele.
-   */
-  uniform float uVoxelScale;
-  /**
-   * Distancia de mundo, a partir da camera, onde este anel comeca a desenhar.
-   *
-   * O anel distante precisa ignorar o que o proximo ja cobre, senao desenha a versao grossa
-   * do terreno na frente da fina.
-   */
-  uniform float uNearClip;
 
   const uint AIR = ${AIR_TEXEL}u;
   const uint TAG_UNIFORM = 0x80000000u;
@@ -413,10 +397,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     // --- Raio da camera, reconstruido do NDC ---
     vec4 nearH = uInvViewProjection * vec4(vNdc, -1.0, 1.0);
     vec4 farH  = uInvViewProjection * vec4(vNdc,  1.0, 1.0);
-    vec3 roWorld = nearH.xyz / nearH.w;
-    vec3 rd = normalize(farH.xyz / farH.w - roWorld);
-    // Daqui para baixo tudo esta em espaco de CELULA. Ver uVoxelScale.
-    vec3 ro = roWorld / uVoxelScale;
+    vec3 ro = nearH.xyz / nearH.w;
+    vec3 rd = normalize(farH.xyz / farH.w - ro);
 
     // --- Recorte na janela residente, em coordenadas de voxel do mundo ---
     vec3 wMin = vec3(uWindowOriginBrick * B);
@@ -436,17 +418,15 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     // Um epsilon para dentro: entrar exatamente sobre o plano da janela deixa 'brickOf' do
     // lado de fora por arredondamento, e o raio morre no primeiro teste.
-    float t0 = max(max(tEnter, 0.0), uNearClip / uVoxelScale) + 1e-3;
+    float t0 = max(tEnter, 0.0) + 1e-3;
     if (tExit <= t0) discard;
 
-    Hit hit = march(ro, rd, t0, min(tExit, uFogFar * 1.25 / uVoxelScale), uMaxBrickSteps);
+    Hit hit = march(ro, rd, t0, min(tExit, uFogFar * 1.25), uMaxBrickSteps);
 
     // Sem acerto, o pixel pertence ao ceu: deixa o Sky desenhar por baixo.
     if (!hit.valid) discard;
 
-    vec3 cellHit = ro + rd * hit.t;
-    vec3 worldHit = cellHit * uVoxelScale;
-    float worldDist = hit.t * uVoxelScale;
+    vec3 worldHit = ro + rd * hit.t;
     vec4 clip = uViewProjection * vec4(worldHit, 1.0);
     gl_FragDepth = clamp((clip.z / clip.w) * 0.5 + 0.5, 0.0, 1.0);
 
@@ -473,14 +453,14 @@ const FRAGMENT_SHADER = /* glsl */ `
     float ao = voxelAO(hit.voxel, n);
 
     // Origem das secundarias, deslocada da face para nao bater no proprio voxel.
-    vec3 shadowOrigin = cellHit + n * 0.03;
+    vec3 shadowOrigin = worldHit + n * 0.03;
 
     vec3 lighting = vec3(0.0);
 
     // --- Sol, com sombra tracada ---
     if (uDaylight > 0.01) {
       float ndl = max(dot(n, uSunDirection), 0.0);
-      if (ndl > 0.0 && !occluded(shadowOrigin, uSunDirection, uSunShadowLength / uVoxelScale, 96)) {
+      if (ndl > 0.0 && !occluded(shadowOrigin, uSunDirection, uSunShadowLength, 96)) {
         lighting += uSunColor * ndl * uDaylight;
       }
     }
@@ -489,7 +469,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     // E o que separa a caverna do exterior sem precisar de lightmap: dentro da caverna o raio
     // bate no teto e o ambiente cai para 'uMinLight', que e a escuridao de fundo da cena.
     vec3 skyDir = normalize(n + vec3(0.0, 1.6, 0.0));
-    float skyVis = occluded(shadowOrigin, skyDir, uSkyProbeLength / uVoxelScale, 48) ? 0.0 : 1.0;
+    float skyVis = occluded(shadowOrigin, skyDir, uSkyProbeLength, 48) ? 0.0 : 1.0;
     lighting += uAmbientColor * mix(0.06, 0.9, skyVis) * uDaylight;
 
 
@@ -501,9 +481,9 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (i >= uLightCount) break;
 
       vec4 lp = texelFetch(uLights, ivec2(i * 2, 0), 0);
-      vec3 toLight = (lp.xyz - worldHit) / uVoxelScale;   // espaco de celula
+      vec3 toLight = lp.xyz - worldHit;
       float dist = length(toLight);
-      float reach = lp.w / uVoxelScale;
+      float reach = lp.w;
       if (dist > reach) continue;
 
       vec3 ldir = toLight / max(dist, 1e-4);
@@ -536,16 +516,16 @@ const FRAGMENT_SHADER = /* glsl */ `
     // A posicao exata dentro do voxel e conhecida: nao precisa de fract do mundo nem de
     // heuristica de derivada como no caminho de malha.
     if (uVoxelEdge > 0.0) {
-      vec3 inVoxel = cellHit - vec3(hit.voxel);
+      vec3 inVoxel = worldHit - vec3(hit.voxel);
       vec3 d = abs(inVoxel - 0.5);
       vec3 planeMask = 1.0 - abs(n);
       float edge = max(max(d.x * planeMask.x, d.y * planeMask.y), d.z * planeMask.z);
       float line = smoothstep(0.40, 0.5, edge);
-      float fade = 1.0 - smoothstep(uVoxelEdgeFade * 0.35, uVoxelEdgeFade, worldDist);
+      float fade = 1.0 - smoothstep(uVoxelEdgeFade * 0.35, uVoxelEdgeFade, hit.t);
       shaded *= 1.0 - uVoxelEdge * line * fade;
     }
 
-    float fog = smoothstep(uFogNear, uFogFar, worldDist);
+    float fog = smoothstep(uFogNear, uFogFar, hit.t);
     pc_fragColor = vec4(mix(shaded, uSkyColor, fog), 1.0);
   }
 `;
@@ -557,26 +537,6 @@ export interface GlobalRaymarchPassOptions {
   voxelEdgeFadeBlocks: number;
   /** Quantos raios de sombra de luz pontual cada pixel pode gastar. */
   shadowBudget?: number;
-  /**
-   * Distancia de mundo onde este anel comeca a desenhar. 0 no anel proximo.
-   *
-   * Um anel de LOD cobre o que esta ALEM do anel anterior; sem isto ele desenharia a versao
-   * grossa do terreno por cima da fina.
-   */
-  nearClip?: number;
-  /**
-   * Ordem de desenho. Aneis mais grossos desenham primeiro (valor menor), e o anel fino
-   * escreve por cima: as faixas sao disjuntas em distancia, entao quem desenha depois esta
-   * sempre mais perto.
-   */
-  renderOrder?: number;
-  /**
-   * Se este passe e quem recalcula a lista de luzes do quadro. Default true.
-   *
-   * Com dois aneis desenhando, os dois chamam `update` por quadro e a lista seria
-   * reordenada duas vezes para o mesmo resultado. O anel fino manda; o distante so le.
-   */
-  ownsLights?: boolean;
 }
 
 /**
@@ -596,7 +556,6 @@ export class GlobalRaymarchPass {
   public readonly material: ShaderMaterial;
 
   private readonly palette: DataTexture;
-  private readonly ownsLights: boolean;
   private readonly invViewProjection = new Matrix4();
   private readonly viewProjection = new Matrix4();
 
@@ -606,7 +565,6 @@ export class GlobalRaymarchPass {
     options: GlobalRaymarchPassOptions
   ) {
     this.palette = createPaletteTexture();
-    this.ownsLights = options.ownsLights ?? true;
 
     const s = options.voxelsPerBlock;
     const atlas = brickMap.atlas;
@@ -654,8 +612,6 @@ export class GlobalRaymarchPass {
         uSunShadowLength: { value: 6 * s },
         uSkyProbeLength: { value: 5 * s },
         uMaxBrickSteps: { value: 256 },
-        uVoxelScale: { value: brickMap.voxelScale },
-        uNearClip: { value: options.nearClip ?? 0 },
         uDebugSteps: { value: 0.0 }
       }
     });
@@ -663,7 +619,7 @@ export class GlobalRaymarchPass {
     this.mesh = new Mesh(fullscreenTriangle(), this.material);
     this.mesh.frustumCulled = false;
     // Antes de tudo: ele e quem preenche o z-buffer do mundo.
-    this.mesh.renderOrder = options.renderOrder ?? -1000;
+    this.mesh.renderOrder = -1000;
     this.mesh.matrixAutoUpdate = false;
 
     // A matriz da camera e lida AQUI, e nao no tick do mundo, porque o raio primario sai
@@ -689,7 +645,7 @@ export class GlobalRaymarchPass {
     this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     this.invViewProjection.copy(this.viewProjection).invert();
 
-    if (this.ownsLights) this.lights.refresh(camera.position);
+    this.lights.refresh(camera.position);
     this.material.uniforms.uLightCount.value = this.lights.activeCount;
 
     // O teto de passos cobre a diagonal da janela em bricks: um raio rasante atravessa tudo.

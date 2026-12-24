@@ -290,7 +290,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
   });
 
   /**
-   * Estado do brickmap: quanto do atlas esta em uso, por anel.
+   * Estado do brickmap: quanto do atlas esta em uso.
    *
    * O sintoma de atlas cheio -- manchas de pedra uniforme no lugar de terreno -- e dificil
    * de distinguir de um problema de geracao so olhando. `allocFailures` diferente de zero
@@ -304,10 +304,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
     }
     const pct = (a: number, b: number) => b > 0 ? `${((100 * a) / b).toFixed(1)}%` : 'n/a';
     console.warn(
-      `[brickmap] proximo ${st.slotsUsed}/${st.totalSlots} (${pct(st.slotsUsed, st.totalSlots)}), ` +
+      `[brickmap] slots ${st.slotsUsed}/${st.totalSlots} (${pct(st.slotsUsed, st.totalSlots)}), ` +
       `pico ${st.peakSlotsUsed}, falhas ${st.allocFailures} | ` +
-      `distante ${st.farSlotsUsed}/${st.farTotalSlots} (${pct(st.farSlotsUsed, st.farTotalSlots)}), ` +
-      `${st.farChunks} chunks, falhas ${st.farAllocFailures} | luzes ${st.activeLights} | ` +
+      `luzes ${st.activeLights} | ` +
       `VRAM ${(st.gpuBytes / 1048576).toFixed(0)} MB`
     );
   }, {

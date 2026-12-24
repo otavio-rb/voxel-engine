@@ -43,7 +43,6 @@ import { LightChunk, LightEngine } from './LightEngine';
 import { BRICK, GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
 import { GlobalRaymarchPass } from '../render/brickmap/GlobalRaymarchPass';
-import { FarFieldStreamer } from './FarFieldStreamer';
 
 export interface ProceduralWorldOptions extends WorldConfig {
   camera: PerspectiveCamera;
@@ -536,13 +535,6 @@ export default class ProceduralWorld extends Group {
    */
   private readonly pendingBrickUploads: LoadedChunk[] = [];
 
-  // --- Anel de LOD distante (opcional) --------------------------------------
-  // Estrutura identica a do campo proximo, so que em celulas grossas: outro brickmap, outro
-  // passe de tela cheia e um streamer proprio. Ver world/FarFieldStreamer.
-  private readonly farBrickMap: GlobalBrickMap | null = null;
-  private readonly farPass: GlobalRaymarchPass | null = null;
-  private farStreamer: FarFieldStreamer | null = null;
-  private readonly farConfig: WorldConfig['farField'] = undefined;
   /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
   public raymarchDebugSteps = false;
   private readonly chunkYMin: number;
@@ -701,50 +693,6 @@ export default class ProceduralWorld extends Group {
         shadowBudget: config.lightShadowBudget
       });
       this.add(this.raymarchPass.mesh);
-
-      const far = config.farField;
-      this.farConfig = far;
-      if (far) {
-        // A janela do anel distante e medida em bricks DELE: um brick cobre
-        // `8 * stride` voxels de mundo, entao o mesmo alcance custa muito menos texels.
-        //
-        // A conta e em CHUNKS, nao em bricks. Medir o raio direto em bricks subestima: o
-        // conjunto vivo vai de `-ceil(r/chunk)` a `+ceil(r/chunk)` chunks INTEIROS, e um
-        // raio de 2.250 voxels que da 71 bricks na divisao direta ocupa de fato 88. A
-        // primeira versao errava exatamente isso, e a assercao de janela pegou no boot --
-        // que e para o que ela existe.
-        const farChunkWorld = far.chunkCells * far.stride;
-        const farChunkBricks = far.chunkCells / BRICK;
-        const windowBricks = (r: number) =>
-          (2 * Math.ceil(r / farChunkWorld) + 3) * farChunkBricks;
-        this.farBrickMap = new GlobalBrickMap({
-          chunkSize: far.chunkCells,
-          voxelScale: far.stride,
-          windowBricks: {
-            x: windowBricks(far.outerRadius),
-            y: windowBricks(far.verticalRadius),
-            z: windowBricks(far.outerRadius)
-          },
-          atlasSlots: far.atlasSlots
-        });
-
-        this.farPass = new GlobalRaymarchPass(this.farBrickMap, this.lightField, {
-          voxelsPerBlock: this.voxelsPerBlock,
-          voxelGrain: this.voxelGrain * 0.5,
-          // Contorno de voxel no campo distante so vira moire: a celula ali tem metros.
-          voxelEdge: 0,
-          voxelEdgeFadeBlocks: this.voxelEdgeFadeBlocks,
-          shadowBudget: 0,
-          // O anel fino ja reordena a lista de luzes por quadro.
-          ownsLights: false,
-          // Comeca onde o anel fino termina, com uma folga de um chunk para nao abrir
-          // fresta na emenda.
-          nearClip: this.renderDistance * this.chunkSize - this.chunkSize,
-          // Desenha ANTES do anel fino, que escreve por cima.
-          renderOrder: -1100
-        });
-        this.add(this.farPass.mesh);
-      }
     }
 
     this.opaqueMaterial = new ShaderMaterial({
@@ -1317,9 +1265,6 @@ export default class ProceduralWorld extends Group {
       // e ele nao cresce com o numero de chunks carregados.
       if (this.brickMap) {
         bytes += this.brickMap.byteLength;
-      }
-      if (this.farBrickMap) {
-        bytes += this.farBrickMap.byteLength;
       }
       if (this.shadowMap) {
         bytes += 2048 * 2048 * 4;
@@ -2518,6 +2463,16 @@ export default class ProceduralWorld extends Group {
   }
 
   /**
+   * Raio horizontal em que ha voxel carregado em toda direcao, em voxels.
+   *
+   * O conjunto carregado e um disco de chunks inteiros em volta do chunk da camera, e ela pode
+   * estar em qualquer ponto do seu. Na diagonal isso come ate raiz de 2 chunks do raio.
+   */
+  private raymarchReach(): number {
+    return Math.max(1, this.renderDistance - Math.SQRT2) * this.chunkSize;
+  }
+
+  /**
    * Estado por quadro do raymarch global: atmosfera, janela residente e camera.
    *
    * Sao poucos uniforms porque sao os uniforms do MUNDO, nao de um chunk. A versao por chunk
@@ -2535,8 +2490,11 @@ export default class ProceduralWorld extends Group {
     u.uSkyColor.value.copy(this.opaqueMaterial.uniforms.uSkyColor.value);
     u.uSunColor.value.copy(this.opaqueMaterial.uniforms.uSunColor.value);
     u.uAmbientColor.value.copy(this.opaqueMaterial.uniforms.uAmbientColor.value);
-    u.uFogNear.value = this.opaqueMaterial.uniforms.uFogNear.value;
-    u.uFogFar.value = this.opaqueMaterial.uniforms.uFogFar.value;
+    // A nevoa fecha antes da borda carregada, seja qual for a faixa pedida pela dimensao ou
+    // pelo clima: alem dela nao ha voxel, e o fim do mundo apareceria como um corte.
+    const reach = this.raymarchReach();
+    u.uFogNear.value = Math.min(this.opaqueMaterial.uniforms.uFogNear.value, reach * 0.55);
+    u.uFogFar.value = Math.min(this.opaqueMaterial.uniforms.uFogFar.value, reach);
 
     // A janela anda em passo de CHUNK, nao de brick. Em passo de brick a caixa de um chunk
     // poderia cruzar a emenda do toro, e o upload de um chunk deixaria de caber num unico
@@ -2554,39 +2512,6 @@ export default class ProceduralWorld extends Group {
 
     pass.setDebugSteps(this.raymarchDebugSteps);
     // A camera nao e lida aqui: ver o `onBeforeRender` em GlobalRaymarchPass.
-
-    const farPass = this.farPass;
-    const farMap = this.farBrickMap;
-    if (farPass && farMap) {
-      const fu = farPass.material.uniforms;
-      for (const name of [
-        'uSunDirection', 'uSunColor', 'uSkyColor', 'uAmbientColor'
-      ] as const) {
-        fu[name].value.copy(u[name].value);
-      }
-      fu.uDaylight.value = u.uDaylight.value;
-      fu.uMinLight.value = u.uMinLight.value;
-      fu.uFogNear.value = u.uFogNear.value;
-      fu.uFogFar.value = u.uFogFar.value;
-      farPass.setDebugSteps(this.raymarchDebugSteps);
-
-      // A janela do anel distante e centrada na camera e alinhada ao chunk DELE.
-      const fw = farMap.chunkBricks;
-      const cellsPerChunk = farMap.chunkBricks * BRICK * farMap.voxelScale;
-      const pcx = Math.floor(this.camera.position.x / cellsPerChunk);
-      const pcy = Math.floor(this.camera.position.y / cellsPerChunk);
-      const pcz = Math.floor(this.camera.position.z / cellsPerChunk);
-      const halfX = Math.floor(farPass.windowBricksX / fw / 2);
-      const halfY = Math.floor(farPass.windowBricksY / fw / 2);
-      const halfZ = Math.floor(farPass.windowBricksZ / fw / 2);
-      farPass.setWindowOriginBrick(
-        (pcx - halfX) * fw, (pcy - halfY) * fw, (pcz - halfZ) * fw
-      );
-
-      this.farStreamer?.update(
-        this.camera.position.x, this.camera.position.y, this.camera.position.z
-      );
-    }
   }
 
   /**
@@ -2658,32 +2583,6 @@ export default class ProceduralWorld extends Group {
       this.renderDistance, this.verticalRenderDistanceDown, this.verticalRenderDistance
     );
 
-    const far = this.farConfig;
-    if (this.farBrickMap && far) {
-      this.farBrickMap.attach(renderer);
-      // Mesma armadilha do anel fino: janela menor que o conjunto vivo faz dois chunks
-      // caírem no mesmo texel do toro, e o sintoma (terreno piscando longe) e dificil
-      // demais de rastrear para ser descoberto em runtime.
-      const farChunkWorld = far.chunkCells * far.stride;
-      this.farBrickMap.assertWindowCoversView(
-        Math.ceil(far.outerRadius / farChunkWorld),
-        Math.ceil(far.verticalRadius / farChunkWorld),
-        Math.ceil(far.verticalRadius / farChunkWorld)
-      );
-      this.farStreamer = new FarFieldStreamer(
-        {
-          chunkCells: far.chunkCells,
-          stride: far.stride,
-          innerRadius: this.renderDistance * this.chunkSize,
-          outerRadius: far.outerRadius,
-          verticalRadius: far.verticalRadius,
-          minY: this.chunkYMin * this.chunkSize,
-          maxY: (this.chunkYMax + 1) * this.chunkSize
-        },
-        this.pool, this.farBrickMap, this.params, this.voxelsPerBlock
-      );
-    }
-
     const queued = this.pendingBrickUploads.splice(0, this.pendingBrickUploads.length);
     for (const chunk of queued) {
       chunk.inBrickMap = false;
@@ -2695,8 +2594,6 @@ export default class ProceduralWorld extends Group {
   public brickMapStats(): {
     slotsUsed: number; totalSlots: number; peakSlotsUsed: number;
     allocFailures: number; gpuBytes: number; activeLights: number;
-    farSlotsUsed: number; farTotalSlots: number; farChunks: number;
-    farAllocFailures: number;
   } | null {
     if (!this.brickMap) return null;
     return {
@@ -2704,12 +2601,8 @@ export default class ProceduralWorld extends Group {
       totalSlots: this.brickMap.totalSlots,
       peakSlotsUsed: this.brickMap.peakSlotsUsed,
       allocFailures: this.brickMap.allocFailures,
-      gpuBytes: this.brickMap.byteLength + (this.farBrickMap?.byteLength ?? 0),
-      activeLights: this.lightField?.activeCount ?? 0,
-      farSlotsUsed: this.farBrickMap?.slotsUsed ?? 0,
-      farTotalSlots: this.farBrickMap?.totalSlots ?? 0,
-      farChunks: this.farStreamer?.loadedCount ?? 0,
-      farAllocFailures: this.farBrickMap?.allocFailures ?? 0
+      gpuBytes: this.brickMap.byteLength,
+      activeLights: this.lightField?.activeCount ?? 0
     };
   }
   private asyncRebuild(key: string, chunk: LoadedChunk): void {

@@ -87,20 +87,11 @@ export class MicroTerrainGenerator implements WorldGenerator {
   public generate(ctx: ChunkContext): void {
     const { startX, endX, startY, endY, startZ, endZ } = ctx;
     const s = ctx.voxelsPerBlock;
-    /**
-     * Voxels de mundo por celula. 1 no campo proximo; 2, 4 ou 8 nos aneis de LOD.
-     *
-     * `size` e a dimensao do ARRAY e `size * k` e o alcance em MUNDO. Os dois eram a mesma
-     * coisa enquanto so existia resolucao cheia, e e exatamente onde um chunk de LOD
-     * quebraria em silencio se a distincao nao fosse feita.
-     */
-    const k = ctx.stride;
     const size = ctx.size;
 
     const waterY = Math.floor(MicroTerrainGenerator.WATER * s);
     const bedrockY = Math.floor(MicroTerrainGenerator.BEDROCK * s);
     const rolloff = MicroTerrainGenerator.ROLLOFF * s;
-    // O gradiente e avaliado em voxels de MUNDO: o stride nao muda a espessura da casca.
     const invRolloff = 1 / rolloff;
     const band = MicroTerrainGenerator.AMPLITUDE_SUM;
 
@@ -124,11 +115,11 @@ export class MicroTerrainGenerator implements WorldGenerator {
     const strataScale = 1 / (12 * s);
 
     for (let lx = 0; lx < size; lx++) {
-      const x = startX + lx * k;
+      const x = startX + lx;
       const bx = x / s;
 
       for (let lz = 0; lz < size; lz++) {
-        const z = startZ + lz * k;
+        const z = startZ + lz;
         const bz = z / s;
 
         // Amostragem de clima 2D por coluna (baratíssimo: < 0.2ms total por chunk)
@@ -164,7 +155,7 @@ export class MicroTerrainGenerator implements WorldGenerator {
         const relief = 0.04 + 0.70 * this.columnMountain;
 
         for (let i = 0; i <= size; i++) {
-          const y = startY + i * k;
+          const y = startY + i;
           carve[i] = -1;
           if (y < bedrockY) { solid[i] = 1; continue; }
 
@@ -198,7 +189,7 @@ export class MicroTerrainGenerator implements WorldGenerator {
         let depth = solid[size] ? Math.max(1, Math.floor(macroY) - endY + 1) : 0;
 
         for (let i = size - 1; i >= 0; i--) {
-          const y = startY + i * k;
+          const y = startY + i;
           if (!solid[i]) {
             depth = 0;
             // Caverna não enche de água: só a bacia de superfície, acima do nível do mar e
@@ -215,13 +206,12 @@ export class MicroTerrainGenerator implements WorldGenerator {
 
           ctx.setBlock(x, y, z, wall
             ? this.caveMaterial(x, y, z, i, solid, size, s, biome)
-            : this.material(x, y, z, depth * k, strata, waterY, bedrockY, s, biome));
+            : this.material(x, y, z, depth, strata, waterY, bedrockY, s, biome));
           depth++;
         }
 
-        // Flora & Cachoeiras: decididas por coluna de METRO, e so em resolucao cheia --
-        // num chunk de LOD a copa de uma arvore nao chega a uma celula de diametro.
-        if (k === 1 && x % s === 0 && z % s === 0) {
+        // Flora & Cachoeiras: decididas por coluna de METRO.
+        if (x % s === 0 && z % s === 0) {
           this.scatterFlora(ctx, x, z, startY, endY, waterY, solid, size, s, biome, macroY);
         }
       }
@@ -324,7 +314,6 @@ export class MicroTerrainGenerator implements WorldGenerator {
 
   private buildLattice(ctx: ChunkContext, size: number, s: number): void {
     const step = MicroTerrainGenerator.LATTICE;
-    const k = ctx.stride;
     const n = size / step + 1;
     if (this.latticeN !== n) {
       this.lattice = new Float32Array(n * n * n);
@@ -340,11 +329,11 @@ export class MicroTerrainGenerator implements WorldGenerator {
 
     let i = 0;
     for (let ly = 0; ly < n; ly++) {
-      const wy = ctx.startY + ly * step * k;
+      const wy = ctx.startY + ly * step;
       for (let lz = 0; lz < n; lz++) {
-        const wz = ctx.startZ + lz * step * k;
+        const wz = ctx.startZ + lz * step;
         for (let lx = 0; lx < n; lx++) {
-          const wx = ctx.startX + lx * step * k;
+          const wx = ctx.startX + lx * step;
           lat[i++] =
             ctx.simplex.noise3d(wx * f1, wy * f1, wz * f1) * 1.0 +
             ctx.simplex.noise3d(wx * f2, wy * f2, wz * f2) * 0.45 +
@@ -399,7 +388,6 @@ export class MicroTerrainGenerator implements WorldGenerator {
    */
   private buildCaveLattice(ctx: ChunkContext, size: number, s: number): void {
     const step = MicroTerrainGenerator.LATTICE;
-    const k = ctx.stride;
     const n = size / step + 1;
     if (this.caveLatticeN !== n) {
       this.caveLattice = new Float32Array(n * n * n * 3);
@@ -414,11 +402,11 @@ export class MicroTerrainGenerator implements WorldGenerator {
 
     let i = 0;
     for (let ly = 0; ly < n; ly++) {
-      const wy = ctx.startY + ly * step * k;
+      const wy = ctx.startY + ly * step;
       for (let lz = 0; lz < n; lz++) {
-        const wz = ctx.startZ + lz * step * k;
+        const wz = ctx.startZ + lz * step;
         for (let lx = 0; lx < n; lx++) {
-          const wx = ctx.startX + lx * step * k;
+          const wx = ctx.startX + lx * step;
           lat[i++] = ctx.simplex.noise3d(wx * fw, wy * fw, wz * fw);
           lat[i++] = ctx.simplex.noise3d((wx + 911) * fw, (wy - 417) * fw, (wz + 233) * fw);
           lat[i++] = ctx.simplex.noise3d((wx - 2200) * fc, wy * fcY, (wz + 1700) * fc);

@@ -70,7 +70,6 @@ function handleJob(job: ChunkJobData): void {
         endZ:        job.endZ,
         worldParams: job.worldParams,
         voxelsPerBlock: job.voxelsPerBlock,
-        stride:      job.stride,
         simplex,       // ← injected, no re-creation inside ChunkData
       }).getData();
 

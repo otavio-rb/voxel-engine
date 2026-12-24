@@ -83,11 +83,6 @@ runEngineWorker({
     verticalRenderDistance: chunksFor(VIEW_METERS_UP),
     verticalRenderDistanceDown: chunksFor(VIEW_METERS_DOWN),
 
-    // LOD so dentro da nevoa: a resolucao cheia vai ate 24 blocos e os ultimos 8 caem para
-    // metade. Reduzir antes disso e autodestrutivo num mundo de minivoxels, porque faz o
-    // voxel renderizado ficar 2x maior justamente onde o olho ainda o resolve.
-    lodRings: [chunksFor(16), chunksFor(VIEW_METERS)],
-
     // Derivada das alturas em blocos: escrita a mao, ela desalinha sempre que CHUNK muda.
     chunkYRange: [chunkYOf(BEDROCK_METERS), chunkYOf(SKY_TOP_METERS) + 1],
     // A fixacao de superficie do mundo classico multiplicaria os chunks vivos.
@@ -122,24 +117,6 @@ runEngineWorker({
     // Cada unidade e um DDA de sombra a mais por pixel. 3 cobre o caso da cena de referencia
     // (lanterna + dois aglomerados de cristal visiveis ao mesmo tempo) sem passar disso.
     lightShadowBudget: 3,
-
-    /**
-     * Anel de LOD: terreno grosso alem dos 20 m finos, so para ser visto.
-     *
-     * `stride: 8` quer dizer que cada celula vale 8 voxels de mundo (32 cm), e um chunk de
-     * 64 celulas cobre 512 voxels = 20,5 m. O anel inteiro ate 200 m cabe em algumas
-     * centenas de chunks, contra os ~1.600.000 que 200 m em resolucao cheia pediriam.
-     *
-     * O detalhe perdido e invisivel: a 20 m de distancia, 32 cm projetam menos de um pixel
-     * de diferenca contra 4 cm.
-     */
-    farField: {
-      stride: 8,
-      chunkCells: 64,
-      outerRadius: 200 * VOXELS_PER_BLOCK,
-      verticalRadius: 90 * VOXELS_PER_BLOCK,
-      atlasSlots: 120_000
-    },
 
     initialDimension: 'micro_world'
   },

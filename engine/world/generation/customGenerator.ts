@@ -32,9 +32,9 @@ export function customGenerator(options: CustomGeneratorOptions): WorldGenerator
   return {
     id: options.id,
     generate(ctx: ChunkContext): void {
-      for (let x = ctx.startX; x < ctx.endX; x += ctx.stride) {
-        for (let y = ctx.startY; y < ctx.endY; y += ctx.stride) {
-          for (let z = ctx.startZ; z < ctx.endZ; z += ctx.stride) {
+      for (let x = ctx.startX; x < ctx.endX; x++) {
+        for (let y = ctx.startY; y < ctx.endY; y++) {
+          for (let z = ctx.startZ; z < ctx.endZ; z++) {
             const result = options.sample({ x, y, z, ctx });
             if (!result || result.density <= 0) continue;
 

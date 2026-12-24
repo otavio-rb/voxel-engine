@@ -17,17 +17,8 @@ const TAG_UNIFORM = 0x80000000;
 const TAG_MIXED = 0x40000000;
 
 export interface GlobalBrickMapOptions {
-  /** Lado do chunk, em CELULAS. Precisa ser multiplo de BRICK. */
+  /** Lado do chunk, em voxels. Precisa ser multiplo de BRICK. */
   chunkSize: number;
-  /**
-   * Quantos voxels de MUNDO vale cada celula guardada. 1 no campo proximo.
-   *
-   * Um brickmap de anel distante guarda celulas grossas: com `voxelScale: 4`, um brick de
-   * 8^3 celulas cobre 32 voxels de mundo por eixo, ou seja 64x menos memoria pelo mesmo
-   * volume. Todo o resto da classe -- classificacao, atlas, toro -- nao muda: ela trabalha
-   * em espaco de CELULA, e quem converte de mundo para celula e o shader.
-   */
-  voxelScale?: number;
   /** Janela do mundo residente na GPU, em bricks, por eixo. Arredondada para multiplo do chunk. */
   windowBricks: { x: number; y: number; z: number };
   /** Quantos bricks mistos o atlas comporta. Cada um custa 512 bytes de VRAM. */
@@ -88,10 +79,6 @@ export class GlobalBrickMap {
   private readonly chunkSize: number;
   /** Lado do chunk em bricks (chunkSize / BRICK). */
   public readonly chunkBricks: number;
-  /** Voxels de mundo por celula. Ver GlobalBrickMapOptions.voxelScale. */
-  public readonly voxelScale: number;
-  /** Voxels de mundo cobertos por um brick, em cada eixo. */
-  public get worldVoxelsPerBrick(): number { return BRICK * this.voxelScale; }
 
   /** Espelho em CPU da indirecao: a GPU nao e legivel, e remover um chunk precisa ler. */
   private readonly grid: Uint32Array;
@@ -119,7 +106,6 @@ export class GlobalBrickMap {
       throw new Error(`GlobalBrickMap: chunkSize ${this.chunkSize} nao e multiplo de ${BRICK}`);
     }
     this.chunkBricks = this.chunkSize / BRICK;
-    this.voxelScale = options.voxelScale ?? 1;
 
     // Arredondar a janela para multiplo do chunk e o que garante que a caixa de bricks de um
     // chunk nunca cruze a emenda do toro -- e por isso ela sobe em UM texSubImage3D, nao 64.
@@ -217,11 +203,9 @@ export class GlobalBrickMap {
     if (!this.isAttached) return;
 
     const cb = this.chunkBricks;
-    // `startX` chega em voxels de mundo; a grade de indirecao vive em espaco de celula.
-    const w = this.worldVoxelsPerBrick;
-    const b0x = Math.floor(startX / w);
-    const b0y = Math.floor(startY / w);
-    const b0z = Math.floor(startZ / w);
+    const b0x = Math.floor(startX / BRICK);
+    const b0y = Math.floor(startY / BRICK);
+    const b0z = Math.floor(startZ / BRICK);
 
     let slots = this.chunkSlots.get(key);
     if (!slots) {
@@ -351,10 +335,9 @@ export class GlobalBrickMap {
     if (!this.isAttached) return;
 
     const cb = this.chunkBricks;
-    const w = this.worldVoxelsPerBrick;
-    const b0x = Math.floor(startX / w);
-    const b0y = Math.floor(startY / w);
-    const b0z = Math.floor(startZ / w);
+    const b0x = Math.floor(startX / BRICK);
+    const b0y = Math.floor(startY / BRICK);
+    const b0z = Math.floor(startZ / BRICK);
 
     this.chunkIndirStaging.fill(TAG_EMPTY);
     for (let lbz = 0; lbz < cb; lbz++) {
@@ -399,10 +382,9 @@ export class GlobalBrickMap {
     const local = (lbz * cb + lby) * cb + lbx;
     const value = this.publishBrick(blocks, lbx, lby, lbz, slots, local);
 
-    const w = this.worldVoxelsPerBrick;
-    const bx = Math.floor(startX / w) + lbx;
-    const by = Math.floor(startY / w) + lby;
-    const bz = Math.floor(startZ / w) + lbz;
+    const bx = Math.floor(startX / BRICK) + lbx;
+    const by = Math.floor(startY / BRICK) + lby;
+    const bz = Math.floor(startZ / BRICK) + lbz;
     this.grid[this.gridIndex(bx, by, bz)] = value;
 
     this.oneTexel[0] = value;
