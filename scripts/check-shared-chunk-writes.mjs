@@ -35,15 +35,21 @@ const splitMethods = (source) => {
 const checks = [
   {
     file: 'engine/world/ProceduralWorld.ts',
-    // Escritas indexadas em blocks / waterLevels / fatias de fronteira
+    // Escritas indexadas em blocks / fatias de fronteira
     writes: [
       /\.blocks\[[^\]]*\]\s*=[^=]/,
-      /\.waterLevels\[[^\]]*\]\s*=[^=]/,
       /\bborders\.(?:negX|posX|negY|posY|negZ|posZ)\[[^\]]*\]\s*=[^=]/
     ],
     requires: 'materializeBlocks',
     // Metodos que criam os arrays compartilhados, ou que os clonam, nao precisam do guard.
     exempt: ['materializeBlocks', 'sharedBlocksFor', 'sharedSliceFor', 'sharedLightFor']
+  },
+  {
+    file: 'engine/world/ProceduralWorld.ts',
+    // Os niveis de agua tem copia-na-escrita propria: todo chunk sem fluido usa o mesmo array.
+    writes: [/\.waterLevels\[[^\]]*\]\s*=[^=]/, /WaterSimulator\.stepChunk\s*\(/],
+    requires: 'materializeWater',
+    exempt: []
   },
   {
     file: 'engine/world/ProceduralWorld.ts',

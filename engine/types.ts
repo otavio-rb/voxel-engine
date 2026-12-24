@@ -56,7 +56,8 @@ export interface ChunkJobData {
   buildMesh?: boolean;
   /**
    * So os voxels interessam (caminho de raymarch): o worker nao calcula nem transfere as
-   * fatias de fronteira, que existem para o meshing esconder faces entre chunks.
+   * fatias de fronteira, que existem para o meshing esconder faces entre chunks, e devolve
+   * vazios os arrays que a thread do mundo substitui por um compartilhado.
    */
   voxelsOnly?: boolean;
   /**
@@ -156,6 +157,8 @@ export interface WorkerResponse {
   uniform?: number;
   /** Idem para a luz empacotada: valor unico quando toda a celula tem a mesma luz. */
   uniformLight?: number;
+  /** So com `voxelsOnly`: nenhuma celula tem fluido, e `waterLevels` veio vazio. */
+  dry?: boolean;
 }
 
 export interface WorldConfig {

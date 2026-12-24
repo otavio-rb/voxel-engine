@@ -181,8 +181,10 @@ interface LoadedChunk extends LightChunk {
   hasAnimated?: boolean;
   animationStartTime?: number;
   readyNotified?: boolean;
-  /** `data.blocks`/`waterLevels`/`borders` sao compartilhados; escrever exige materializar. */
+  /** `data.blocks`/`borders` sao compartilhados; escrever exige materializar. */
   sharedBlocks?: boolean;
+  /** `data.waterLevels` e o vetor de zeros comum; `writeWaterLevel` da a copia privada. */
+  sharedWater?: boolean;
   /** `light` e compartilhado; idem. */
   sharedLight?: boolean;
   /** Raymarch: o chunk ja foi publicado no brickmap global (e precisa ser retirado no unload). */
@@ -1244,7 +1246,7 @@ export default class ProceduralWorld extends Group {
       };
       for (const chunk of this.loadedChunks.values()) {
         count(chunk.data?.blocks, chunk.sharedBlocks);
-        count(chunk.data?.waterLevels, chunk.sharedBlocks);
+        count(chunk.data?.waterLevels, chunk.sharedWater);
         count(chunk.light, chunk.sharedLight);
         if (chunk.opaqueMesh?.geometry) {
           bytes += this.getGeometryBytes(chunk.opaqueMesh.geometry);
@@ -1738,10 +1740,7 @@ export default class ProceduralWorld extends Group {
 
     const oldType = chunk.data.blocks[idx];
     chunk.data.blocks[idx] = blockType;
-    if (!chunk.data.waterLevels) {
-      chunk.data.waterLevels = new Uint8Array(chunk.data.blocks.length).fill(0);
-    }
-    chunk.data.waterLevels[idx] = blockRegistry.isFluid(blockType) ? 255 : 0;
+    this.writeWaterLevel(chunk, idx, blockRegistry.isFluid(blockType) ? 255 : 0);
 
     // Se colocou fluido ou removeu bloco adjacente a fluido, acorda chunks para simulação
     if (blockRegistry.isFluid(blockType)) {
@@ -1823,10 +1822,7 @@ export default class ProceduralWorld extends Group {
     const idx = ly * s * s + lz * s + lx;
 
     chunk.data.blocks[idx] = type;
-    if (!chunk.data.waterLevels) {
-      chunk.data.waterLevels = new Uint8Array(chunk.data.blocks.length).fill(0);
-    }
-    chunk.data.waterLevels[idx] = level;
+    this.writeWaterLevel(chunk, idx, level);
 
     if (lx === 0         && chunk.borders.negX) chunk.borders.negX[ly * s + lz] = type;
     if (lx === s - 1     && chunk.borders.posX) chunk.borders.posX[ly * s + lz] = type;
@@ -1860,6 +1856,7 @@ export default class ProceduralWorld extends Group {
       // stepChunk guarda waterLevels numa variavel local e escreve nela: materializar
       // depois da chamada seria tarde.
       this.materializeBlocks(chunk);
+      this.materializeWater(chunk);
       const result = WaterSimulator.stepChunk(chunk.data, this.chunkSize, waterAccess);
 
       if (result.hasChanged) {
@@ -2002,7 +1999,7 @@ export default class ProceduralWorld extends Group {
           if (!applies) continue;
 
           chunk.data.blocks[idx] = newType;
-          if (chunk.data.waterLevels) chunk.data.waterLevels[idx] = newIsFluid ? 255 : 0;
+          this.writeWaterLevel(chunk, idx, newIsFluid ? 255 : 0);
           this.queueLightEdit(chunk, idx);
           changed.push({ pos: new Vector3(x, y, z), blockType: currentType });
 
@@ -2095,9 +2092,7 @@ export default class ProceduralWorld extends Group {
 
     const idx = ly * s * s + lz * s + lx;
     chunk.data.blocks[idx] = type;
-    if (chunk.data.waterLevels) {
-      chunk.data.waterLevels[idx] = blockRegistry.isFluid(type) ? 255 : 0;
-    }
+    this.writeWaterLevel(chunk, idx, blockRegistry.isFluid(type) ? 255 : 0);
 
     if (lx === 0 && chunk.borders.negX) {
       chunk.borders.negX[ly * s + lz] = type;
@@ -2352,7 +2347,8 @@ export default class ProceduralWorld extends Group {
   }
 
   /**
-   * Da ao chunk copias privadas de blocks, waterLevels e das seis fatias de fronteira.
+   * Da ao chunk copias privadas de blocks e das seis fatias de fronteira. Os niveis de agua
+   * tem o proprio gancho (`materializeWater`), porque muito chunk editado nunca ve fluido.
    *
    * Precisa ser chamado antes de QUALQUER escrita nesses arrays: enquanto `sharedBlocks`
    * esta marcado, eles sao os arrays compartilhados por valor, e escrever neles apareceria
@@ -2362,11 +2358,24 @@ export default class ProceduralWorld extends Group {
     if (!chunk.sharedBlocks) return;
     chunk.sharedBlocks = false;
     chunk.data.blocks = new Int16Array(chunk.data.blocks);
-    chunk.data.waterLevels = new Uint8Array(chunk.data.waterLevels);
     for (const key of ['negX', 'posX', 'negY', 'posY', 'negZ', 'posZ'] as const) {
       const slice = chunk.borders[key];
       if (slice) chunk.borders[key] = new Int16Array(slice);
     }
+  }
+
+  /** Copia privada dos niveis de agua; o mesmo contrato de `materializeBlocks`. */
+  private materializeWater(chunk: LoadedChunk): void {
+    if (!chunk.sharedWater) return;
+    chunk.sharedWater = false;
+    chunk.data.waterLevels = new Uint8Array(chunk.data.waterLevels);
+  }
+
+  /** Grava o nivel de agua de uma celula. Zero num chunk sem fluido ja e o que esta la. */
+  private writeWaterLevel(chunk: LoadedChunk, idx: number, level: number): void {
+    if (chunk.sharedWater && level === 0) return;
+    this.materializeWater(chunk);
+    chunk.data.waterLevels[idx] = level;
   }
 
   /** Agenda a reiluminacao de uma celula editada. O raymarch ilumina no shader e nao tem o que refazer. */
@@ -2398,10 +2407,19 @@ export default class ProceduralWorld extends Group {
             neighbors: [null, null, null, null, null, null]
         };
 
+        if (response.dry) {
+          chunk.data.waterLevels = this.sharedWaterZero;
+          chunk.sharedWater = true;
+        }
+        if (response.uniform !== undefined && !this.shareUniformChunks && chunk.data.blocks.length === 0) {
+          chunk.data.blocks = new Int16Array(this.sharedBlocksFor(response.uniform));
+        }
+
         if (this.shareUniformChunks && response.uniform !== undefined) {
           const v = response.uniform;
           chunk.data.blocks = this.sharedBlocksFor(v);
           chunk.data.waterLevels = this.sharedWaterZero;
+          chunk.sharedWater = true;
           if (this.chunkRenderer !== 'raymarch') chunk.borders = {
             negX: this.sharedSliceFor(v), posX: this.sharedSliceFor(v),
             negY: this.sharedSliceFor(v), posY: this.sharedSliceFor(v),

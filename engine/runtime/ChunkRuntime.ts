@@ -95,6 +95,14 @@ function handleJob(job: ChunkJobData): void {
   const shareable = uniform !== null && !blockRegistry.isFluid(uniform);
   const uniformLight = light ? uniformValue(light) : null;
 
+  if (job.voxelsOnly) {
+    // A thread do mundo aponta para o array compartilhado: transferir uma copia so para
+    // joga-la fora la custava 96 KB de lixo por chunk uniforme.
+    if (shareable) chunkDataResult.blocks = new Int16Array(0);
+  }
+  const dry = job.voxelsOnly === true && uniformValue(chunkDataResult.waterLevels) === 0;
+  if (dry) chunkDataResult.waterLevels = new Uint8Array(0);
+
   const response: WorkerResponse = {
     chunkKey:  job.chunkKey,
     chunkData: chunkDataResult,
@@ -104,6 +112,7 @@ function handleJob(job: ChunkJobData): void {
     light,
     uniform:      shareable ? uniform! : undefined,
     uniformLight: shareable && uniformLight !== null ? uniformLight : undefined,
+    dry: dry || undefined,
   };
 
   // Transfer the ArrayBuffers instead of copying them (zero-copy).
