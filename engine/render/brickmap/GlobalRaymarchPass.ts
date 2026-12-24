@@ -16,7 +16,7 @@ import {
 } from 'three';
 import type { GpuTimer } from '../GpuTimer';
 import { blockRegistry } from '../../blocks/BlockRegistry';
-import { AIR_TEXEL, BRICK } from './brickFormat';
+import { BRICK, REGION } from './brickFormat';
 import type { GlobalBrickMap } from './GlobalBrickMap';
 import { MAX_ACTIVE_LIGHTS, type EmissiveLightField } from './EmissiveLightField';
 import { SKY_DOME_RADIUS, SKY_GRADIENT_GLSL } from '../../world/Sky';
@@ -83,13 +83,29 @@ const FRAGMENT_SHADER = /* glsl */ `
 
   uniform usampler3D uIndirection;
   uniform usampler3D uAtlas;
+  uniform usampler3D uMasks;
+  uniform usampler3D uRegions;
   uniform sampler2D uPalette;
   uniform sampler2D uLights;
 
-  uniform ivec3 uWindowOriginBrick;
+  /**
+   * Origem das coordenadas do shader: um canto de regiao perto da camera, em voxels do mundo.
+   *
+   * Tudo aqui dentro e relativo a ela. A milhares de voxels da origem do mundo um float so guarda
+   * milesimos, e o raio atravessa centenas de fronteiras; perto de zero o erro some.
+   */
+  uniform ivec3 uBase;
+  /** Camera, relativa a uBase. */
+  uniform vec3 uCamera;
+  /** Janela residente em regioes, relativa a uBase: primeiro canto e tamanho. */
+  uniform ivec3 uRegionMin;
+  uniform ivec3 uRegionCount;
+  /** Onde a regiao e o brick de uBase caem no toro. */
+  uniform ivec3 uRegionOffset;
+  uniform ivec3 uBrickOffset;
   uniform ivec3 uWindowSize;
-  uniform ivec3 uAtlasBricks;
 
+  /** Projecao da camera sem a translacao, e a inversa. */
   uniform mat4 uInvViewProjection;
   uniform mat4 uViewProjection;
 
@@ -116,255 +132,156 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform int uShadowBudget;
   uniform float uSunShadowLength;
   uniform float uSkyProbeLength;
-  uniform int uMaxBrickSteps;
+  uniform int uMaxSteps;
   uniform float uDebugSteps;
 
   ${SKY_GRADIENT_GLSL}
 
-  const uint AIR = ${AIR_TEXEL}u;
   const uint TAG_UNIFORM = 0x80000000u;
-  const uint SLOT_MASK   = 0x3FFFFFFFu;
-  const int  B = ${BRICK};
 
-  /** Divisao inteira com piso. '>>' sobre negativo e indefinido em GLSL ES; isto nao e. */
-  int floorDivB(int a) {
-    return a >= 0 ? a / B : -(((-a) + B - 1) / B);
+  /** Endereco no toro. As coordenadas passam no maximo uma volta para cada lado: dispensa o '%'. */
+  ivec3 wrap(ivec3 a, ivec3 n) {
+    a += n * ivec3(lessThan(a, ivec3(0)));
+    return a - n * ivec3(greaterThanEqual(a, n));
   }
 
-  ivec3 brickOf(ivec3 v) {
-    return ivec3(floorDivB(v.x), floorDivB(v.y), floorDivB(v.z));
+  bool outside(ivec3 region) {
+    ivec3 rel = region - uRegionMin;
+    return any(lessThan(rel, ivec3(0))) || any(greaterThanEqual(rel, uRegionCount));
   }
 
-  /** Enderecamento em toro: o brick global 'b' mora sempre no texel 'b mod N'. */
-  ivec3 wrap(ivec3 b) {
-    return ((b % uWindowSize) + uWindowSize) % uWindowSize;
+  /** Um bit por brick da regiao; zero e um vazio de 32 voxels de lado. */
+  uvec2 regionMask(ivec3 region) {
+    return texelFetch(uRegions, wrap(region + uRegionOffset, uRegionCount), 0).rg;
   }
 
-  bool insideWindow(ivec3 b) {
-    ivec3 rel = b - uWindowOriginBrick;
-    return all(greaterThanEqual(rel, ivec3(0))) && all(lessThan(rel, uWindowSize));
+  uint brickCell(ivec3 brick) {
+    return texelFetch(uIndirection, wrap(brick + uBrickOffset, uWindowSize), 0).r;
   }
 
-  /** Canto do slot 's' dentro do atlas, em texels. */
-  ivec3 slotOrigin(uint s) {
-    int i = int(s);
-    return ivec3(
-      i % uAtlasBricks.x,
-      (i / uAtlasBricks.x) % uAtlasBricks.y,
-      i / (uAtlasBricks.x * uAtlasBricks.y)
-    ) * B;
+  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 10 bits por eixo. */
+  ivec3 slotOf(uint cell) {
+    return ivec3(cell & 1023u, (cell >> 10) & 1023u, (cell >> 20) & 1023u);
+  }
+
+  /** Um bit por voxel da celula de 4^3 que contem 'v'. */
+  uvec2 cellMask(uint cell, ivec3 v) {
+    if ((cell & TAG_UNIFORM) != 0u) return uvec2(0xFFFFFFFFu);
+    ivec3 half_ = (v >> 2) & 1;
+    ivec3 s = slotOf(cell);
+    uvec4 m = texelFetch(uMasks, ivec3(s.x * 2 + half_.y, s.y * 2 + half_.z, s.z), 0);
+    return half_.x == 0 ? m.rg : m.ba;
+  }
+
+  /** Bit de 'c' (0..3 por eixo) numa mascara de 4^3. */
+  bool bitAt(uvec2 mask, ivec3 c) {
+    int i = (c.z << 4) | (c.y << 2) | c.x;
+    return (((i < 32 ? mask.x : mask.y) >> (i & 31)) & 1u) != 0u;
+  }
+
+  uint idAt(uint cell, ivec3 v) {
+    if ((cell & TAG_UNIFORM) != 0u) return cell & 0xFFu;
+    return texelFetch(uAtlas, slotOf(cell) * 8 + (v & 7), 0).r;
   }
 
   /**
-   * Id do bloco em QUALQUER coordenada de voxel do mundo, ou AIR.
-   *
-   * E isto que torna o apron desnecessario: AO, sombra e normal consultam o mundo direto, sem
+   * Ha voxel em 'v'? Vale para qualquer coordenada: AO e normal consultam o mundo direto, sem
    * depender de uma casca copiada na fronteira do chunk.
    */
-  uint voxelAt(ivec3 v) {
-    ivec3 b = brickOf(v);
-    if (!insideWindow(b)) return AIR;
-    uint cell = texelFetch(uIndirection, wrap(b), 0).r;
-    if (cell == 0u) return AIR;
-    if ((cell & TAG_UNIFORM) != 0u) return cell & 0xFFu;
-    return texelFetch(uAtlas, slotOrigin(cell & SLOT_MASK) + (v - b * B), 0).r;
-  }
-
   bool solidAt(ivec3 v) {
-    return voxelAt(v) != AIR;
+    ivec3 region = v >> 5;
+    if (outside(region)) return false;
+    ivec3 brick = v >> 3;
+    uint cell = brickCell(brick);
+    if (cell == 0u) return false;
+    return bitAt(cellMask(cell, v), v & 3);
   }
 
-  struct Hit {
-    bool  valid;
-    float t;       // distancia ao longo do raio, a partir da origem passada
-    ivec3 voxel;
-    vec3  normal;
-    uint  id;
-    int   steps;
-  };
-
-  /**
-   * DDA hierarquico de dois niveis sobre o brickmap global.
-   *
-   * Nivel 1 anda na grade de bricks: um brick vazio custa UM passo e pula 8 voxels; um brick
-   * uniforme colide na face de entrada sem olhar voxel nenhum. Nivel 2 so roda dentro de brick
-   * misto, no maximo 3*8 passos.
-   *
-   * Os limites de celula sao calculados a partir do ponto de entrada real ('ro + rd * tStart'),
-   * nunca de uma coordenada arredondada e depois presa com 'clamp': entrar exatamente sobre um
-   * plano de brick e o caso comum (e a borda da janela), e o 'clamp' fazia o tMax nascer ate 8
-   * voxels adiantado, o que o olho le como furo na parede.
-   */
-  Hit march(vec3 ro, vec3 rd, float tStart, float tMax, int maxBrickSteps) {
-    Hit h;
-    h.valid = false;
-    h.t = tMax;
-    h.voxel = ivec3(0);
-    h.normal = vec3(0.0);
-    h.id = AIR;
-    h.steps = 0;
-
-    vec3 safeDir = rd;
-    if (abs(safeDir.x) < 1e-6) safeDir.x = safeDir.x >= 0.0 ? 1e-6 : -1e-6;
-    if (abs(safeDir.y) < 1e-6) safeDir.y = safeDir.y >= 0.0 ? 1e-6 : -1e-6;
-    if (abs(safeDir.z) < 1e-6) safeDir.z = safeDir.z >= 0.0 ? 1e-6 : -1e-6;
-    vec3 invDir = 1.0 / safeDir;
-
-    vec3 p = ro + rd * tStart;
-    ivec3 stepDir = ivec3(sign(safeDir));
-    vec3 stepPos = max(vec3(stepDir), vec3(0.0));   // 1 quando avanca, 0 quando recua
-
-    ivec3 bc = brickOf(ivec3(floor(p)));
-    vec3 tDeltaB = abs(invDir) * float(B);
-    vec3 tMaxB = ((vec3(bc) + stepPos) * float(B) - p) * invDir;
-
-    // Eixo pelo qual o raio entrou na primeira celula; -1 quando a camera nasce dentro dela.
-    int axis = -1;
-    float t = 0.0;
-    float span = tMax - tStart;
-
-    for (int i = 0; i < 1024; i++) {
-      if (i >= maxBrickSteps || t > span) break;
-      h.steps++;
-
-      if (!insideWindow(bc)) break;
-
-      uint cell = texelFetch(uIndirection, wrap(bc), 0).r;
-
-      if (cell != 0u) {
-        if ((cell & TAG_UNIFORM) != 0u) {
-          h.valid = true;
-          h.t = tStart + t;
-          h.voxel = ivec3(floor(p + rd * t));
-          h.voxel = clamp(h.voxel, bc * B, bc * B + (B - 1));
-          h.id = cell & 0xFFu;
-          h.normal = axis < 0 ? vec3(0.0)
-            : (axis == 0 ? vec3(float(-stepDir.x), 0.0, 0.0)
-            :  axis == 1 ? vec3(0.0, float(-stepDir.y), 0.0)
-            :              vec3(0.0, 0.0, float(-stepDir.z)));
-          return h;
-        }
-
-        // --- Nivel 2: micro-DDA dentro do brick misto ---
-        ivec3 origin = slotOrigin(cell & SLOT_MASK);
-        vec3 pb = p + rd * t;
-        ivec3 vMin = bc * B;
-        ivec3 vc = clamp(ivec3(floor(pb)), vMin, vMin + (B - 1));
-
-        vec3 tDeltaV = abs(invDir);
-        vec3 tMaxV = (vec3(vc) + stepPos - pb) * invDir;
-
-        int vAxis = axis;
-        float tv = 0.0;
-
-        for (int j = 0; j < ${BRICK * 3}; j++) {
-          h.steps++;
-          uint id = texelFetch(uAtlas, origin + (vc - vMin), 0).r;
-          if (id != AIR) {
-            h.valid = true;
-            h.t = tStart + t + tv;
-            h.voxel = vc;
-            h.id = id;
-            h.normal = vAxis < 0 ? vec3(0.0)
-              : (vAxis == 0 ? vec3(float(-stepDir.x), 0.0, 0.0)
-              :  vAxis == 1 ? vec3(0.0, float(-stepDir.y), 0.0)
-              :               vec3(0.0, 0.0, float(-stepDir.z)));
-            return h;
-          }
-
-          if (tMaxV.x < tMaxV.y) {
-            if (tMaxV.x < tMaxV.z) { tv = tMaxV.x; vc.x += stepDir.x; tMaxV.x += tDeltaV.x; vAxis = 0; }
-            else                   { tv = tMaxV.z; vc.z += stepDir.z; tMaxV.z += tDeltaV.z; vAxis = 2; }
-          } else {
-            if (tMaxV.y < tMaxV.z) { tv = tMaxV.y; vc.y += stepDir.y; tMaxV.y += tDeltaV.y; vAxis = 1; }
-            else                   { tv = tMaxV.z; vc.z += stepDir.z; tMaxV.z += tDeltaV.z; vAxis = 2; }
-          }
-
-          if (any(lessThan(vc, vMin)) || any(greaterThan(vc, vMin + (B - 1)))) break;
-        }
-      }
-
-      // --- Avanca um brick ---
-      if (tMaxB.x < tMaxB.y) {
-        if (tMaxB.x < tMaxB.z) { t = tMaxB.x; bc.x += stepDir.x; tMaxB.x += tDeltaB.x; axis = 0; }
-        else                   { t = tMaxB.z; bc.z += stepDir.z; tMaxB.z += tDeltaB.z; axis = 2; }
-      } else {
-        if (tMaxB.y < tMaxB.z) { t = tMaxB.y; bc.y += stepDir.y; tMaxB.y += tDeltaB.y; axis = 1; }
-        else                   { t = tMaxB.z; bc.z += stepDir.z; tMaxB.z += tDeltaB.z; axis = 2; }
-      }
-    }
-
-    return h;
+  vec3 safeInverse(vec3 d) {
+    return 1.0 / vec3(
+      abs(d.x) < 1e-6 ? (d.x < 0.0 ? -1e-6 : 1e-6) : d.x,
+      abs(d.y) < 1e-6 ? (d.y < 0.0 ? -1e-6 : 1e-6) : d.y,
+      abs(d.z) < 1e-6 ? (d.z < 0.0 ? -1e-6 : 1e-6) : d.z);
   }
 
   /**
-   * Raio de sombra: so interessa SE bate, nao onde.
+   * Anda pelo mundo ate o primeiro voxel solido, um vazio de cada vez.
    *
-   * Nao e 'march' reaproveitado de proposito. Um pixel chama isto ate cinco vezes (sol, ceu e
-   * o orcamento de luzes), e o GLSL nao tem chamada de funcao de verdade -- tudo e inline.
-   * Cinco copias de 'march', com o struct Hit, a normal e o id, estouram o orcamento de
-   * registradores e derrubam a ocupancia da GPU. Esta versao so precisa saber se parou, entao
-   * sai no primeiro solido e nao carrega nada alem dos contadores do DDA.
+   * A cada passo acha a maior caixa vazia alinhada que contem o voxel atual -- 32, 8, 4 ou 1 de
+   * lado -- e vai direto para a saida dela. E um laco so, em vez de um DDA dentro do outro: numa
+   * GPU os pixels de um grupo esperam pelo mais lento, e com lacos aninhados esperavam duas vezes.
+   *
+   * A posicao nunca acumula erro: 't' sai sempre dos planos da caixa, o eixo atravessado recebe a
+   * coordenada inteira exata, e os outros dois ficam presos a caixa de onde o raio saiu.
+   *
+   * 'axis' e o eixo da face de entrada, ou -1 quando o raio ja nasce dentro de um solido.
    */
-  bool occluded(vec3 ro, vec3 rd, float maxDist, int maxBrickSteps) {
-    if (maxDist <= 0.0) return false;
+  bool trace(vec3 ro, vec3 rd, float tMax, int maxSteps,
+             out float t, out ivec3 v, out int axis, out uint cell, out int steps) {
+    vec3 inv = safeInverse(rd);
+    ivec3 ahead = ivec3(greaterThan(inv, vec3(0.0)));
 
-    vec3 safeDir = rd;
-    if (abs(safeDir.x) < 1e-6) safeDir.x = safeDir.x >= 0.0 ? 1e-6 : -1e-6;
-    if (abs(safeDir.y) < 1e-6) safeDir.y = safeDir.y >= 0.0 ? 1e-6 : -1e-6;
-    if (abs(safeDir.z) < 1e-6) safeDir.z = safeDir.z >= 0.0 ? 1e-6 : -1e-6;
-    vec3 invDir = 1.0 / safeDir;
+    t = 0.0;
+    v = ivec3(floor(ro));
+    axis = -1;
+    cell = 0u;
+    steps = 0;
 
-    ivec3 stepDir = ivec3(sign(safeDir));
-    vec3 stepPos = max(vec3(stepDir), vec3(0.0));
+    ivec3 region = ivec3(0x7FFFFFFF);
+    uvec2 bricks = uvec2(0u);
+    ivec3 corner = ivec3(0x7FFFFFFF);
+    uvec2 voxels = uvec2(0u);
 
-    ivec3 bc = brickOf(ivec3(floor(ro)));
-    vec3 tDeltaB = abs(invDir) * float(B);
-    vec3 tMaxB = ((vec3(bc) + stepPos) * float(B) - ro) * invDir;
-    float t = 0.0;
+    for (int i = 0; i < 512; i++) {
+      if (i >= maxSteps) return false;
+      steps = i;
 
-    for (int i = 0; i < 128; i++) {
-      if (i >= maxBrickSteps || t > maxDist) return false;
-      if (!insideWindow(bc)) return false;
+      ivec3 r = v >> 5;
+      if (r != region) {
+        region = r;
+        if (outside(r)) return false;
+        bricks = regionMask(r);
+      }
 
-      uint cell = texelFetch(uIndirection, wrap(bc), 0).r;
-
-      if ((cell & TAG_UNIFORM) != 0u) return true;
-
-      if (cell != 0u) {
-        ivec3 origin = slotOrigin(cell & SLOT_MASK);
-        vec3 pb = ro + rd * t;
-        ivec3 vMin = bc * B;
-        ivec3 vc = clamp(ivec3(floor(pb)), vMin, vMin + (B - 1));
-        vec3 tMaxV = (vec3(vc) + stepPos - pb) * invDir;
-        vec3 tDeltaV = abs(invDir);
-        float tv = 0.0;
-
-        for (int j = 0; j < ${BRICK * 3}; j++) {
-          if (texelFetch(uAtlas, origin + (vc - vMin), 0).r != AIR) {
-            return t + tv < maxDist;
+      int size = 5;
+      if ((bricks.x | bricks.y) != 0u) {
+        ivec3 b = v >> 3;
+        size = 3;
+        if (bitAt(bricks, b & 3)) {
+          ivec3 c = v >> 2;
+          if (c != corner) {
+            corner = c;
+            cell = brickCell(b);
+            voxels = cellMask(cell, v);
           }
-          if (tMaxV.x < tMaxV.y) {
-            if (tMaxV.x < tMaxV.z) { tv = tMaxV.x; vc.x += stepDir.x; tMaxV.x += tDeltaV.x; }
-            else                   { tv = tMaxV.z; vc.z += stepDir.z; tMaxV.z += tDeltaV.z; }
-          } else {
-            if (tMaxV.y < tMaxV.z) { tv = tMaxV.y; vc.y += stepDir.y; tMaxV.y += tDeltaV.y; }
-            else                   { tv = tMaxV.z; vc.z += stepDir.z; tMaxV.z += tDeltaV.z; }
+          size = 2;
+          if ((voxels.x | voxels.y) != 0u) {
+            if (bitAt(voxels, v & 3)) return true;
+            size = 0;
           }
-          if (any(lessThan(vc, vMin)) || any(greaterThan(vc, vMin + (B - 1)))) break;
         }
       }
 
-      if (tMaxB.x < tMaxB.y) {
-        if (tMaxB.x < tMaxB.z) { t = tMaxB.x; bc.x += stepDir.x; tMaxB.x += tDeltaB.x; }
-        else                   { t = tMaxB.z; bc.z += stepDir.z; tMaxB.z += tDeltaB.z; }
-      } else {
-        if (tMaxB.y < tMaxB.z) { t = tMaxB.y; bc.y += stepDir.y; tMaxB.y += tDeltaB.y; }
-        else                   { t = tMaxB.z; bc.z += stepDir.z; tMaxB.z += tDeltaB.z; }
-      }
-    }
+      ivec3 lo = (v >> size) << size;
+      ivec3 exit_ = lo + (ahead << size);
+      vec3 planes = (vec3(exit_) - ro) * inv;
+      t = min(planes.x, min(planes.y, planes.z));
+      if (t > tMax) return false;
 
+      ivec3 next = clamp(ivec3(floor(ro + rd * t)), lo, lo + ((1 << size) - 1));
+      if (planes.x == t)      { axis = 0; next.x = exit_.x - 1 + ahead.x; }
+      else if (planes.y == t) { axis = 1; next.y = exit_.y - 1 + ahead.y; }
+      else                    { axis = 2; next.z = exit_.z - 1 + ahead.z; }
+      v = next;
+    }
     return false;
+  }
+
+  /** Raio de sombra: so interessa SE bate, nao onde. */
+  bool occluded(vec3 ro, vec3 rd, float maxDist, int maxSteps) {
+    if (maxDist <= 0.0) return false;
+    float t; ivec3 v; int axis; uint cell; int steps;
+    return trace(ro, rd, maxDist, maxSteps, t, v, axis, cell, steps);
   }
 
   float hash13(vec3 p) {
@@ -404,67 +321,47 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 
   void main() {
-    // --- Raio da camera, reconstruido do NDC ---
-    vec4 nearH = uInvViewProjection * vec4(vNdc, -1.0, 1.0);
-    vec4 farH  = uInvViewProjection * vec4(vNdc,  1.0, 1.0);
-    vec3 ro = nearH.xyz / nearH.w;
-    vec3 rd = normalize(farH.xyz / farH.w - ro);
+    // --- Raio da camera ---
+    vec4 farH = uInvViewProjection * vec4(vNdc, 1.0, 1.0);
+    vec3 rd = normalize(farH.xyz / farH.w);
+    vec3 ro = uCamera;
 
-    // --- Recorte na janela residente, em coordenadas de voxel do mundo ---
-    vec3 wMin = vec3(uWindowOriginBrick * B);
-    vec3 wMax = vec3((uWindowOriginBrick + uWindowSize) * B);
+    // Alem do fim da nevoa o pixel ja e ceu, a nao ser debaixo d'agua, onde a cor dela e outra.
+    float range = uFogToSky > 0.5 ? uFogFar : uFogFar * 1.25;
 
-    vec3 safeDir = rd;
-    if (abs(safeDir.x) < 1e-6) safeDir.x = safeDir.x >= 0.0 ? 1e-6 : -1e-6;
-    if (abs(safeDir.y) < 1e-6) safeDir.y = safeDir.y >= 0.0 ? 1e-6 : -1e-6;
-    if (abs(safeDir.z) < 1e-6) safeDir.z = safeDir.z >= 0.0 ? 1e-6 : -1e-6;
-    vec3 inv = 1.0 / safeDir;
-    vec3 ta = (wMin - ro) * inv;
-    vec3 tb = (wMax - ro) * inv;
-    vec3 tn = min(ta, tb);
-    vec3 tf = max(ta, tb);
-    float tEnter = max(max(tn.x, tn.y), tn.z);
-    float tExit  = min(min(tf.x, tf.y), tf.z);
-
-    // Um epsilon para dentro: entrar exatamente sobre o plano da janela deixa 'brickOf' do
-    // lado de fora por arredondamento, e o raio morre no primeiro teste.
-    float t0 = max(tEnter, 0.0) + 1e-3;
-    if (tExit <= t0) discard;
-
-    Hit hit = march(ro, rd, t0, min(tExit, uFogFar * 1.25), uMaxBrickSteps);
-
+    float t; ivec3 voxel; int axis; uint cell; int steps;
     // Sem acerto, o pixel pertence ao ceu: deixa o Sky desenhar por baixo.
-    if (!hit.valid) discard;
+    if (!trace(ro, rd, range, uMaxSteps, t, voxel, axis, cell, steps)) discard;
 
     // Totalmente na nevoa o pixel ja E o ceu: deixa o domo desenhar, com sol e estrelas.
-    float fog = smoothstep(uFogNear, uFogFar, hit.t);
+    float fog = smoothstep(uFogNear, uFogFar, t);
     if (uFogToSky > 0.5 && fog > 0.998) discard;
 
-    vec3 worldHit = ro + rd * hit.t;
-    vec4 clip = uViewProjection * vec4(worldHit, 1.0);
+    vec3 worldHit = ro + rd * t;
+    vec4 clip = uViewProjection * vec4(rd * t, 1.0);
     gl_FragDepth = clamp((clip.z / clip.w) * 0.5 + 0.5, 0.0, 1.0);
 
     // Custo por pixel: quantos passos de DDA foram gastos. Verde barato, vermelho caro.
     // E a leitura direta de onde o pulo de espaco vazio nao esta funcionando.
     if (uDebugSteps > 0.5) {
-      float load = float(hit.steps) / float(uMaxBrickSteps);
+      float load = float(steps) / 96.0;
       pc_fragColor = vec4(load, 1.0 - load, 0.0, 1.0);
       return;
     }
 
-    vec3 n = hit.normal;
     // Camera nascida dentro de um voxel solido: sem face de entrada, usa a direcao do raio.
-    if (dot(n, n) < 0.5) n = -normalize(rd);
+    vec3 n = -rd;
+    if (axis >= 0) n = vec3(equal(ivec3(axis), ivec3(0, 1, 2))) * -sign(rd);
 
-    vec4 pal = texelFetch(uPalette, ivec2(int(hit.id), 0), 0);
+    vec4 pal = texelFetch(uPalette, ivec2(int(idAt(cell, voxel)), 0), 0);
     vec3 albedo = pal.rgb;
     float emission = pal.a;
 
     // Grao por voxel: aqui sai de graca, o voxel exato ja e conhecido.
-    float grain = hash13(vec3(hit.voxel) + 17.0);
+    float grain = hash13(vec3(voxel + uBase) + 17.0);
     albedo *= 1.0 - uVoxelGrain * 0.5 + uVoxelGrain * grain;
 
-    float ao = voxelAO(hit.voxel, n);
+    float ao = voxelAO(voxel, n);
 
     // Origem das secundarias, deslocada da face para nao bater no proprio voxel.
     vec3 shadowOrigin = worldHit + n * 0.03;
@@ -495,7 +392,7 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (i >= uLightCount) break;
 
       vec4 lp = texelFetch(uLights, ivec2(i * 2, 0), 0);
-      vec3 toLight = lp.xyz - worldHit;
+      vec3 toLight = lp.xyz - vec3(uBase) - worldHit;
       float dist = length(toLight);
       float reach = lp.w;
       if (dist > reach) continue;
@@ -530,18 +427,18 @@ const FRAGMENT_SHADER = /* glsl */ `
     // A posicao exata dentro do voxel e conhecida: nao precisa de fract do mundo nem de
     // heuristica de derivada como no caminho de malha.
     if (uVoxelEdge > 0.0) {
-      vec3 inVoxel = worldHit - vec3(hit.voxel);
+      vec3 inVoxel = worldHit - vec3(voxel);
       vec3 d = abs(inVoxel - 0.5);
       vec3 planeMask = 1.0 - abs(n);
       float edge = max(max(d.x * planeMask.x, d.y * planeMask.y), d.z * planeMask.z);
       float line = smoothstep(0.40, 0.5, edge);
-      float fade = 1.0 - smoothstep(uVoxelEdgeFade * 0.35, uVoxelEdgeFade, hit.t);
+      float fade = 1.0 - smoothstep(uVoxelEdgeFade * 0.35, uVoxelEdgeFade, t);
       shaded *= 1.0 - uVoxelEdge * line * fade;
     }
 
     // Mesma direcao que o domo usa (posicao no domo, nao a do raio), senao as cores nao casam.
     vec3 fogColor = uFogToSky > 0.5
-      ? skyGradient(normalize(ro + rd * ${SKY_DOME_RADIUS.toFixed(1)}), uSkyDay, uSkyNight, uSkyHorizon, uSkySunHeight)
+      ? skyGradient(normalize(vec3(uBase) + ro + rd * ${SKY_DOME_RADIUS.toFixed(1)}), uSkyDay, uSkyNight, uSkyHorizon, uSkySunHeight)
       : uSkyColor;
     pc_fragColor = vec4(mix(shaded, fogColor, fog), 1.0);
   }
@@ -575,6 +472,8 @@ export class GlobalRaymarchPass {
   public gpuTimer: GpuTimer | null = null;
 
   private readonly palette: DataTexture;
+  /** Canto da janela residente, em regioes do mundo. */
+  private readonly windowOrigin = new Vector3();
   private readonly invViewProjection = new Matrix4();
   private readonly viewProjection = new Matrix4();
 
@@ -586,7 +485,6 @@ export class GlobalRaymarchPass {
     this.palette = createPaletteTexture();
 
     const s = options.voxelsPerBlock;
-    const atlas = brickMap.atlas;
 
     this.material = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -598,15 +496,21 @@ export class GlobalRaymarchPass {
       transparent: false,
       uniforms: {
         uIndirection: { value: brickMap.indirection.texture },
-        uAtlas: { value: atlas.texture },
+        uAtlas: { value: brickMap.atlas.texture },
+        uMasks: { value: brickMap.masks.texture },
+        uRegions: { value: brickMap.regions.texture },
         uPalette: { value: this.palette },
         uLights: { value: lights.texture },
 
-        uWindowOriginBrick: { value: new Vector3(0, 0, 0) },
-        uWindowSize: { value: new Vector3(brickMap.nx, brickMap.ny, brickMap.nz) },
-        uAtlasBricks: {
-          value: new Vector3(atlas.width / BRICK, atlas.height / BRICK, atlas.depth / BRICK)
+        uBase: { value: new Vector3() },
+        uCamera: { value: new Vector3() },
+        uRegionMin: { value: new Vector3() },
+        uRegionCount: {
+          value: new Vector3(brickMap.nx / REGION, brickMap.ny / REGION, brickMap.nz / REGION)
         },
+        uRegionOffset: { value: new Vector3() },
+        uBrickOffset: { value: new Vector3() },
+        uWindowSize: { value: new Vector3(brickMap.nx, brickMap.ny, brickMap.nz) },
 
         uInvViewProjection: { value: this.invViewProjection },
         uViewProjection: { value: this.viewProjection },
@@ -635,7 +539,7 @@ export class GlobalRaymarchPass {
         // projetar a montanha inteira. Longa, custaria o dobro do raio primario por pixel.
         uSunShadowLength: { value: 6 * s },
         uSkyProbeLength: { value: 5 * s },
-        uMaxBrickSteps: { value: 256 },
+        uMaxSteps: { value: 256 },
         uDebugSteps: { value: 0.0 }
       }
     });
@@ -663,22 +567,31 @@ export class GlobalRaymarchPass {
 
   /** A janela residente segue a camera, alinhada ao brick. */
   public setWindowOriginBrick(bx: number, by: number, bz: number): void {
-    this.material.uniforms.uWindowOriginBrick.value.set(bx, by, bz);
+    this.windowOrigin.set(Math.floor(bx / REGION), Math.floor(by / REGION), Math.floor(bz / REGION));
   }
 
   public update(camera: PerspectiveCamera): void {
     camera.updateMatrixWorld();
-    this.viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    const u = this.material.uniforms;
+
+    // A base anda em passo de regiao, para regioes e bricks relativos seguirem alinhados.
+    const base = u.uBase.value as Vector3;
+    const eye = (u.uCamera.value as Vector3).setFromMatrixPosition(camera.matrixWorld);
+    base.copy(eye).divideScalar(REGION * BRICK).floor();
+    const { nx, ny, nz } = this.brickMap;
+    const mod = (a: number, n: number) => ((a % n) + n) % n;
+    u.uRegionMin.value.copy(this.windowOrigin).sub(base);
+    u.uRegionOffset.value.set(mod(base.x, nx / REGION), mod(base.y, ny / REGION), mod(base.z, nz / REGION));
+    u.uBrickOffset.value.copy(u.uRegionOffset.value).multiplyScalar(REGION);
+    base.multiplyScalar(REGION * BRICK);
+    eye.sub(base);
+
+    this.viewProjection.copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
+    this.viewProjection.premultiply(camera.projectionMatrix);
     this.invViewProjection.copy(this.viewProjection).invert();
 
     this.lights.refresh(camera.position);
-    this.material.uniforms.uLightCount.value = this.lights.activeCount;
-
-    // O teto de passos cobre a diagonal da janela em bricks: um raio rasante atravessa tudo.
-    const diagonal = Math.ceil(
-      Math.sqrt(this.brickMap.nx ** 2 + this.brickMap.ny ** 2 + this.brickMap.nz ** 2)
-    );
-    this.material.uniforms.uMaxBrickSteps.value = Math.min(1024, diagonal + 8);
+    u.uLightCount.value = this.lights.activeCount;
   }
 
   public setDebugSteps(on: boolean): void {

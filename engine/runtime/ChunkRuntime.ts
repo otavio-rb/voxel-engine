@@ -138,7 +138,7 @@ function handleJob(job: ChunkJobData): void {
   for (const slice of Object.values(borders)) transferables.push(slice.buffer as ArrayBuffer);
 
   if (compact) transferables.push(compact.buffer as ArrayBuffer);
-  if (bricks) transferables.push(bricks.tags.buffer as ArrayBuffer, bricks.texels.buffer as ArrayBuffer);
+  if (bricks) transferables.push(bricks.tags.buffer as ArrayBuffer, bricks.texels.buffer as ArrayBuffer, bricks.masks.buffer as ArrayBuffer);
   if (light) transferables.push(light.buffer as ArrayBuffer);
 
   if (geometry) {

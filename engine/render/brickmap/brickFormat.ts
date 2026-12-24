@@ -26,6 +26,11 @@ export const TAG_MIXED = 0x40000000;
 /** Bits baixos de um texel misto. */
 export const SLOT_MASK = 0x3fffffff;
 
+/** Lado de uma regiao, em bricks: 4^3 bricks, 32 voxels de lado, um bit por brick. */
+export const REGION = 4;
+/** Palavras de 32 bits da mascara de ocupacao de um brick: um bit por voxel. */
+export const MASK_WORDS = BRICK_VOXELS / 32;
+
 /** Alcance maximo de uma luz, em blocos. Ver o construtor de `EmissiveLightField`. */
 export const LIGHT_RADIUS_BLOCKS = 4;
 
@@ -48,6 +53,29 @@ export interface PackedBricks {
   tags: Uint32Array;
   /** Os ids dos bricks mistos, 512 por brick, na ordem [z][y][x] do atlas. */
   texels: Uint8Array;
+  /** Ocupacao dos mesmos bricks, `MASK_WORDS` por brick. Ver `writeBrickMask`. */
+  masks: Uint32Array;
+}
+
+/**
+ * Mascara de ocupacao de um brick: um bit por voxel, em oito celulas de 4^3.
+ *
+ * E o que o raio consulta. Uma celula sao 64 bits num fetch so, e quando ela e zero o raio pula
+ * 4 voxels de uma vez; o material so e lido no voxel que ele de fato acerta. A ordem e a que o
+ * shader espera: quatro texels RGBA32UI, `(cy, cz)` escolhe o texel e `cx` o par de canais.
+ */
+export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array, o: number): void {
+  out.fill(0, o, o + MASK_WORDS);
+  let i = at;
+  for (let z = 0; z < BRICK; z++) {
+    for (let y = 0; y < BRICK; y++) {
+      const cell = o + ((z >> 2) * 2 + (y >> 2)) * 4 + ((z & 3) >> 1);
+      const row = ((z & 1) * 16) + (y & 3) * 4;
+      for (let x = 0; x < BRICK; x++) {
+        if (texels[i++] !== AIR_TEXEL) out[cell + (x >> 2) * 2] |= 1 << (row + (x & 3));
+      }
+    }
+  }
 }
 
 /**
@@ -100,7 +128,10 @@ export function packBricks(blocks: ArrayLike<number>, size: number): PackedBrick
       }
     }
   }
-  return { tags, texels: scratch.slice(0, mixed * BRICK_VOXELS) };
+  const texels = scratch.slice(0, mixed * BRICK_VOXELS);
+  const masks = new Uint32Array(mixed * MASK_WORDS);
+  for (let i = 0; i < mixed; i++) writeBrickMask(texels, i * BRICK_VOXELS, masks, i * MASK_WORDS);
+  return { tags, texels, masks };
 }
 
 /** Maior id que cabe num chunk de 8 bits com sinal. */

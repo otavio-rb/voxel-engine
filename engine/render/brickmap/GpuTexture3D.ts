@@ -3,10 +3,22 @@ import {
   Data3DTexture,
   NearestFilter,
   RedIntegerFormat,
+  RGBAIntegerFormat,
+  RGIntegerFormat,
   UnsignedByteType,
   UnsignedIntType,
   type WebGLRenderer
 } from 'three';
+
+type IntegerFormat = 'R8UI' | 'R32UI' | 'RG32UI' | 'RGBA32UI';
+
+/** Formato de upload, tipo, formato do three e bytes por texel de cada formato interno. */
+const FORMATS = {
+  R8UI: { gl: 'RED_INTEGER', type: 'UNSIGNED_BYTE', three: RedIntegerFormat, bytes: 1 },
+  R32UI: { gl: 'RED_INTEGER', type: 'UNSIGNED_INT', three: RedIntegerFormat, bytes: 4 },
+  RG32UI: { gl: 'RG_INTEGER', type: 'UNSIGNED_INT', three: RGIntegerFormat, bytes: 8 },
+  RGBA32UI: { gl: 'RGBA_INTEGER', type: 'UNSIGNED_INT', three: RGBAIntegerFormat, bytes: 16 }
+} as const;
 
 /**
  * Textura 3D grande com escrita PARCIAL.
@@ -32,16 +44,13 @@ export class GpuTexture3D {
   private renderer: WebGLRenderer | null = null;
   private glTexture: WebGLTexture | null = null;
 
-  private readonly internalFormat: 'R8UI' | 'R32UI';
-  /** Formato de upload, derivado de `internalFormat`. */
-  private readonly glFormat: 'RED_INTEGER';
-  private readonly glType: 'UNSIGNED_BYTE' | 'UNSIGNED_INT';
+  private readonly internalFormat: IntegerFormat;
 
   constructor(
     public readonly width: number,
     public readonly height: number,
     public readonly depth: number,
-    internalFormat: 'R8UI' | 'R32UI'
+    internalFormat: IntegerFormat
   ) {
     // Sem dados, e sem `needsUpdate`.
     //
@@ -55,7 +64,7 @@ export class GpuTexture3D {
     // `texSubImage3D`, e em WebGL2 um `null` ali e lido como offset num PIXEL_UNPACK_BUFFER,
     // o que da INVALID_OPERATION a cada inicializacao.)
     this.texture = new Data3DTexture(null as unknown as BufferSource, width, height, depth);
-    this.texture.format = RedIntegerFormat;
+    this.texture.format = FORMATS[internalFormat].three;
     this.texture.type = internalFormat === 'R8UI' ? UnsignedByteType : UnsignedIntType;
     this.texture.internalFormat = internalFormat;
     this.texture.minFilter = NearestFilter;
@@ -67,13 +76,11 @@ export class GpuTexture3D {
     this.texture.generateMipmaps = false;
 
     this.internalFormat = internalFormat;
-    this.glFormat = 'RED_INTEGER';
-    this.glType = internalFormat === 'R8UI' ? 'UNSIGNED_BYTE' : 'UNSIGNED_INT';
   }
 
   /** Bytes de VRAM ocupados, para o relatório de memória do runtime. */
   public get byteLength(): number {
-    return this.width * this.height * this.depth * (this.glType === 'UNSIGNED_BYTE' ? 1 : 4);
+    return this.width * this.height * this.depth * FORMATS[this.internalFormat].bytes;
   }
 
   /**
@@ -171,10 +178,11 @@ export class GpuTexture3D {
   ): void {
     const gl = this.gl;
     if (!gl) return;
+    const format = FORMATS[this.internalFormat];
     gl.texSubImage3D(
       gl.TEXTURE_3D, 0,
       x, y, z, w, h, d,
-      gl[this.glFormat], gl[this.glType],
+      gl[format.gl], gl[format.type],
       data
     );
   }

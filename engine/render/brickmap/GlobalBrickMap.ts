@@ -1,8 +1,8 @@
 import type { WebGLRenderer } from 'three';
 import { GpuTexture3D } from './GpuTexture3D';
 import {
-  AIR_TEXEL, BRICK, BRICK_VOXELS, MAX_ATLAS_ID, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_UNIFORM,
-  packBricks, readBrick, type PackedBricks
+  AIR_TEXEL, BRICK, BRICK_VOXELS, MASK_WORDS, MAX_ATLAS_ID, REGION, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_UNIFORM,
+  packBricks, readBrick, writeBrickMask, type PackedBricks
 } from './brickFormat';
 
 export interface GlobalBrickMapOptions {
@@ -25,11 +25,14 @@ export interface GlobalBrickMapOptions {
  * VRAM so em texturas de 34^3. Nao existe raymarcher que sobreviva a isso, e nenhum conserto
  * de shader ia mudar o numero -- o custo era a contagem de objetos, nao o tracado do raio.
  *
- * Aqui existem exatamente duas texturas e um draw call para o mundo todo:
+ * Aqui existem quatro texturas e um draw call para o mundo todo:
  *
  *   indirecao  um texel R32UI por brick de 8^3 voxels, enderecado em toro (`mod` da janela).
  *              Diz se o brick e ar, solido uniforme, ou aponta um slot do atlas.
  *   atlas      um R8UI com os ids de bloco dos bricks MISTOS, e so deles.
+ *   mascaras   um bit por voxel dos mesmos bricks; e o que o raio consulta, e o atlas so e lido
+ *              no voxel acertado.
+ *   regioes    um bit por brick, 4^3 bricks por texel: uma regiao zerada e um passo de 32 voxels.
  *
  * O ganho de memoria vem de nao armazenar o que e uniforme: num mundo de cavernas, a rocha
  * macica e o ar aberto sao a maioria esmagadora do volume e custam 4 bytes por 512 voxels em
@@ -55,6 +58,8 @@ export interface GlobalBrickMapOptions {
 export class GlobalBrickMap {
   public readonly indirection: GpuTexture3D;
   public readonly atlas: GpuTexture3D;
+  public readonly masks: GpuTexture3D;
+  public readonly regions: GpuTexture3D;
 
   /** Lado da janela em bricks, por eixo. */
   public readonly nx: number;
@@ -71,6 +76,12 @@ export class GlobalBrickMap {
 
   /** Espelho em CPU da indirecao: a GPU nao e legivel, e remover um chunk precisa ler. */
   private readonly grid: Uint32Array;
+
+  /** Espelho das regioes, dois `uint` por texel, e as que mudaram desde o ultimo envio. */
+  private readonly regionBits: Uint32Array;
+  private readonly dirtyRegions = new Set<number>();
+  private readonly regionTexel = new Uint32Array(2);
+  private readonly maskStaging = new Uint32Array(MASK_WORDS);
 
   /** Pilha de slots livres do atlas. */
   private readonly freeSlots: Int32Array;
@@ -99,8 +110,11 @@ export class GlobalBrickMap {
 
     // Arredondar a janela para multiplo do chunk e o que garante que a caixa de bricks de um
     // chunk nunca cruze a emenda do toro -- e por isso ela sobe em UM texSubImage3D, nao 64.
-    const round = (v: number) =>
-      Math.max(this.chunkBricks, Math.ceil(v / this.chunkBricks) * this.chunkBricks);
+    // E multiplo da regiao tambem, para a regiao nao cruzar a emenda (os dois sao potencia de 2
+    // vezes um numero pequeno; o produto dividido pelo que ha em comum basta).
+    const unit = this.chunkBricks % REGION === 0 ? this.chunkBricks
+      : this.chunkBricks % 2 === 0 ? this.chunkBricks * (REGION / 2) : this.chunkBricks * REGION;
+    const round = (v: number) => Math.max(unit, Math.ceil(v / unit) * unit);
     this.nx = round(options.windowBricks.x);
     this.ny = round(options.windowBricks.y);
     this.nz = round(options.windowBricks.z);
@@ -116,13 +130,17 @@ export class GlobalBrickMap {
     const az = Math.ceil(options.atlasSlots / (side * side));
     this.atlas = new GpuTexture3D(side * BRICK, side * BRICK, az * BRICK, 'R8UI');
 
+    this.masks = new GpuTexture3D(side * 2, side * 2, az, 'RGBA32UI');
+    this.regions = new GpuTexture3D(this.nx / REGION, this.ny / REGION, this.nz / REGION, 'RG32UI');
+    this.regionBits = new Uint32Array(this.regions.width * this.regions.height * this.regions.depth * 2);
+
     const slots = side * side * az;
     this.freeSlots = new Int32Array(slots);
     for (let i = 0; i < slots; i++) this.freeSlots[i] = slots - 1 - i;
     this.freeCount = slots;
 
     this.chunkIndirStaging = new Uint32Array(this.chunkBricks ** 3);
-    this.uniformTags = { tags: new Uint32Array(this.chunkBricks ** 3), texels: new Uint8Array(0) };
+    this.uniformTags = { tags: new Uint32Array(this.chunkBricks ** 3), texels: new Uint8Array(0), masks: new Uint32Array(0) };
   }
 
   public get totalSlots(): number {
@@ -133,14 +151,17 @@ export class GlobalBrickMap {
     return this.freeSlots.length - this.freeCount;
   }
 
-  /** Bytes de VRAM das duas texturas. */
+  /** Bytes de VRAM das quatro texturas. */
   public get byteLength(): number {
-    return this.indirection.byteLength + this.atlas.byteLength;
+    return this.indirection.byteLength + this.atlas.byteLength +
+      this.masks.byteLength + this.regions.byteLength;
   }
 
   public attach(renderer: WebGLRenderer): void {
     this.indirection.attach(renderer);
     this.atlas.attach(renderer);
+    this.masks.attach(renderer);
+    this.regions.attach(renderer);
   }
 
   public get isAttached(): boolean {
@@ -174,9 +195,47 @@ export class GlobalBrickMap {
     return (tz * this.ny + ty) * this.nx + tx;
   }
 
-  private slotOriginX(slot: number): number { return (slot % this.ax) * BRICK; }
-  private slotOriginY(slot: number): number { return (((slot / this.ax) | 0) % this.ay) * BRICK; }
-  private slotOriginZ(slot: number): number { return ((slot / (this.ax * this.ay)) | 0) * BRICK; }
+  /**
+   * Posicao do slot no atlas, em bricks, 10 bits por eixo: e assim que ele vai na indirecao, para
+   * o shader nao precisar de uma divisao inteira por fetch.
+   */
+  private slotCoords(slot: number): number {
+    const x = slot % this.ax;
+    const y = ((slot / this.ax) | 0) % this.ay;
+    const z = (slot / (this.ax * this.ay)) | 0;
+    return (z << 20) | (y << 10) | x;
+  }
+
+  /** Grava um brick no espelho e no bit da regiao dele. */
+  private setGrid(bx: number, by: number, bz: number, value: number): void {
+    this.grid[this.gridIndex(bx, by, bz)] = value;
+    const wrapRegion = (b: number, n: number) => (((b % n) + n) % n) >> 2;
+    const region = (wrapRegion(bz, this.nz) * this.regions.height + wrapRegion(by, this.ny)) *
+      this.regions.width + wrapRegion(bx, this.nx);
+    const bit = ((bz & 3) << 4) | ((by & 3) << 2) | (bx & 3);
+    const word = region * 2 + (bit >> 5);
+    const before = this.regionBits[word];
+    const after = value === TAG_EMPTY ? before & ~(1 << (bit & 31)) : before | (1 << (bit & 31));
+    if (before === after >>> 0) return;
+    this.regionBits[word] = after;
+    this.dirtyRegions.add(region);
+  }
+
+  /** Envia as regioes que mudaram. Sempre depois dos bricks que elas anunciam. */
+  private flushRegions(): void {
+    if (this.dirtyRegions.size === 0) return;
+    const { width, height } = this.regions;
+    this.regions.bindForWrites();
+    for (const region of this.dirtyRegions) {
+      this.regionTexel[0] = this.regionBits[region * 2];
+      this.regionTexel[1] = this.regionBits[region * 2 + 1];
+      this.regions.put(
+        region % width, ((region / width) | 0) % height, (region / (width * height)) | 0,
+        1, 1, 1, this.regionTexel
+      );
+    }
+    this.dirtyRegions.clear();
+  }
 
   // --- Carga de chunk -------------------------------------------------------
 
@@ -217,15 +276,16 @@ export class GlobalBrickMap {
           const tag = packed.tags[local];
           let value = tag;
           if ((tag & TAG_MIXED) !== 0) {
-            const at = (tag & SLOT_MASK) * BRICK_VOXELS;
-            value = this.storeMixed(packed.texels.subarray(at, at + BRICK_VOXELS), slots, local);
+            const i = tag & SLOT_MASK;
+            value = this.storeMixed(
+              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local);
           } else {
             this.releaseSlot(slots, local);
           }
 
           // A staging segue o layout da textura: x rapido, depois y, depois z.
           indir[local] = value;
-          this.grid[this.gridIndex(b0x + lbx, b0y + lby, b0z + lbz)] = value;
+          this.setGrid(b0x + lbx, b0y + lby, b0z + lbz, value);
         }
       }
     }
@@ -238,6 +298,16 @@ export class GlobalBrickMap {
       cb, cb, cb,
       indir
     );
+    if (packed.masks.length > 0) {
+      this.masks.bindForWrites();
+      for (let local = 0; local < packed.tags.length; local++) {
+        const tag = packed.tags[local];
+        if ((tag & TAG_MIXED) === 0 || slots[local] < 0) continue;
+        const at = (tag & SLOT_MASK) * MASK_WORDS;
+        this.putMask(slots[local], packed.masks.subarray(at, at + MASK_WORDS));
+      }
+    }
+    this.flushRegions();
 
     const used = this.slotsUsed;
     if (used > this.peakSlotsUsed) this.peakSlotsUsed = used;
@@ -271,12 +341,19 @@ export class GlobalBrickMap {
       slots[local] = slot;
     }
 
+    const at = this.slotCoords(slot);
     this.atlas.put(
-      this.slotOriginX(slot), this.slotOriginY(slot), this.slotOriginZ(slot),
+      (at & 1023) * BRICK, ((at >> 10) & 1023) * BRICK, (at >> 20) * BRICK,
       BRICK, BRICK, BRICK,
       texels
     );
-    return TAG_MIXED | slot;
+    return TAG_MIXED | at;
+  }
+
+  /** Quem chama ja ligou `masks`. */
+  private putMask(slot: number, words: Uint32Array): void {
+    const at = this.slotCoords(slot);
+    this.masks.put((at & 1023) * 2, ((at >> 10) & 1023) * 2, at >> 20, 2, 2, 1, words);
   }
 
   private acquireSlot(): number {
@@ -310,7 +387,7 @@ export class GlobalBrickMap {
     for (let lbz = 0; lbz < cb; lbz++) {
       for (let lby = 0; lby < cb; lby++) {
         for (let lbx = 0; lbx < cb; lbx++) {
-          this.grid[this.gridIndex(b0x + lbx, b0y + lby, b0z + lbz)] = TAG_EMPTY;
+          this.setGrid(b0x + lbx, b0y + lby, b0z + lbz, TAG_EMPTY);
         }
       }
     }
@@ -322,6 +399,7 @@ export class GlobalBrickMap {
       cb, cb, cb,
       this.chunkIndirStaging
     );
+    this.flushRegions();
   }
 
   /**
@@ -351,6 +429,11 @@ export class GlobalBrickMap {
     if (value === TAG_MIXED) {
       this.atlas.bindForWrites();
       value = this.storeMixed(this.brickStaging, slots, local);
+      if (slots[local] >= 0) {
+        writeBrickMask(this.brickStaging, 0, this.maskStaging, 0);
+        this.masks.bindForWrites();
+        this.putMask(slots[local], this.maskStaging);
+      }
     } else {
       this.releaseSlot(slots, local);
     }
@@ -359,7 +442,7 @@ export class GlobalBrickMap {
     const bx = Math.floor(startX / BRICK) + lbx;
     const by = Math.floor(startY / BRICK) + lby;
     const bz = Math.floor(startZ / BRICK) + lbz;
-    this.grid[this.gridIndex(bx, by, bz)] = value;
+    this.setGrid(bx, by, bz, value);
 
     this.oneTexel[0] = value;
     this.indirection.writeBox(
@@ -369,11 +452,14 @@ export class GlobalBrickMap {
       1, 1, 1,
       this.oneTexel
     );
+    this.flushRegions();
   }
 
   public dispose(): void {
     this.indirection.dispose();
     this.atlas.dispose();
+    this.masks.dispose();
+    this.regions.dispose();
     this.chunkSlots.clear();
   }
 }
