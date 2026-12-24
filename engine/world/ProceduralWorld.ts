@@ -163,6 +163,11 @@ export type SphereEditMode = 'destroy' | 'fill' | 'paint';
 /** Jobs de terreno que cada worker pode ter na fila. Dois ticks de trabalho, no caso mais leve. */
 const REQUESTS_PER_WORKER = 4;
 
+/** Coordenada de chunk em 30 bits, que o motor de JS guarda sem alocar. Unica numa janela de 1024. */
+function slotOf(cx: number, cy: number, cz: number): number {
+  return ((cx & 1023) << 20) | ((cz & 1023) << 10) | (cy & 1023);
+}
+
 /** Teto por tick da copia de chunks novos para as texturas do brickmap. */
 const PUBLISH_BUDGET_MS = 2.5;
 
@@ -620,6 +625,12 @@ export default class ProceduralWorld extends Group {
   /** O que se quer em volta da camera (ver `offsetsFor`), e ate onde ja foi pedido. */
   private requestOffsets: Int16Array = new Int16Array(0);
   private requestCursor = 0;
+  /**
+   * Chunks carregados ou pedidos, por `slotOf`. O cursor consulta 23 mil posicoes a cada chunk
+   * atravessado; com chave de texto isso levava mais ticks que a travessia, e a borda nunca
+   * chegava a ser pedida em voo.
+   */
+  private readonly claimed = new Set<number>();
   /** Sobe a cada troca de mundo; job despachado antes disso tem o resultado ignorado. */
   private worldEpoch = 0;
   private offsetsId = '';
@@ -1195,6 +1206,7 @@ export default class ProceduralWorld extends Group {
     this.stitchQueue.length = 0;
     this.unloadQueue.length = 0;
     this.publishQueue.length = 0;
+    this.claimed.clear();
     this.fluidCA.clear();
     this.loadedChunks.clear();
     this.pendingChunks.clear();
@@ -2286,7 +2298,10 @@ export default class ProceduralWorld extends Group {
 
     // Sao poucos: `pumpRequests` so despacha o que os workers vencem em alguns quadros.
     for (const key of this.pendingChunks) {
-      if (!this.isDesiredNumeric(key)) { this.pool.cancel(key); this.pendingChunks.delete(key); }
+      if (this.isDesiredNumeric(key)) continue;
+      this.pool.cancel(key);
+      this.pendingChunks.delete(key);
+      this.release(key);
     }
 
     // Chunks que cruzaram a fronteira de um anel precisam de uma malha nova no novo passo.
@@ -2351,12 +2366,11 @@ export default class ProceduralWorld extends Group {
     let i = this.requestCursor;
     for (; i < offsets.length && room > 0; i += 3) {
       if (i % 768 === 0 && performance.now() - start >= budgetMs) break;
+      const cx = this.lastPlayerChunkX + offsets[i];
       const cy = this.lastPlayerChunkY + offsets[i + 1];
-      if (!this.isDesiredLevel(cy)) continue;
-      const key = this.chunkKey(
-        (this.lastPlayerChunkX + offsets[i]) * s, cy * s, (this.lastPlayerChunkZ + offsets[i + 2]) * s);
-      if (this.loadedChunks.has(key) || this.pendingChunks.has(key)) continue;
-      this.requestChunk(key);
+      const cz = this.lastPlayerChunkZ + offsets[i + 2];
+      if (!this.isDesiredLevel(cy) || this.claimed.has(slotOf(cx, cy, cz))) continue;
+      this.requestChunk(this.chunkKey(cx * s, cy * s, cz * s));
       room--;
     }
     this.requestCursor = i;
@@ -2364,6 +2378,7 @@ export default class ProceduralWorld extends Group {
 
   /** Descarrega o que saiu do alcance. Quem voltou a ser desejado enquanto esperava, fica. */
   private drainUnloadQueue(budgetMs: number): void {
+    if (this.unloadQueue.length === 0) return;
     const start = performance.now();
     while (this.unloadQueue.length > 0) {
       const chunk = this.unloadQueue.pop()!;
@@ -2371,12 +2386,20 @@ export default class ProceduralWorld extends Group {
       if (this.loadedChunks.get(chunk.key) === chunk && !this.isDesiredChunk(chunk)) this.unloadChunk(chunk.key);
       if (performance.now() - start >= budgetMs) break;
     }
+    // Um chunk velho pode ter ocupado o `slotOf` de um novo (teletransporte de 1024 chunks).
+    if (this.unloadQueue.length === 0) this.requestCursor = 0;
+  }
+
+  private release(key: string): void {
+    const [x, y, z] = this.decodeKey(key);
+    this.claimed.delete(slotOf(x / this.chunkSize, y / this.chunkSize, z / this.chunkSize));
   }
 
   private requestChunk(key: string): void {
     this.pendingChunks.add(key);
     const epoch = this.worldEpoch;
     const [startX, startY, startZ] = this.decodeKey(key);
+    this.claimed.add(slotOf(startX / this.chunkSize, startY / this.chunkSize, startZ / this.chunkSize));
     this.pool.dispatch(
       {
         chunkKey: key, size: this.chunkSize, height: this.chunkSize,
@@ -2577,6 +2600,7 @@ export default class ProceduralWorld extends Group {
         this.destroyChunkMeshes(chunk);
         this.light.unlink(chunk);
         this.loadedChunks.delete(key);
+        this.release(key);
         if (this.chunkRenderer === 'raymarch') {
           this.unpublishChunk(chunk);
         }
