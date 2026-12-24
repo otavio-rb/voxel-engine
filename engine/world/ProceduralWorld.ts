@@ -1229,14 +1229,20 @@ export default class ProceduralWorld extends Group {
   public getVoxelRamBytes(): number {
     try {
       let bytes = 0;
+      // Um array compartilhado por centenas de chunks uniformes ocupa a memoria uma vez so.
+      const shared = new Set<ArrayBufferView>();
+      const count = (array: ArrayBufferView | undefined, isShared: boolean | undefined) => {
+        if (!array) return;
+        if (isShared) {
+          if (shared.has(array)) return;
+          shared.add(array);
+        }
+        bytes += array.byteLength;
+      };
       for (const chunk of this.loadedChunks.values()) {
-        if (chunk.data) {
-          if (chunk.data.blocks?.byteLength) bytes += chunk.data.blocks.byteLength;
-          if (chunk.data.waterLevels?.byteLength) bytes += chunk.data.waterLevels.byteLength;
-        }
-        if (chunk.light?.byteLength) {
-          bytes += chunk.light.byteLength;
-        }
+        count(chunk.data?.blocks, chunk.sharedBlocks);
+        count(chunk.data?.waterLevels, chunk.sharedBlocks);
+        count(chunk.light, chunk.sharedLight);
         if (chunk.opaqueMesh?.geometry) {
           bytes += this.getGeometryBytes(chunk.opaqueMesh.geometry);
         }

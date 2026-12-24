@@ -383,6 +383,9 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   let rollingFps = 60;
   let lastProfileFps = 60;
   let lastWorstFrameMs = 16.6;
+  let memoryStatsAt = -Infinity;
+  let worldGpuBytes = 0;
+  let worldVoxelBytes = 0;
 
   const scene = new Scene();
 
@@ -560,14 +563,21 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
         const chunkY = Math.floor(camera.position.y / cs);
         const chunkZ = Math.floor(camera.position.z / cs);
 
-        const worldGpuBytes = world.getEstimatedGpuMemoryBytes();
+        // As duas contas percorrem todos os chunks carregados: uma vez por segundo basta para o
+        // painel, e por quadro elas chegavam a 16% da thread da engine.
+        const statsNow = performance.now();
+        if (statsNow - memoryStatsAt >= 1000) {
+          memoryStatsAt = statsNow;
+          worldGpuBytes = world.getEstimatedGpuMemoryBytes();
+          worldVoxelBytes = world.getVoxelRamBytes();
+        }
         const canvasBufferBytes = init.width * init.height * 8 * 2;
         const postProcessorBytes = ctx.postProcessor.enabled ? (init.width * init.height * 8 * 2) : 0;
         const textureCount = renderer.info.memory.textures;
         const textureBytes = Math.max(textureCount * 4 * 1024 * 1024, 24 * 1024 * 1024);
         const totalGpuBytes = worldGpuBytes + canvasBufferBytes + postProcessorBytes + textureBytes;
         const gpuMemoryMB = Math.round((totalGpuBytes / (1024 * 1024)) * 10) / 10;
-        const voxelRamMB = Math.round((world.getVoxelRamBytes() / (1024 * 1024)) * 10) / 10;
+        const voxelRamMB = Math.round((worldVoxelBytes / (1024 * 1024)) * 10) / 10;
 
         let workerMemory: { usedMB: number; totalMB: number; limitMB: number } | undefined;
         const wMem = (self.performance as any)?.memory;
