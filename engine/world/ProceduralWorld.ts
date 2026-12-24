@@ -160,8 +160,8 @@ export interface ProceduralWorldOptions extends WorldConfig {
 /** Como `editSphere` trata cada voxel da esfera. */
 export type SphereEditMode = 'destroy' | 'fill' | 'paint';
 
-/** Jobs de terreno que cada worker pode ter na fila. Dois ticks de trabalho, no caso mais leve. */
-const REQUESTS_PER_WORKER = 4;
+/** Jobs de terreno na fila por worker: o que ele vence num tick quando so ha ceu para gerar. */
+const REQUESTS_PER_WORKER = 12;
 
 /** Coordenada de chunk em 30 bits, que o motor de JS guarda sem alocar. Unica numa janela de 1024. */
 function slotOf(cx: number, cy: number, cz: number): number {
