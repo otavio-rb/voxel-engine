@@ -1,51 +1,39 @@
-import { 
-  Group, 
-  Vector3, 
-  Mesh, 
-  BufferGeometry, 
-  BufferAttribute, 
+import {
+  Group,
+  Vector3,
+  Mesh,
+  BufferGeometry,
   ShaderMaterial,
   MeshBasicMaterial,
   LineBasicMaterial,
   LineSegments,
   EdgesGeometry,
   BoxGeometry,
-  Data3DTexture,
-  DataTexture,
-  PerspectiveCamera, 
+  PerspectiveCamera,
   WebGLRenderer,
   Scene,
-  Color,
-  Matrix4,
-  Vector2
+  Color
 } from 'three';
 import WorkerPool, { type WorkerPoolStats } from './WorkerPool';
 import { ShadowMap, SHADOW_LAYER, type ShadowMapOptions } from '../render/ShadowMap';
 import Sky from './Sky';
 import { createTerrainMaterials } from './terrainMaterials';
-import WaterSimulator, { WorldWaterAccess } from '../physics/WaterSimulator';
-import FluidCellularAutomata, { type FluidCAOptions } from '../physics/FluidCellularAutomata';
+import type { ChunkRenderer } from './ChunkRenderer';
+import { ChunkStore, type LoadedChunk } from './ChunkStore';
+import { MeshChunks } from './MeshChunks';
+import { RaymarchChunks } from './RaymarchChunks';
+import { WorldEditor, type SphereEditMode } from './WorldEditor';
+import FluidCellularAutomata from '../physics/FluidCellularAutomata';
 import { AIR, blockRegistry } from '../blocks/BlockRegistry';
-import { 
-  WorldParams, 
-  ChunkDataResult, 
-  WorkerResponse, 
-  GeometryData, 
-  WorldConfig, 
-  ChunkBorders,
-  ChunkWaterBorders
-} from '../types';
+import { WorldParams, ChunkDataResult, WorkerResponse, WorldConfig } from '../types';
 import { EventEmitter } from '../core/EventEmitter';
 import { FrameProfiler } from '../core/FrameProfiler';
 import { EntityManager } from '../entities/EntityManager';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
-import { LightEngine, type LightChunk, type VoxelArray } from './LightEngine';
-import { BRICK, MAX_ATLAS_ID, MAX_COMPACT_ID, type ClusterLight, type PackedBricks } from '../render/brickmap/brickFormat';
 import type { GpuTimer } from '../render/GpuTimer';
-import { GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
-import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
-import { GlobalRaymarchPass } from '../render/brickmap/GlobalRaymarchPass';
+
+export type { SphereEditMode } from './WorldEditor';
 
 export interface ProceduralWorldOptions extends WorldConfig {
   camera: PerspectiveCamera;
@@ -159,9 +147,6 @@ export interface ProceduralWorldOptions extends WorldConfig {
   chunkRiseAnimation?: boolean;
 }
 
-/** Como `editSphere` trata cada voxel da esfera. */
-export type SphereEditMode = 'destroy' | 'fill' | 'paint';
-
 /** Jobs de terreno na fila por worker: o que ele vence num tick quando so ha ceu para gerar. */
 const REQUESTS_PER_WORKER = 12;
 
@@ -170,56 +155,11 @@ function slotOf(cx: number, cy: number, cz: number): number {
   return ((cx & 1023) << 20) | ((cz & 1023) << 10) | (cy & 1023);
 }
 
-/** Teto por tick da copia de chunks novos para as texturas do brickmap. */
-const PUBLISH_BUDGET_MS = 2.5;
-
-/** Teto por tick do envio de bricks editados. Uma explosao grande chega em alguns quadros. */
-const EDIT_BUDGET_MS = 2.0;
-
-/** Luz de todo chunk do raymarch, que nao usa o `LightEngine`: ver `queueLightEdit`. */
-const NO_LIGHT = new Uint8Array(0);
-
 /** Payload of the `chunk:ready` event, fired the first time a chunk gets a mesh. */
 export interface ChunkReadyEvent {
   key: string;
   data: ChunkDataResult;
   chunkSize: number;
-}
-
-/** `ChunkDataResult` como o mundo o guarda: no raymarch os ids ficam em 8 bits. */
-type StoredChunkData = Omit<ChunkDataResult, 'blocks'> & { blocks: VoxelArray };
-
-interface LoadedChunk extends LightChunk {
-  key: string;
-  /** Block data kept in memory so destroyed blocks can be applied and the mesh rebuilt. */
-  data: StoredChunkData;
-  /** Pre-computed border slices for O(1) neighbour-border lookup. */
-  borders: ChunkBorders;
-  /** Individual Three.js meshes for this chunk. */
-  opaqueMesh: Mesh | null;
-  waterMesh: Mesh | null;
-  hasAnimated?: boolean;
-  animationStartTime?: number;
-  readyNotified?: boolean;
-  /** `data.blocks`/`borders` sao compartilhados; escrever exige materializar. */
-  sharedBlocks?: boolean;
-  /** `data.waterLevels` e o vetor de zeros comum; `writeWaterLevel` da a copia privada. */
-  sharedWater?: boolean;
-  /** `light` e compartilhado; idem. */
-  sharedLight?: boolean;
-  /** Saiu do alcance e espera em `unloadQueue`. */
-  unloadQueued?: boolean;
-  /** Raymarch: bricks editados que as texturas ainda nao viram. Ver `markEdited`. */
-  editedBricks?: Set<number>;
-  /** Raymarch: esta em `publishQueue`. */
-  publishQueued?: boolean;
-  /** Raymarch: classificacao vinda do worker. Some ao publicar, e na primeira escrita. */
-  bricks?: PackedBricks;
-  clusterLights?: ClusterLight[];
-  /** Raymarch: o chunk ja foi publicado no brickmap global (e precisa ser retirado no unload). */
-  inBrickMap?: boolean;
-  /** Passo de LOD da malha atual (1 = resolucao cheia); undefined enquanto nao houver malha. */
-  lod?: number;
 }
 
 export default class ProceduralWorld extends Group {
@@ -236,66 +176,20 @@ export default class ProceduralWorld extends Group {
   private verticalRenderDistanceDown: number;
   private readonly camera: PerspectiveCamera;
   private readonly pool: WorkerPool;
-  private readonly rebuildPool: WorkerPool;
-  private readonly greedyMeshing: boolean;
-
   // ─── Chunk state ──────────────────────────────────────────────────────────
-  private readonly loadedChunks      = new Map<string, LoadedChunk>();
+  private readonly store: ChunkStore;
+  private readonly editor: WorldEditor;
+  /** Um dos dois existe, conforme `chunkRenderer`; `renderer` e o que estiver ligado. */
+  private readonly raymarch: RaymarchChunks | null = null;
+  private readonly meshes: MeshChunks | null = null;
+  private readonly renderer: ChunkRenderer;
   private readonly pendingChunks     = new Set<string>();
 
-  // ─── Queues ───────────────────────────────────────────────────────────────
-  private readonly meshQueue: WorkerResponse[] = [];
-  private readonly rebuildMeshQueue: WorkerResponse[] = [];
-  private readonly rebuildQueue: string[] = [];
-  private readonly rebuildSet           = new Set<string>();
-  private readonly pendingRebuildChunks = new Set<string>();
-  /** Chunks that changed while their mesh job was in flight; rebuilt again when it returns. */
-  private readonly staleRebuildChunks = new Set<string>();
-
-  // ─── Voxel lighting ───────────────────────────────────────────────────────
-  private readonly light: LightEngine;
   private readonly openSkyMinY: number;
 
-  // ─── Chunks uniformes ─────────────────────────────────────────────────────
-  // Um chunk de ar puro ou de solido puro nao precisa da sua propria copia de 32 KB: todos
-  // apontam para o mesmo array por valor, e quem escreve materializa uma copia privada
-  // primeiro (copy-on-write). Medido neste projeto, 68% a 90% dos chunks carregados sao
-  // uniformes, e e isso que torna possivel carregar longe nos tres eixos.
-  private readonly sharedBlocksByValue = new Map<number, VoxelArray>();
-  private readonly sharedSliceByValue  = new Map<number, Int16Array>();
-  private readonly sharedWaterZero: Uint8Array;
-  private readonly sharedLightByValue  = new Map<number, Uint8Array>();
-  /** Limites de distancia (em chunks) de cada anel de LOD; vazio = sempre resolucao cheia. */
-  private readonly lodRings: number[];
-  private readonly voxelGrain: number;
-  private readonly voxelEdge: number;
-  private readonly voxelEdgeFadeBlocks: number;
-  private readonly shareUniformChunks: boolean;
-  private readonly chunkRenderer: 'mesh' | 'raymarch';
-
-  // --- Caminho de raymarch: brickmap global ---------------------------------
-  // Tres objetos para o mundo inteiro, nao tres por chunk. Ver render/brickmap/.
-  private readonly brickMap: GlobalBrickMap | null = null;
-  private readonly lightField: EmissiveLightField | null = null;
-  private readonly raymarchPass: GlobalRaymarchPass | null = null;
-  /**
-   * Chunks carregados que ainda nao foram copiados para as texturas.
-   *
-   * Existe por dois motivos. Dez chunks podem chegar no mesmo quadro, e copiar todos na hora
-   * era uma travada. E o `GpuTexture3D` so aceita dados depois que o mundo recebe o renderer
-   * em `attachRenderer`: sem a fila, o que carregasse antes disso virava um buraco permanente.
-   */
-  private readonly publishQueue: LoadedChunk[] = [];
-  private publishQueueSorted = true;
-  /** Chunks com `editedBricks`, na ordem em que foram editados. */
-  private readonly editedChunks = new Set<LoadedChunk>();
-
-  /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
-  public raymarchDebugSteps = false;
-  private readonly chunkYMin: number;
-  private readonly chunkYMax: number;
+  public readonly chunkYMin: number;
+  public readonly chunkYMax: number;
   private readonly surfacePinRange: [number, number] | null;
-  private readonly chunkRiseAnimation: boolean;
 
   private readonly opaqueMaterial: ShaderMaterial;
   private readonly waterMaterial: ShaderMaterial;
@@ -307,14 +201,9 @@ export default class ProceduralWorld extends Group {
   private stormChoppiness = 0.0;
 
   // ─── Water Simulation ─────────────────────────────────────────────────────
-  private readonly activeWaterChunks = new Set<string>();
   private waterTickTimer = 0;
   public readonly fluidCA: FluidCellularAutomata;
   public fluidMode: 'cellular_automata' | 'scalar' | 'none';
-
-  // Hot Cache for collision optimization
-  private lastChunk: LoadedChunk | null = null;
-  private lastChunkKey: string | null   = null;
 
   private lastPlayerChunkX = Infinity;
   private lastPlayerChunkY = Infinity;
@@ -323,9 +212,6 @@ export default class ProceduralWorld extends Group {
   private elapsedTime      = 0;
   public isUnderwater     = false;
   private isTimePaused    = false;
-  private isDebugMode     = true;  // player starts in debug, no occlusion culling
-  private occlusionTick   = 0;
-  private occlusionDirty  = false; // set to true whenever mode or chunks change
   private readonly blockOutline:    Mesh;
   private readonly blockOutlineMat: MeshBasicMaterial;
   private readonly blockEdge:       LineSegments;   // black border edge lines
@@ -343,14 +229,11 @@ export default class ProceduralWorld extends Group {
   public profiler: FrameProfiler | null = null;
 
   /**
-   * Chunks gerados esperando costura de luz, chunks fora de alcance esperando descarga, e o
-   * cursor dos que falta pedir.
+   * Chunks fora de alcance esperando descarga, e o cursor dos que falta pedir.
    *
-   * Isso existia como rajada sem orcamento: a costura rodava no callback de chegada do
-   * chunk, e `updateChunks` despachava TODOS os chunks desejados de uma vez (na primeira vez,
-   * mais de mil). Ambos na thread que renderiza.
+   * Isso existia como rajada sem orcamento: `updateChunks` despachava TODOS os chunks desejados
+   * de uma vez (na primeira vez, mais de mil), na thread que renderiza.
    */
-  private readonly stitchQueue: Array<{ key: string; presumedSky: boolean }> = [];
   private readonly unloadQueue: LoadedChunk[] = [];
   /** O que se quer em volta da camera (ver `offsetsFor`), e ate onde ja foi pedido. */
   private requestOffsets: Int16Array = new Int16Array(0);
@@ -382,12 +265,6 @@ export default class ProceduralWorld extends Group {
 
     if (config.seed !== undefined) this.params.seed = config.seed;
     this.voxelsPerBlock = config.voxelsPerBlock ?? 1;
-    this.voxelGrain = config.voxelGrain ?? 0.06;
-    this.voxelEdge = config.voxelEdge ?? 0.0;
-    this.voxelEdgeFadeBlocks = config.voxelEdgeFadeBlocks ?? 20.0;
-    this.shareUniformChunks = config.shareUniformChunks ?? true;
-    this.chunkRenderer = config.chunkRenderer ?? 'mesh';
-    this.greedyMeshing = config.greedyMeshing ?? true;
     this.chunkSize      = config.chunkSize;
     this.chunkHeight    = config.chunkHeight; // Kept for backwards compatibility but not used for mesh height
     this.renderDistance = config.renderDistance;
@@ -405,16 +282,10 @@ export default class ProceduralWorld extends Group {
     const cores = navigator.hardwareConcurrency || 4;
     const workerCount = config.workerCount ?? Math.max(2, cores - 1);
     this.pool = new WorkerPool(workerCount, config.createChunkWorker);
-    // Reuse the same pool for rebuilds to allow 100% core utilization for the intensive meshing step
-    this.rebuildPool = this.pool;
-    
     this.entityManager = new EntityManager(this);
-    this.light = new LightEngine(this.chunkSize);
-    this.sharedWaterZero = new Uint8Array(this.chunkSize ** 3);
     this.openSkyMinY = config.openSkyMinY ?? 0;
     [this.chunkYMin, this.chunkYMax] = config.chunkYRange ?? [-32, 8];
     this.surfacePinRange = config.surfacePinRange === undefined ? [0, 7] : config.surfacePinRange;
-    this.chunkRiseAnimation = config.chunkRiseAnimation ?? true;
 
     // Inicializacao da simulacao de fluidos por automato celular
     this.fluidMode = config.fluidSimulation ?? (this.voxelsPerBlock > 1 ? 'cellular_automata' : 'scalar');
@@ -423,59 +294,66 @@ export default class ProceduralWorld extends Group {
       maxUpdatesPerTick: config.fluidMaxUpdatesPerTick
     });
 
-    // Um passo de LOD so e valido se dividir o chunk: senao a reamostragem nao fecha.
-    // Trunca o prefixo valido em vez de filtrar, porque o passo de cada anel vem do
-    // indice dele: descartar um anel do meio deslocaria todos os seguintes.
-    const rings = [...(config.lodRings ?? [])].sort((a, b) => a - b);
-    let validRings = 0;
-    while (validRings < rings.length && this.chunkSize % (2 ** (validRings + 1)) === 0) validRings++;
-    this.lodRings = rings.slice(0, validRings);
-
-    if (this.chunkRenderer === 'raymarch') {
-      // A janela precisa ser maior que o conjunto de chunks vivos, senao dois chunks caem no
-      // mesmo texel do toro. A margem de +3 chunks por eixo absorve o arredondamento da
-      // origem (que anda em passo de chunk) sem recortar nada que esteja carregado.
-      const cb = this.chunkSize / BRICK;
-      const windowChunksXZ = 2 * this.renderDistance + 3;
-      const span = this.chunkYMax - this.chunkYMin;
-      const windowChunksY =
-        Math.min(this.verticalRenderDistanceDown, span) +
-        Math.min(this.verticalRenderDistance, span) + 3;
-
-      const tooBig = blockRegistry.getAll().filter((block) => block.id > MAX_ATLAS_ID);
-      if (tooBig.length > 0) {
-        console.error(
-          `[raymarch] blocos com id acima de ${MAX_ATLAS_ID} aparecem com a cor do ${MAX_ATLAS_ID}: ` +
-          tooBig.map((block) => `${block.name} (${block.id})`).join(', '));
-      }
-      this.brickMap = new GlobalBrickMap({
-        chunkSize: this.chunkSize,
-        windowBricks: {
-          x: windowChunksXZ * cb,
-          y: windowChunksY * cb,
-          z: windowChunksXZ * cb
-        },
-        atlasSlots: config.brickAtlasSlots ?? 98_304
-      });
-
-      this.lightField = new EmissiveLightField(this.voxelsPerBlock);
-      this.raymarchPass = new GlobalRaymarchPass(this.brickMap, this.lightField, {
-        voxelsPerBlock: this.voxelsPerBlock,
-        voxelGrain: this.voxelGrain,
-        voxelEdge: this.voxelEdge,
-        voxelEdgeFadeBlocks: this.voxelEdgeFadeBlocks,
-        shadowBudget: config.lightShadowBudget
-      });
-      this.add(this.raymarchPass.mesh);
-    }
-
-    [this.opaqueMaterial, this.waterMaterial] = createTerrainMaterials({
+    const look = {
       voxelsPerBlock: this.voxelsPerBlock,
       voxelGrain: config.voxelGrain ?? 0.06,
       voxelEdge: config.voxelEdge ?? 0.0,
-      voxelEdgeFadeBlocks: config.voxelEdgeFadeBlocks ?? 20.0,
-      chunkRiseAnimation: config.chunkRiseAnimation ?? true
+      voxelEdgeFadeBlocks: config.voxelEdgeFadeBlocks ?? 20.0
+    };
+    [this.opaqueMaterial, this.waterMaterial] = createTerrainMaterials({
+      ...look, chunkRiseAnimation: config.chunkRiseAnimation ?? true
     });
+
+    const raymarch = config.chunkRenderer === 'raymarch';
+    this.store = new ChunkStore(this.chunkSize, raymarch, config.shareUniformChunks ?? true);
+    const chunkReady = (key: string, data: ChunkDataResult) =>
+      this.events.emit<ChunkReadyEvent>('chunk:ready', { key, data, chunkSize: this.chunkSize });
+
+    if (raymarch) {
+      const span = this.chunkYMax - this.chunkYMin;
+      this.raymarch = new RaymarchChunks(
+        this.store, this.camera,
+        { chunkReady, canPublish: () => this.unloadQueue.length === 0 },
+        {
+          ...look,
+          renderDistance: this.renderDistance,
+          levelsDown: Math.min(this.verticalRenderDistanceDown, span),
+          levelsUp: Math.min(this.verticalRenderDistance, span),
+          atlasSlots: config.brickAtlasSlots ?? 98_304,
+          shadowBudget: config.lightShadowBudget
+        }
+      );
+      this.add(this.raymarch.pass.mesh);
+      this.renderer = this.raymarch;
+    } else {
+      // Um passo de LOD so e valido se dividir o chunk: senao a reamostragem nao fecha.
+      // Trunca o prefixo valido em vez de filtrar, porque o passo de cada anel vem do
+      // indice dele: descartar um anel do meio deslocaria todos os seguintes.
+      const rings = [...(config.lodRings ?? [])].sort((a, b) => a - b);
+      let validRings = 0;
+      while (validRings < rings.length && this.chunkSize % (2 ** (validRings + 1)) === 0) validRings++;
+
+      this.meshes = new MeshChunks(
+        this.store, this,
+        {
+          chunkReady,
+          isDesired: (key) => this.isDesiredNumeric(key),
+          playerChunk: () => ({ x: this.lastPlayerChunkX, y: this.lastPlayerChunkY, z: this.lastPlayerChunkZ })
+        },
+        {
+          camera: this.camera,
+          pool: this.pool,
+          params: this.params,
+          voxelsPerBlock: this.voxelsPerBlock,
+          greedyMeshing: config.greedyMeshing ?? true,
+          lodRings: rings.slice(0, validRings),
+          opaque: this.opaqueMaterial,
+          water: this.waterMaterial
+        }
+      );
+      this.renderer = this.meshes;
+    }
+    this.editor = new WorldEditor(this.store, this.renderer, this);
 
     this.sky = new Sky();
     this.sky.setDimension(this.activeDimension);
@@ -613,40 +491,22 @@ export default class ProceduralWorld extends Group {
 
   /** Esvazia o mundo e tudo que estava em andamento nele. */
   private clearChunks(): void {
-    this.disposeAll();
+    this.renderer.clear();
     // O que ainda esta nos workers e do mundo anterior: as chaves sao as mesmas, e um resultado
-    // atrasado plantaria no mundo novo um chunk (ou uma malha) do velho.
+    // atrasado plantaria no mundo novo um chunk do velho.
     this.worldEpoch++;
     this.pool.clear();
-    this.stitchQueue.length = 0;
     this.unloadQueue.length = 0;
-    this.publishQueue.length = 0;
-    this.editedChunks.clear();
     this.claimed.clear();
     this.fluidCA.clear();
-    this.loadedChunks.clear();
+    this.store.clear();
     this.pendingChunks.clear();
-    this.meshQueue.length = 0;
-    this.rebuildMeshQueue.length = 0;
-    this.rebuildQueue.length = 0;
-    this.rebuildSet.clear();
-    this.pendingRebuildChunks.clear();
-    this.staleRebuildChunks.clear();
-    this.light.dirty.clear();
-    this.activeWaterChunks.clear();
+    this.editor.clear();
     this.waterTickTimer   = 0;
-    this.lastChunk = null;
-    this.lastChunkKey = null;
     this.lastPlayerChunkX = Infinity;
     this.lastPlayerChunkY = Infinity;
     this.lastPlayerChunkZ = Infinity;
     this.elapsedTime      = 0;
-  }
-
-  private disposeAll(): void {
-    for (const chunk of this.loadedChunks.values()) {
-        this.destroyChunkMeshes(chunk);
-    }
   }
 
   warmUp(renderer: WebGLRenderer, scene: Scene): void {
@@ -670,7 +530,7 @@ export default class ProceduralWorld extends Group {
   }
 
   public getLoadedChunkCount(): number {
-    return this.loadedChunks.size;
+    return this.store.loaded.size;
   }
 
   public getActiveDimensionName(): string {
@@ -690,7 +550,7 @@ export default class ProceduralWorld extends Group {
         }
         bytes += array.byteLength;
       };
-      for (const chunk of this.loadedChunks.values()) {
+      for (const chunk of this.store.loaded.values()) {
         count(chunk.data?.blocks, chunk.sharedBlocks);
         count(chunk.data?.waterLevels, chunk.sharedWater);
         count(chunk.light, chunk.sharedLight);
@@ -710,7 +570,7 @@ export default class ProceduralWorld extends Group {
   public getEstimatedGpuMemoryBytes(): number {
     try {
       let bytes = 0;
-      for (const chunk of this.loadedChunks.values()) {
+      for (const chunk of this.store.loaded.values()) {
         if (chunk.opaqueMesh?.geometry) {
           bytes += this.getGeometryBytes(chunk.opaqueMesh.geometry);
         }
@@ -720,9 +580,7 @@ export default class ProceduralWorld extends Group {
       }
       // Raymarch: as duas texturas do brickmap global sao o custo de GPU do mundo inteiro,
       // e ele nao cresce com o numero de chunks carregados.
-      if (this.brickMap) {
-        bytes += this.brickMap.byteLength;
-      }
+      if (this.raymarch) bytes += this.raymarch.brickMap.byteLength;
       if (this.shadowMap) {
         bytes += 2048 * 2048 * 4;
       }
@@ -783,14 +641,14 @@ export default class ProceduralWorld extends Group {
   public setShadows(enabled: boolean, options?: ShadowMapOptions): void {
     this.shadowEnabled = enabled;
     // A sombra do raymarch e um raio no shader: nao ha malha para projetar nem quem leia o mapa.
-    if (this.chunkRenderer === 'raymarch') return;
+    if (this.raymarch) return;
     if (enabled && !this.shadowMap) {
       this.shadowMap = new ShadowMap({
         radiusBlocks: 96 * this.voxelsPerBlock,
         ...options
       });
       // Os chunks ja carregados precisam entrar na layer que a camera de luz enxerga.
-      for (const chunk of this.loadedChunks.values()) {
+      for (const chunk of this.store.loaded.values()) {
         chunk.opaqueMesh?.layers.enable(SHADOW_LAYER);
       }
     }
@@ -905,7 +763,14 @@ export default class ProceduralWorld extends Group {
   }
 
   tick(delta: number = 16.6667): void {
-    this.updateRaymarchFrame();
+    this.raymarch?.updateFrame({
+      sky: this.sky,
+      terrain: this.opaqueMaterial.uniforms,
+      minLight: this.activeDimension.atmosphere.minLight ?? 0.025,
+      underwater: this.isUnderwater,
+      renderDistance: this.renderDistance,
+      levelsDown: Math.min(this.verticalRenderDistanceDown, this.chunkYMax - this.chunkYMin)
+    });
 
     [this.opaqueMaterial, this.waterMaterial].forEach(mat => {
         mat.uniforms.uTime.value = this.elapsedTime;
@@ -990,7 +855,7 @@ export default class ProceduralWorld extends Group {
           this.waterTickTimer += delta;
           if (this.waterTickTimer >= 80) {
             this.waterTickTimer = 0;
-            this.tickWaterPhysics();
+            this.editor.tickWaterPhysics();
           }
         }
     }
@@ -1006,179 +871,26 @@ export default class ProceduralWorld extends Group {
     const tickStart = performance.now();
     const timeLimit = 6.0;
 
-    // 0a. Costura de luz dos chunks que chegaram, com orcamento proprio. Medido: 1.0 ms por
-    // chunk a 32^3 e 3.5 ms a 64^3 — barato sozinho, caro quando dez chegam no mesmo quadro.
-    const stitchStart = performance.now();
-    while (this.stitchQueue.length > 0 && (performance.now() - stitchStart) < 3.0) {
-      const pending = this.stitchQueue.shift()!;
-      const chunk = this.loadedChunks.get(pending.key);
-      if (!chunk) continue;
-      const [cx, cy, cz] = this.decodeKey(pending.key);
-      this.light.stitchChunk(chunk, this.neighborChunks(cx, cy, cz), pending.presumedSky);
-      this.afterChunkStitched(pending.key);
-    }
-    this.profiler?.add('luz:costura', performance.now() - stitchStart);
+    this.meshes?.tickArrivals(this.profiler);
 
     const unloadStart = performance.now();
     // Num teletransporte o mundo inteiro sai de uma vez, e o novo so aparece depois disso.
     this.drainUnloadQueue(this.unloadQueue.length > 3000 ? 8.0 : 2.0);
     this.profiler?.add('chunk:descarga', performance.now() - unloadStart);
 
-    if (this.chunkRenderer === 'raymarch') {
-      const editStart = performance.now();
-      this.drainEditedBricks(EDIT_BUDGET_MS);
-      this.profiler?.add('chunk:editar', performance.now() - editStart);
+    this.raymarch?.tickArrivals(this.profiler);
 
-      const publishStart = performance.now();
-      // Depois da descarga, e so com ela em dia: os dois podem disputar o mesmo texel.
-      if (this.unloadQueue.length === 0) this.drainPublishQueue(PUBLISH_BUDGET_MS);
-      this.profiler?.add('chunk:publicar', performance.now() - publishStart);
-    }
-
-    // 0b. Despacho de geracao, tambem com orcamento.
+    // Despacho de geracao, tambem com orcamento.
     const requestStart = performance.now();
     this.pumpRequests(1.5);
     this.profiler?.add('chunk:pedido', performance.now() - requestStart);
 
-    // 1. Process chunk meshes (from async rebuilds)
-    while (this.rebuildMeshQueue.length > 0 && (performance.now() - tickStart) < timeLimit) {
-      const nextRebuild = this.rebuildMeshQueue.shift();
-      if (nextRebuild && this.loadedChunks.has(nextRebuild.chunkKey)) {
-        const chunk = this.loadedChunks.get(nextRebuild.chunkKey)!;
-        let creationTime: number;
-
-        if (!chunk.hasAnimated) {
-          // First time this chunk is receiving a mesh: start the rise animation!
-          chunk.hasAnimated = true;
-          chunk.animationStartTime = this.elapsedTime;
-          creationTime = this.elapsedTime;
-        } else if (
-          chunk.animationStartTime !== undefined &&
-          (this.elapsedTime - chunk.animationStartTime) < 1.0
-        ) {
-          // Still rising (e.g. neighbour border rebuild shortly after spawn):
-          // keep original start time so the chunk continues smoothly without popping
-          creationTime = chunk.animationStartTime;
-        } else {
-          // Chunk is already in place and animated; render immediately without rise
-          creationTime = this.elapsedTime - 10.0;
-        }
-
-        const applyStart = performance.now();
-        this.applyChunkData(nextRebuild, creationTime);
-        this.profiler?.add('malha:aplicar', performance.now() - applyStart);
-      }
-    }
-
-    // 2. Relight edits and remesh chunks whose light changed
-    this.light.flushEdits();
-    this.queueLightRebuilds();
-
-    // 3. Dispatch meshing rebuilds
-    const itemsInQueue = this.rebuildQueue.length;
-    let itemsProcessed = 0;
-    while (itemsProcessed < itemsInQueue && (performance.now() - tickStart) < timeLimit) {
-      const toRebuild = this.rebuildQueue.shift();
-      if (toRebuild !== undefined) {
-        if (this.pendingRebuildChunks.has(toRebuild)) {
-          // Chunk is currently rebuilding, push to back to try again later
-          this.rebuildQueue.push(toRebuild);
-        } else {
-          this.rebuildSet.delete(toRebuild);
-          const chunk = this.loadedChunks.get(toRebuild);
-          if (chunk) this.asyncRebuild(toRebuild, chunk);
-        }
-      }
-      itemsProcessed++;
-    }
-
-    // 4. Neighbor-solidity occlusion culling (throttled — runs every 15 frames ~250ms @ 60fps)
-    this.occlusionTick++;
-    if (this.occlusionTick >= 15 || this.occlusionDirty) {
-      this.occlusionTick = 0;
-      this.occlusionDirty = false;
-      this.updateOcclusion();
-    }
-  }
-
-  private applyChunkData(response: WorkerResponse, uTime: number): void {
-    const chunk = this.loadedChunks.get(response.chunkKey);
-    if (!chunk) return;
-
-    // Blocks, borders and light stay as the main thread holds them: the worker's copies are a
-    // snapshot from dispatch time and would undo edits made while the job was in flight.
-    this.destroyChunkMeshes(chunk);
-
-    if (response.opaque && response.opaque.positions.length > 3) {
-        chunk.opaqueMesh = this.buildSingleMesh(response.opaque, uTime, this.opaqueMaterial);
-        this.add(chunk.opaqueMesh);
-    }
-    if (response.water && response.water.positions.length > 3) {
-        chunk.waterMesh = this.buildSingleMesh(response.water, uTime, this.waterMaterial);
-        this.add(chunk.waterMesh);
-    }
-    chunk.hasAnimated = true;
-
-    if (!chunk.readyNotified) {
-        chunk.readyNotified = true;
-        this.events.emit<ChunkReadyEvent>('chunk:ready', {
-            key: response.chunkKey,
-            data: chunk.data as ChunkDataResult,
-            chunkSize: this.chunkSize
-        });
-    }
-  }
-
-  private buildSingleMesh(data: GeometryData, creationTime: number, material: ShaderMaterial): Mesh {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position',     new BufferAttribute(data.positions, 3));
-    geometry.setAttribute('normal',       new BufferAttribute(data.normals,   3));
-    geometry.setAttribute('color',        new BufferAttribute(data.colors,    3));
-    geometry.setAttribute('ao',           new BufferAttribute(data.ao,        1));
-    geometry.setAttribute('light',        new BufferAttribute(data.light,     2));
-    geometry.setAttribute('uv',           new BufferAttribute(data.uvs,       2));
-
-    data.creationTime.fill(creationTime);
-    geometry.setAttribute('creationTime', new BufferAttribute(data.creationTime, 1));
-
-    geometry.setIndex(new BufferAttribute(data.vertices, 1));
-
-    // Compute bounding sphere immediately so Three.js frustum culling
-    // works without lazy per-frame computation on the main thread.
-    geometry.computeBoundingSphere();
-    if (geometry.boundingSphere) {
-      // Expand bounding sphere so frustum culling does not clip the chunk while it rises from below
-      geometry.boundingSphere.radius += 30.0 * this.voxelsPerBlock;
-    }
-
-    const mesh = new Mesh(geometry, material);
-    mesh.frustumCulled = true;
-    // O vertice ja esta em coordenada de mundo e a malha nunca se move: recompor a matriz de
-    // cada uma, duas vezes por quadro (sombra e cena), era trabalho para nada.
-    mesh.matrixAutoUpdate = false;
-    mesh.matrixWorldAutoUpdate = false;
-    // So o terreno opaco projeta sombra. A agua e transparente e o ceu cobriria tudo.
-    if (material === this.opaqueMaterial) mesh.layers.enable(SHADOW_LAYER);
-    return mesh;
-  }
-
-  private destroyChunkMeshes(chunk: LoadedChunk): void {
-    this.unpublishChunk(chunk);
-    if (chunk.opaqueMesh) {
-        chunk.opaqueMesh.geometry.dispose();
-        this.remove(chunk.opaqueMesh);
-        chunk.opaqueMesh = null;
-    }
-    if (chunk.waterMesh) {
-        chunk.waterMesh.geometry.dispose();
-        this.remove(chunk.waterMesh);
-        chunk.waterMesh = null;
-    }
+    this.meshes?.tick(this.elapsedTime, tickStart, timeLimit, this.profiler);
   }
 
   getChunkMeshes(): Mesh[] {
     const meshes: Mesh[] = [];
-    for (const chunk of this.loadedChunks.values()) {
+    for (const chunk of this.store.loaded.values()) {
         // Only include visible meshes — occlusion-culled chunks must not be raycast-clickable
         if (chunk.opaqueMesh && chunk.opaqueMesh.visible) meshes.push(chunk.opaqueMesh);
         if (chunk.waterMesh  && chunk.waterMesh.visible)  meshes.push(chunk.waterMesh);
@@ -1187,190 +899,40 @@ export default class ProceduralWorld extends Group {
   }
 
   public setBlockAt(bx: number, by: number, bz: number, blockType: number): void {
-    const key = this.keyForBlock(bx, by, bz);
-    const chunk = this.loadedChunks.get(key);
-    if (!chunk) return;
-    // Escrever num chunk uniforme exige copia privada primeiro (ver materializeBlocks).
-    this.materializeBlocks(chunk, blockType);
-
-    const lx = bx - chunk.data.startX;
-    const ly = by - chunk.data.startY;
-    const lz = bz - chunk.data.startZ;
-    const s = this.chunkSize;
-    const idx = ly * s * s + lz * s + lx;
-
-    chunk.hasAnimated = true;
-    chunk.animationStartTime = -10.0;
-
-    const oldType = chunk.data.blocks[idx];
-    chunk.data.blocks[idx] = blockType;
-    this.markEdited(chunk, lx, ly, lz);
-    this.writeWaterLevel(chunk, idx, blockRegistry.isFluid(blockType) ? 255 : 0);
-
-    // Se colocou fluido ou removeu bloco adjacente a fluido, acorda chunks para simulação
-    if (blockRegistry.isFluid(blockType)) {
-      this.activeWaterChunks.add(key);
-      if (lx === 0)     this.activeWaterChunks.add(this.chunkKey(bx - 1, by, bz));
-      if (lx === s - 1) this.activeWaterChunks.add(this.chunkKey(bx + 1, by, bz));
-      if (ly === 0)     this.activeWaterChunks.add(this.chunkKey(bx, by - 1, bz));
-      if (ly === s - 1) this.activeWaterChunks.add(this.chunkKey(bx, by + 1, bz));
-      if (lz === 0)     this.activeWaterChunks.add(this.chunkKey(bx, by, bz - 1));
-      if (lz === s - 1) this.activeWaterChunks.add(this.chunkKey(bx, by, bz + 1));
-    } else if (!blockRegistry.isSolid(blockType)) {
-      const neighbors = [
-        [bx + 1, by, bz], [bx - 1, by, bz],
-        [bx, by + 1, bz], [bx, by - 1, bz],
-        [bx, by, bz + 1], [bx, by, bz - 1]
-      ];
-      for (const [nx, ny, nz] of neighbors) {
-        if (blockRegistry.isFluid(this.getBlock(nx, ny, nz))) {
-          this.activeWaterChunks.add(this.keyForBlock(nx, ny, nz));
-          this.activeWaterChunks.add(key);
-          break;
-        }
-      }
-    }
-
-    // ── Immediately update this chunk's own borders so that adjacent
-    //    chunk rebuilds (dispatched below) see the correct block
-    //    instead of the stale value (fixes the transparent-face race condition).
-    if (lx === 0         && chunk.borders.negX) chunk.borders.negX[ly * s + lz] = blockType;
-    if (lx === s - 1     && chunk.borders.posX) chunk.borders.posX[ly * s + lz] = blockType;
-    if (ly === 0         && chunk.borders.negY) chunk.borders.negY[lz * s + lx] = blockType;
-    if (ly === s - 1     && chunk.borders.posY) chunk.borders.posY[lz * s + lx] = blockType;
-    if (lz === 0         && chunk.borders.negZ) chunk.borders.negZ[ly * s + lx] = blockType;
-    if (lz === s - 1     && chunk.borders.posZ) chunk.borders.posZ[ly * s + lx] = blockType;
-
-    this.queueLightEdit(chunk, idx);
-    this.light.flushEdits();
-
-    if (this.fluidCA && this.fluidMode === 'cellular_automata') {
-      if (this.fluidCA.isSpring(oldType)) {
-        this.fluidCA.removeSpring(bx, by, bz);
-      }
-      if (this.fluidCA.isSpring(blockType)) {
-        this.fluidCA.addSpring(bx, by, bz);
-      }
-      if (blockRegistry.isFluid(blockType)) {
-        this.fluidCA.wakeVoxel(bx, by, bz);
-      } else {
-        this.fluidCA.wakeNeighbors(bx, by, bz);
-      }
-    }
-
-    this.asyncRebuild(key, chunk);
-    this.rebuildAdjacentChunks(bx, by, bz, chunk.data as ChunkDataResult);
-  }
-
-  public getWaterLevel(bx: number, by: number, bz: number): number {
-    const key = this.keyForBlock(bx, by, bz);
-    const chunk = this.loadedChunks.get(key);
-    if (!chunk || !chunk.data.waterLevels) return 0;
-    const lx = bx - chunk.data.startX;
-    const ly = by - chunk.data.startY;
-    const lz = bz - chunk.data.startZ;
-    const s = this.chunkSize;
-    if (lx < 0 || lx >= s || ly < 0 || ly >= s || lz < 0 || lz >= s) return 0;
-    return chunk.data.waterLevels[ly * s * s + lz * s + lx];
+    this.editor.setBlockAt(bx, by, bz, blockType);
   }
 
   public setBlockAndWaterAt(bx: number, by: number, bz: number, type: number, level: number): void {
-    const key = this.keyForBlock(bx, by, bz);
-    const chunk = this.loadedChunks.get(key);
-    if (!chunk) return;
-    // Escrever num chunk uniforme exige copia privada primeiro (ver materializeBlocks).
-    this.materializeBlocks(chunk, type);
-    const lx = bx - chunk.data.startX;
-    const ly = by - chunk.data.startY;
-    const lz = bz - chunk.data.startZ;
-    const s = this.chunkSize;
-    const idx = ly * s * s + lz * s + lx;
-
-    chunk.data.blocks[idx] = type;
-    this.markEdited(chunk, lx, ly, lz);
-    this.writeWaterLevel(chunk, idx, level);
-
-    if (lx === 0         && chunk.borders.negX) chunk.borders.negX[ly * s + lz] = type;
-    if (lx === s - 1     && chunk.borders.posX) chunk.borders.posX[ly * s + lz] = type;
-    if (ly === 0         && chunk.borders.negY) chunk.borders.negY[lz * s + lx] = type;
-    if (ly === s - 1     && chunk.borders.posY) chunk.borders.posY[lz * s + lx] = type;
-    if (lz === 0         && chunk.borders.negZ) chunk.borders.negZ[ly * s + lx] = type;
-    if (lz === s - 1     && chunk.borders.posZ) chunk.borders.posZ[ly * s + lx] = type;
-
-    this.queueLightEdit(chunk, idx); // aplicado em lote no próximo tick
-    this.activeWaterChunks.add(key);
+    this.editor.setBlockAndWaterAt(bx, by, bz, type, level);
   }
 
-  private tickWaterPhysics(): void {
-    if (this.activeWaterChunks.size === 0) return;
+  public setBlockFast(
+    bx: number, by: number, bz: number, type: number,
+    dirtyKeys?: Set<string>, borderAdjKeys?: Set<string>
+  ): boolean {
+    return this.editor.setBlockFast(bx, by, bz, type, dirtyKeys, borderAdjKeys);
+  }
 
-    const waterAccess: WorldWaterAccess = {
-      getBlock: (wx, wy, wz) => this.getBlock(wx, wy, wz),
-      getWaterLevel: (wx, wy, wz) => this.getWaterLevel(wx, wy, wz),
-      setBlockAndWater: (wx, wy, wz, type, level) => this.setBlockAndWaterAt(wx, wy, wz, type, level)
-    };
+  public flushDirtyChunks(dirtyKeys: Set<string>, borderAdjKeys?: Set<string>): void {
+    this.editor.flushDirtyChunks(dirtyKeys, borderAdjKeys);
+  }
 
-    const chunksToProcess = Array.from(this.activeWaterChunks);
+  /** Edita uma esfera de voxels em uma passada. Ver `WorldEditor.editSphere`. */
+  public editSphere(
+    center: { x: number; y: number; z: number },
+    radius: number,
+    mode: SphereEditMode = 'destroy',
+    blockType: number = AIR
+  ): Array<{ pos: Vector3; blockType: number }> {
+    return this.editor.editSphere(center, radius, mode, blockType);
+  }
 
-    for (const key of chunksToProcess) {
-      const chunk = this.loadedChunks.get(key);
-      if (!chunk) {
-        this.activeWaterChunks.delete(key);
-        continue;
-      }
+  public getWaterLevel(bx: number, by: number, bz: number): number {
+    return this.store.getWaterLevel(bx, by, bz);
+  }
 
-      // stepChunk guarda waterLevels numa variavel local e escreve nela: materializar
-      // depois da chamada seria tarde.
-      this.materializeBlocks(chunk);
-      this.materializeWater(chunk);
-      const result = WaterSimulator.stepChunk(chunk.data as ChunkDataResult, this.chunkSize, waterAccess);
-
-      if (result.hasChanged) {
-        this.markAllEdited(chunk);
-        this.asyncRebuild(key, chunk);
-
-        const [sx, sy, sz] = this.decodeKey(key);
-        const s = this.chunkSize;
-        if (result.touchedBorders.negX) {
-          const adjKey = this.chunkKey(sx - s, sy, sz);
-          this.activeWaterChunks.add(adjKey);
-          const adj = this.loadedChunks.get(adjKey);
-          if (adj) this.asyncRebuild(adjKey, adj);
-        }
-        if (result.touchedBorders.posX) {
-          const adjKey = this.chunkKey(sx + s, sy, sz);
-          this.activeWaterChunks.add(adjKey);
-          const adj = this.loadedChunks.get(adjKey);
-          if (adj) this.asyncRebuild(adjKey, adj);
-        }
-        if (result.touchedBorders.negY) {
-          const adjKey = this.chunkKey(sx, sy - s, sz);
-          this.activeWaterChunks.add(adjKey);
-          const adj = this.loadedChunks.get(adjKey);
-          if (adj) this.asyncRebuild(adjKey, adj);
-        }
-        if (result.touchedBorders.posY) {
-          const adjKey = this.chunkKey(sx, sy + s, sz);
-          this.activeWaterChunks.add(adjKey);
-          const adj = this.loadedChunks.get(adjKey);
-          if (adj) this.asyncRebuild(adjKey, adj);
-        }
-        if (result.touchedBorders.negZ) {
-          const adjKey = this.chunkKey(sx, sy, sz - s);
-          this.activeWaterChunks.add(adjKey);
-          const adj = this.loadedChunks.get(adjKey);
-          if (adj) this.asyncRebuild(adjKey, adj);
-        }
-        if (result.touchedBorders.posZ) {
-          const adjKey = this.chunkKey(sx, sy, sz + s);
-          this.activeWaterChunks.add(adjKey);
-          const adj = this.loadedChunks.get(adjKey);
-          if (adj) this.asyncRebuild(adjKey, adj);
-        }
-      } else {
-        this.activeWaterChunks.delete(key);
-      }
-    }
+  getBlock(bx: number, by: number, bz: number): number {
+    return this.store.getBlock(bx, by, bz);
   }
 
   destroyBlock(point: { x: number; y: number; z: number }, normal: { x: number; y: number; z: number }): void {
@@ -1389,225 +951,6 @@ export default class ProceduralWorld extends Group {
       this.fluidCA.wakeNeighbors(bx, by, bz);
     }
     return true;
-  }
-
-  /**
-   * Edita uma esfera de voxels em uma passada.
-   *
-   * E o caminho certo para qualquer ferramenta de volume (explosao, pincel de escultura):
-   * agrupa as escritas por chunk, atualiza as fatias de fronteira afetadas e dispara um
-   * unico rebuild por chunk no fim, em vez de um rebuild por voxel. Num mundo de
-   * minivoxels isso e a diferenca entre um clique e um travamento: uma esfera de raio 4
-   * toca ~268 voxels, e de raio 6 toca ~905.
-   *
-   * Retorna o que foi alterado, com o tipo que estava ali antes.
-   */
-  public editSphere(
-    center: { x: number; y: number; z: number },
-    radius: number,
-    mode: SphereEditMode = 'destroy',
-    blockType: number = AIR
-  ): Array<{ pos: Vector3; blockType: number }> {
-    const changed: Array<{ pos: Vector3; blockType: number }> = [];
-    const newType = mode === 'destroy' ? AIR : blockType;
-
-    const minX = Math.floor(center.x - radius);
-    const maxX = Math.ceil(center.x + radius);
-    // Limites verticais do mundo configurado: fixa-los em voxels, como antes, cortava
-    // qualquer mundo com outra escala de voxel bem no meio do terreno.
-    const minY = Math.max(this.chunkYMin * this.chunkSize, Math.floor(center.y - radius));
-    const maxY = Math.min((this.chunkYMax + 1) * this.chunkSize - 1, Math.ceil(center.y + radius));
-    const minZ = Math.floor(center.z - radius);
-    const maxZ = Math.ceil(center.z + radius);
-
-    const rSq = radius * radius;
-    const modifiedChunks = new Map<string, LoadedChunk>();
-    const adjacentKeys = new Set<string>();
-    const s = this.chunkSize;
-    const newIsFluid = blockRegistry.isFluid(newType);
-
-    for (let x = minX; x <= maxX; x++) {
-      const dx = (x + 0.5) - center.x;
-      const dxSq = dx * dx;
-      for (let z = minZ; z <= maxZ; z++) {
-        const dz = (z + 0.5) - center.z;
-        const dzSq = dz * dz;
-        if (dxSq + dzSq > rSq) continue;
-
-        for (let y = minY; y <= maxY; y++) {
-          const dy = (y + 0.5) - center.y;
-          if (dxSq + dy * dy + dzSq > rSq) continue;
-
-          const key = this.keyForBlock(x, y, z);
-          let chunk = modifiedChunks.get(key);
-          if (!chunk) {
-            chunk = this.loadedChunks.get(key);
-            if (chunk) {
-              // Uma vez por chunk do lote, nao por voxel.
-              this.materializeBlocks(chunk, newType);
-              modifiedChunks.set(key, chunk);
-            }
-          }
-          if (!chunk) continue;
-
-          const lx = x - chunk.data.startX;
-          const ly = y - chunk.data.startY;
-          const lz = z - chunk.data.startZ;
-          const idx = ly * s * s + lz * s + lx;
-          const currentType = chunk.data.blocks[idx];
-
-          // 'destroy' remove solidos; 'fill' so ocupa vazio; 'paint' so troca material
-          // de quem ja existe. Assim o pincel nunca empareda o jogador por acidente nem
-          // apaga o relevo quando a intencao era repintar.
-          const applies =
-            mode === 'destroy' ? blockRegistry.isSolid(currentType)
-            : mode === 'fill'  ? currentType < 0
-            : currentType >= 0 && currentType !== newType;
-          if (!applies) continue;
-
-          chunk.data.blocks[idx] = newType;
-          this.markEdited(chunk, lx, ly, lz);
-          this.writeWaterLevel(chunk, idx, newIsFluid ? 255 : 0);
-          this.queueLightEdit(chunk, idx);
-          changed.push({ pos: new Vector3(x, y, z), blockType: currentType });
-
-          // Atualiza buffers de borda se na borda do chunk
-          if (lx === 0 && chunk.borders.negX) {
-            chunk.borders.negX[ly * s + lz] = newType;
-            adjacentKeys.add(this.chunkKey(chunk.data.startX - s, chunk.data.startY, chunk.data.startZ));
-          }
-          if (lx === s - 1 && chunk.borders.posX) {
-            chunk.borders.posX[ly * s + lz] = newType;
-            adjacentKeys.add(this.chunkKey(chunk.data.startX + s, chunk.data.startY, chunk.data.startZ));
-          }
-          if (ly === 0 && chunk.borders.negY) {
-            chunk.borders.negY[lz * s + lx] = newType;
-            adjacentKeys.add(this.chunkKey(chunk.data.startX, chunk.data.startY - s, chunk.data.startZ));
-          }
-          if (ly === s - 1 && chunk.borders.posY) {
-            chunk.borders.posY[lz * s + lx] = newType;
-            adjacentKeys.add(this.chunkKey(chunk.data.startX, chunk.data.startY + s, chunk.data.startZ));
-          }
-          if (lz === 0 && chunk.borders.negZ) {
-            chunk.borders.negZ[ly * s + lx] = newType;
-            adjacentKeys.add(this.chunkKey(chunk.data.startX, chunk.data.startY, chunk.data.startZ - s));
-          }
-          if (lz === s - 1 && chunk.borders.posZ) {
-            chunk.borders.posZ[ly * s + lx] = newType;
-            adjacentKeys.add(this.chunkKey(chunk.data.startX, chunk.data.startY, chunk.data.startZ + s));
-          }
-        }
-      }
-    }
-
-    this.light.flushEdits();
-
-    // Notifica o simulador de fluidos para acordar os voxels colocados ou perturbados
-    if (this.fluidCA && this.fluidMode === 'cellular_automata') {
-      const isSpringNew = this.fluidCA.isSpring(newType);
-      for (const c of changed) {
-        if (this.fluidCA.isSpring(c.blockType)) {
-          this.fluidCA.removeSpring(c.pos.x, c.pos.y, c.pos.z);
-        }
-        if (isSpringNew) {
-          this.fluidCA.addSpring(c.pos.x, c.pos.y, c.pos.z);
-        }
-        if (newIsFluid) {
-          this.fluidCA.wakeVoxel(c.pos.x, c.pos.y, c.pos.z);
-        } else {
-          this.fluidCA.wakeNeighbors(c.pos.x, c.pos.y, c.pos.z);
-        }
-      }
-    }
-
-    // Rebuild em lote de todos os chunks afetados
-    for (const [key, chunk] of modifiedChunks) {
-      this.asyncRebuild(key, chunk);
-    }
-    for (const adjKey of adjacentKeys) {
-      if (!modifiedChunks.has(adjKey)) {
-        const adj = this.loadedChunks.get(adjKey);
-        if (adj) this.asyncRebuild(adjKey, adj);
-      }
-    }
-
-    return changed;
-  }
-
-  /**
-   * Fast block update for batch simulation passes (such as Cellular Automata).
-   * Materializes the chunk if shared, updates voxels, updates borders, and records
-   * the dirty chunk keys without triggering immediate expensive mesh/texture rebuilds.
-   */
-  public setBlockFast(
-    bx: number,
-    by: number,
-    bz: number,
-    type: number,
-    dirtyKeys?: Set<string>,
-    borderAdjKeys?: Set<string>
-  ): boolean {
-    const key = this.keyForBlock(bx, by, bz);
-    const chunk = this.loadedChunks.get(key);
-    if (!chunk) return false;
-
-    this.materializeBlocks(chunk, type);
-    const s = this.chunkSize;
-    const lx = bx - chunk.data.startX;
-    const ly = by - chunk.data.startY;
-    const lz = bz - chunk.data.startZ;
-    if (lx < 0 || lx >= s || ly < 0 || ly >= s || lz < 0 || lz >= s) return false;
-
-    const idx = ly * s * s + lz * s + lx;
-    chunk.data.blocks[idx] = type;
-    this.markEdited(chunk, lx, ly, lz);
-    this.writeWaterLevel(chunk, idx, blockRegistry.isFluid(type) ? 255 : 0);
-
-    if (lx === 0 && chunk.borders.negX) {
-      chunk.borders.negX[ly * s + lz] = type;
-      borderAdjKeys?.add(this.chunkKey(chunk.data.startX - s, chunk.data.startY, chunk.data.startZ));
-    }
-    if (lx === s - 1 && chunk.borders.posX) {
-      chunk.borders.posX[ly * s + lz] = type;
-      borderAdjKeys?.add(this.chunkKey(chunk.data.startX + s, chunk.data.startY, chunk.data.startZ));
-    }
-    if (ly === 0 && chunk.borders.negY) {
-      chunk.borders.negY[lz * s + lx] = type;
-      borderAdjKeys?.add(this.chunkKey(chunk.data.startX, chunk.data.startY - s, chunk.data.startZ));
-    }
-    if (ly === s - 1 && chunk.borders.posY) {
-      chunk.borders.posY[lz * s + lx] = type;
-      borderAdjKeys?.add(this.chunkKey(chunk.data.startX, chunk.data.startY + s, chunk.data.startZ));
-    }
-    if (lz === 0 && chunk.borders.negZ) {
-      chunk.borders.negZ[ly * s + lx] = type;
-      borderAdjKeys?.add(this.chunkKey(chunk.data.startX, chunk.data.startY, chunk.data.startZ - s));
-    }
-    if (lz === s - 1 && chunk.borders.posZ) {
-      chunk.borders.posZ[ly * s + lx] = type;
-      borderAdjKeys?.add(this.chunkKey(chunk.data.startX, chunk.data.startY, chunk.data.startZ + s));
-    }
-
-    dirtyKeys?.add(key);
-    return true;
-  }
-
-  /**
-   * Rebuild all chunks modified by batch simulation in a single coordinated pass.
-   */
-  public flushDirtyChunks(dirtyKeys: Set<string>, borderAdjKeys?: Set<string>): void {
-    for (const key of dirtyKeys) {
-      const chunk = this.loadedChunks.get(key);
-      if (chunk) this.asyncRebuild(key, chunk);
-    }
-    if (borderAdjKeys) {
-      for (const adjKey of borderAdjKeys) {
-        if (!dirtyKeys.has(adjKey)) {
-          const adjChunk = this.loadedChunks.get(adjKey);
-          if (adjChunk) this.asyncRebuild(adjKey, adjChunk);
-        }
-      }
-    }
   }
 
   /** Remove todos os solidos de uma esfera. Atalho de `editSphere(..., 'destroy')`. */
@@ -1630,25 +973,6 @@ export default class ProceduralWorld extends Group {
     this.setBlockAt(bx, by, bz, blockType);
   }
 
-  getBlock(bx: number, by: number, bz: number): number {
-    // Fisica e mira leem centenas de voxels vizinhos por quadro, quase todos no mesmo chunk:
-    // comparar coordenada evita montar a chave (uma string) em cada leitura.
-    const s = this.chunkSize;
-    let chunk = this.lastChunk;
-    if (!chunk || !(
-      bx >= chunk.data.startX && bx < chunk.data.startX + s &&
-      by >= chunk.data.startY && by < chunk.data.startY + s &&
-      bz >= chunk.data.startZ && bz < chunk.data.startZ + s
-    )) {
-      const key = this.keyForBlock(bx, by, bz);
-      const found = this.loadedChunks.get(key);
-      if (!found) return AIR;
-      this.lastChunk = chunk = found;
-      this.lastChunkKey = key;
-    }
-    const idx = ((by - chunk.data.startY) * s + (bz - chunk.data.startZ)) * s + (bx - chunk.data.startX);
-    return chunk.data.blocks[idx];
-  }
   isBlockSolid(bx: number, by: number, bz: number): boolean { 
       const b = this.getBlock(bx, by, bz);
       return b !== -1 && blockRegistry.isSolid(b);
@@ -1656,7 +980,7 @@ export default class ProceduralWorld extends Group {
 
   /** True quando o chunk que contem esse voxel ja esta carregado. */
   public isColumnLoaded(bx: number, by: number, bz: number): boolean {
-    return this.loadedChunks.has(this.keyForBlock(bx, by, bz));
+    return this.store.loaded.has(this.store.keyForBlock(bx, by, bz));
   }
 
   /**
@@ -1696,21 +1020,6 @@ export default class ProceduralWorld extends Group {
     return null;
   }
 
-  /**
-   * Passo de LOD de um chunk, pela distancia ate a camera. Sem aneis configurados, sempre 1.
-   */
-  private lodStepFor(key: string): number {
-    if (this.lodRings.length === 0) return 1;
-    // Antes do primeiro updateChunks a posicao em chunks ainda e Infinity: resolucao cheia,
-    // para nao malhar o spawn em LOD grosso e ter que refazer tudo no quadro seguinte.
-    if (!Number.isFinite(this.lastPlayerChunkX)) return 1;
-    const dist = Math.sqrt(this.keyDistanceNumeric(key, this.lastPlayerChunkX, this.lastPlayerChunkY, this.lastPlayerChunkZ));
-    for (let i = 0; i < this.lodRings.length; i++) {
-      if (dist < this.lodRings[i]) return 2 ** i;
-    }
-    return 2 ** this.lodRings.length;
-  }
-
   private updateChunks(force: boolean): void {
     const cx = Math.floor(this.camera.position.x / this.chunkSize);
     const cy = Math.floor(this.camera.position.y / this.chunkSize);
@@ -1720,7 +1029,7 @@ export default class ProceduralWorld extends Group {
     
 
     // Quem saiu do alcance vai para uma fila, drenada com orcamento no `tick`.
-    for (const chunk of this.loadedChunks.values()) {
+    for (const chunk of this.store.loaded.values()) {
       if (!chunk.unloadQueued && !this.isDesiredChunk(chunk)) {
         chunk.unloadQueued = true;
         this.unloadQueue.push(chunk);
@@ -1735,14 +1044,7 @@ export default class ProceduralWorld extends Group {
       this.release(key);
     }
 
-    // Chunks que cruzaram a fronteira de um anel precisam de uma malha nova no novo passo.
-    if (this.lodRings.length > 0) {
-      for (const [key, chunk] of this.loadedChunks) {
-        if (chunk.lod !== undefined && chunk.lod !== this.lodStepFor(key)) {
-          this.checkAndQueueMeshing(key);
-        }
-      }
-    }
+    this.meshes?.refreshLod();
 
     this.requestOffsets = this.offsetsFor(cy);
     this.requestCursor = 0;
@@ -1801,7 +1103,7 @@ export default class ProceduralWorld extends Group {
       const cy = this.lastPlayerChunkY + offsets[i + 1];
       const cz = this.lastPlayerChunkZ + offsets[i + 2];
       if (!this.isDesiredLevel(cy) || this.claimed.has(slotOf(cx, cy, cz))) continue;
-      this.requestChunk(this.chunkKey(cx * s, cy * s, cz * s));
+      this.requestChunk(this.store.chunkKey(cx * s, cy * s, cz * s));
       room--;
     }
     this.requestCursor = i;
@@ -1814,7 +1116,7 @@ export default class ProceduralWorld extends Group {
     while (this.unloadQueue.length > 0) {
       const chunk = this.unloadQueue.pop()!;
       chunk.unloadQueued = false;
-      if (this.loadedChunks.get(chunk.key) === chunk && !this.isDesiredChunk(chunk)) this.unloadChunk(chunk.key);
+      if (this.store.loaded.get(chunk.key) === chunk && !this.isDesiredChunk(chunk)) this.unloadChunk(chunk.key);
       if (performance.now() - start >= budgetMs) break;
     }
     // Um chunk velho pode ter ocupado o `slotOf` de um novo (teletransporte de 1024 chunks).
@@ -1822,14 +1124,14 @@ export default class ProceduralWorld extends Group {
   }
 
   private release(key: string): void {
-    const [x, y, z] = this.decodeKey(key);
+    const [x, y, z] = this.store.decodeKey(key);
     this.claimed.delete(slotOf(x / this.chunkSize, y / this.chunkSize, z / this.chunkSize));
   }
 
   private requestChunk(key: string): void {
     this.pendingChunks.add(key);
     const epoch = this.worldEpoch;
-    const [startX, startY, startZ] = this.decodeKey(key);
+    const [startX, startY, startZ] = this.store.decodeKey(key);
     this.claimed.add(slotOf(startX / this.chunkSize, startY / this.chunkSize, startZ / this.chunkSize));
     this.pool.dispatch(
       {
@@ -1839,589 +1141,70 @@ export default class ProceduralWorld extends Group {
         startZ, endZ: startZ + this.chunkSize,
         worldParams: this.params, voxelsPerBlock: this.voxelsPerBlock,
         neighbourBorderBlocks: {}, // Na criacao inicial nao precisa de bordas (buildMesh=false)
-        computeLight: this.chunkRenderer !== 'raymarch',
-        voxelsOnly: this.chunkRenderer === 'raymarch',
+        computeLight: !this.raymarch,
+        voxelsOnly: this.raymarch !== null,
         findSprings: this.fluidMode === 'cellular_automata',
         presumeSky: this.presumesSky(startY),
-        buildMesh: false, // We only want terrain data first!
-        greedyMeshing: this.greedyMeshing
+        buildMesh: false // We only want terrain data first!
       },
       (response) => { if (epoch === this.worldEpoch) this.onChunkReady(response); },
     );
   }
 
-  private sharedBlocksFor(value: number): VoxelArray {
-    let arr = this.sharedBlocksByValue.get(value);
-    if (!arr) {
-      const compact = this.chunkRenderer === 'raymarch' && value <= MAX_COMPACT_ID;
-      arr = new (compact ? Int8Array : Int16Array)(this.chunkSize ** 3).fill(value);
-      this.sharedBlocksByValue.set(value, arr);
-    }
-    return arr;
-  }
-
-  private sharedSliceFor(value: number): Int16Array {
-    let arr = this.sharedSliceByValue.get(value);
-    if (!arr) {
-      arr = new Int16Array(this.chunkSize ** 2).fill(value);
-      this.sharedSliceByValue.set(value, arr);
-    }
-    return arr;
-  }
-
-  private sharedLightFor(value: number): Uint8Array {
-    let arr = this.sharedLightByValue.get(value);
-    if (!arr) {
-      arr = new Uint8Array(this.chunkSize ** 3).fill(value);
-      this.sharedLightByValue.set(value, arr);
-    }
-    return arr;
-  }
-
-  /**
-   * Da ao chunk copias privadas de blocks e das seis fatias de fronteira. Os niveis de agua
-   * tem o proprio gancho (`materializeWater`), porque muito chunk editado nunca ve fluido.
-   *
-   * Precisa ser chamado antes de QUALQUER escrita nesses arrays: enquanto `sharedBlocks`
-   * esta marcado, eles sao os arrays compartilhados por valor, e escrever neles apareceria
-   * em todo chunk uniforme do mesmo valor no mundo.
-   *
-   * `id` e o bloco que vai ser escrito: um chunk em 8 bits passa para 16 se ele nao couber.
-   */
-  private materializeBlocks(chunk: LoadedChunk, id: number = AIR): void {
-    // Quem chama vai escrever: a classificacao que o worker mandou deixa de valer.
-    chunk.bricks = undefined;
-    chunk.clusterLights = undefined;
-    if (id > MAX_COMPACT_ID && chunk.data.blocks instanceof Int8Array) {
-      chunk.data.blocks = new Int16Array(chunk.data.blocks);
-    }
-    if (!chunk.sharedBlocks) return;
-    chunk.sharedBlocks = false;
-    chunk.data.blocks = chunk.data.blocks.slice();
-    for (const key of ['negX', 'posX', 'negY', 'posY', 'negZ', 'posZ'] as const) {
-      const slice = chunk.borders[key];
-      if (slice) chunk.borders[key] = new Int16Array(slice);
-    }
-  }
-
-  /** Copia privada dos niveis de agua; o mesmo contrato de `materializeBlocks`. */
-  private materializeWater(chunk: LoadedChunk): void {
-    if (!chunk.sharedWater) return;
-    chunk.sharedWater = false;
-    chunk.data.waterLevels = new Uint8Array(chunk.data.waterLevels);
-  }
-
-  /** Grava o nivel de agua de uma celula. Zero num chunk sem fluido ja e o que esta la. */
-  private writeWaterLevel(chunk: LoadedChunk, idx: number, level: number): void {
-    if (chunk.sharedWater && level === 0) return;
-    this.materializeWater(chunk);
-    chunk.data.waterLevels[idx] = level;
-  }
-
-  /** Agenda a reiluminacao de uma celula editada. O raymarch ilumina no shader e nao tem o que refazer. */
-  private queueLightEdit(chunk: LoadedChunk, idx: number): void {
-    if (this.chunkRenderer === 'raymarch') return;
-    this.light.queueEdit(chunk, idx);
-  }
-
-  /** Copia privada do array de luz. Chamado pelo gancho `beforeLightWrite`. */
-  private materializeLight(chunk: LoadedChunk): void {
-    if (!chunk.sharedLight) return;
-    chunk.sharedLight = false;
-    chunk.light = new Uint8Array(chunk.light);
-  }
-
   private onChunkReady(response: WorkerResponse): void {
     // Pedido cancelado enquanto o worker ja trabalhava nele: ninguem espera o resultado.
     if (!this.pendingChunks.delete(response.chunkKey)) return;
-    if (!this.loadedChunks.has(response.chunkKey)) {
-        const chunk: LoadedChunk = {
-            key: response.chunkKey,
-            data: response.chunkData,
-            borders: response.borders,
-            opaqueMesh: null,
-            waterMesh: null,
-            // No raymarch a luz e do shader: nenhum array de luz por chunk, so um vazio comum.
-            light: this.chunkRenderer === 'raymarch'
-              ? NO_LIGHT
-              : response.light ?? this.light.createLightArray(),
-            neighbors: [null, null, null, null, null, null]
-        };
+    if (this.store.loaded.has(response.chunkKey)) return;
+    const chunk = this.store.adopt(response);
 
-        if (response.compactBlocks) chunk.data.blocks = response.compactBlocks;
-        if (response.dry) {
-          chunk.data.waterLevels = this.sharedWaterZero;
-          chunk.sharedWater = true;
-        }
-        if (response.uniform !== undefined && !this.shareUniformChunks && chunk.data.blocks.length === 0) {
-          chunk.data.blocks = this.sharedBlocksFor(response.uniform).slice();
-        }
-
-        if (this.shareUniformChunks && response.uniform !== undefined) {
-          const v = response.uniform;
-          chunk.data.blocks = this.sharedBlocksFor(v);
-          chunk.data.waterLevels = this.sharedWaterZero;
-          chunk.sharedWater = true;
-          if (this.chunkRenderer !== 'raymarch') chunk.borders = {
-            negX: this.sharedSliceFor(v), posX: this.sharedSliceFor(v),
-            negY: this.sharedSliceFor(v), posY: this.sharedSliceFor(v),
-            negZ: this.sharedSliceFor(v), posZ: this.sharedSliceFor(v)
-          };
-          chunk.sharedBlocks = true;
-
-          if (response.uniformLight !== undefined) {
-            chunk.light = this.sharedLightFor(response.uniformLight);
-            chunk.sharedLight = true;
-          }
-        }
-        chunk.beforeLightWrite = () => this.materializeLight(chunk);
-
-        this.loadedChunks.set(response.chunkKey, chunk);
-
-        // Escaneia fluidos naturais gerados no chunk para simulação por autômato celular
-        if (response.springs && this.fluidMode === 'cellular_automata') {
-          const { startX, startY, startZ } = chunk.data;
-          this.fluidCA.addChunkSprings(startX, startY, startZ, response.springs);
-        }
-
-        if (this.chunkRenderer === 'raymarch') {
-          // Sem costura de luz: a iluminacao e do shader. Falta so a copia para as texturas,
-          // que tem orcamento por quadro (ver `drainPublishQueue`).
-          chunk.bricks = response.bricks;
-          chunk.clusterLights = response.lights;
-          this.queuePublish(chunk);
-          return;
-        }
-
-        const [, cy] = this.decodeKey(response.chunkKey);
-        // Costura adiada para o laco orcado de `tick`: ela roda na thread que renderiza, e
-        // varios chunks podem chegar no mesmo quadro.
-        this.stitchQueue.push({
-          key: response.chunkKey,
-          presumedSky: !!response.light && this.presumesSky(cy)
-        });
-        return;
+    // Escaneia fluidos naturais gerados no chunk para simulação por autômato celular
+    if (response.springs && this.fluidMode === 'cellular_automata') {
+      const { startX, startY, startZ } = chunk.data;
+      this.fluidCA.addChunkSprings(startX, startY, startZ, response.springs);
     }
-    
-    this.afterChunkStitched(response.chunkKey);
-  }
-
-  /** Enfileira a malha do chunk e dos seis vizinhos, depois que a luz dele foi costurada. */
-  private afterChunkStitched(key: string): void {
-    if (this.chunkRenderer === 'raymarch') {
-      const chunk = this.loadedChunks.get(key);
-      if (chunk) {
-        this.publishChunk(chunk);
-      }
-      return;
-    }
-
-    // Attempt to mesh this chunk and its existing neighbors.
-    this.checkAndQueueMeshing(key);
-    const [sx, sy, sz] = this.decodeKey(key);
-    const endX = sx + this.chunkSize;
-    const endY = sy + this.chunkSize;
-    const endZ = sz + this.chunkSize;
-    
-    for (const k of [
-      this.chunkKey(sx - this.chunkSize, sy, sz), this.chunkKey(endX, sy, sz),
-      this.chunkKey(sx, sy - this.chunkSize, sz), this.chunkKey(sx, endY, sz),
-      this.chunkKey(sx, sy, sz - this.chunkSize), this.chunkKey(sx, sy, endZ),
-    ]) {
-        this.checkAndQueueMeshing(k);
-    }
+    this.renderer.chunkArrived(chunk, !!response.light && this.presumesSky(chunk.data.startY));
   }
 
   private unloadChunk(key: string): void {
-    const chunk = this.loadedChunks.get(key);
-    if (chunk) {
-        this.destroyChunkMeshes(chunk);
-        this.light.unlink(chunk);
-        this.loadedChunks.delete(key);
-        this.release(key);
-        if (this.chunkRenderer === 'raymarch') {
-          this.unpublishChunk(chunk);
-        }
-    }
-    this.staleRebuildChunks.delete(key);
-    if (this.lastChunkKey === key) { this.lastChunk = null; this.lastChunkKey = null; }
+    const chunk = this.store.loaded.get(key);
+    if (!chunk) return;
+    this.renderer.remove(chunk);
+    this.store.remove(chunk);
+    this.release(key);
   }
 
   /**
-   * Raio horizontal em que ha voxel carregado em toda direcao, em voxels.
-   *
-   * O conjunto carregado e um disco de chunks inteiros em volta do chunk da camera, e ela pode
-   * estar em qualquer ponto do seu. Na diagonal isso come ate raiz de 2 chunks do raio.
-   */
-  private raymarchReach(): number {
-    return Math.max(1, this.renderDistance - Math.SQRT2) * this.chunkSize;
-  }
-
-  /**
-   * Estado por quadro do raymarch global: atmosfera, janela residente e camera.
-   *
-   * Sao poucos uniforms porque sao os uniforms do MUNDO, nao de um chunk. A versao por chunk
-   * tinha que redirecionar 15 deles por referencia em cada clone de material para nao pagar
-   * 28.000 copias por quadro; aqui o problema nao existe.
-   */
-  private updateRaymarchFrame(): void {
-    const pass = this.raymarchPass;
-    if (!pass) return;
-
-    const u = pass.material.uniforms;
-    u.uSunDirection.value.copy(this.sky.directional.position).normalize();
-    u.uDaylight.value = this.sky.daylight;
-    u.uMinLight.value = this.activeDimension.atmosphere.minLight ?? 0.025;
-    u.uSkyColor.value.copy(this.opaqueMaterial.uniforms.uSkyColor.value);
-    u.uSunColor.value.copy(this.opaqueMaterial.uniforms.uSunColor.value);
-    u.uAmbientColor.value.copy(this.opaqueMaterial.uniforms.uAmbientColor.value);
-    // A nevoa fecha antes da borda carregada, seja qual for a faixa pedida pela dimensao ou
-    // pelo clima: alem dela nao ha voxel, e o fim do mundo apareceria como um corte.
-    const reach = this.raymarchReach();
-    u.uFogNear.value = Math.min(this.opaqueMaterial.uniforms.uFogNear.value, reach * 0.55);
-    u.uFogFar.value = Math.min(this.opaqueMaterial.uniforms.uFogFar.value, reach);
-    const dome = this.sky.domeUniforms;
-    u.uFogToSky.value = this.isUnderwater ? 0 : 1;
-    u.uSkyDay.value.copy(dome.uDayColor.value);
-    u.uSkyNight.value.copy(dome.uNightColor.value);
-    u.uSkyHorizon.value.copy(dome.uHorizonColor.value);
-    u.uSkySunHeight.value = dome.uSunHeight.value;
-
-    // A janela anda em passo de CHUNK, nao de brick. Em passo de brick a caixa de um chunk
-    // poderia cruzar a emenda do toro, e o upload de um chunk deixaria de caber num unico
-    // texSubImage3D (ver GlobalBrickMap).
-    const cb = this.chunkSize / BRICK;
-    const halfX = Math.floor(pass.windowBricksX / cb / 2);
-    const halfZ = Math.floor(pass.windowBricksZ / cb / 2);
-    const pcx = Math.floor(this.camera.position.x / this.chunkSize);
-    const pcy = Math.floor(this.camera.position.y / this.chunkSize);
-    const pcz = Math.floor(this.camera.position.z / this.chunkSize);
-    // Em Y a janela nao e centrada: ela acompanha a faixa carregada, que vai mais fundo do
-    // que sobe. Centrada, metade dela ficaria sobre ceu vazio e o fundo seria recortado.
-    const originCy = pcy - Math.min(this.verticalRenderDistanceDown, this.chunkYMax - this.chunkYMin) - 1;
-    pass.setWindowOriginBrick((pcx - halfX) * cb, originCy * cb, (pcz - halfZ) * cb);
-
-    pass.setDebugSteps(this.raymarchDebugSteps);
-    // A camera nao e lida aqui: ver o `onBeforeRender` em GlobalRaymarchPass.
-  }
-
-  /**
-   * Publica um chunk no brickmap global.
-   *
-   * Substitui o `applyRaymarchChunk` antigo, que criava uma caixa, um material clonado, uma
-   * textura 3D de voxels e uma de macro-grade POR CHUNK. Aqui nao nasce objeto nenhum: os
-   * voxels sao copiados para as duas texturas globais e o chunk deixa de existir como coisa
-   * desenhavel. Foi isso que tirou ~28.000 draw calls do quadro.
-   *
-   * Chunk uniforme de ar nao e publicado: ele e a maioria do mundo e o texel zero da
-   * indirecao ja o representa.
-   */
-  private publishChunk(chunk: LoadedChunk): void {
-    const brickMap = this.brickMap;
-    if (!brickMap) return;
-
-    if (!brickMap.isAttached) {
-      this.queuePublish(chunk);
-      return;
-    }
-    chunk.publishQueued = false;
-    chunk.editedBricks = undefined;
-    this.editedChunks.delete(chunk);
-    const { bricks, clusterLights: lights } = chunk;
-    chunk.bricks = undefined;
-    chunk.clusterLights = undefined;
-
-    const { startX, startY, startZ, blocks } = chunk.data;
-
-    if (chunk.sharedBlocks && blocks[0] === AIR) {
-      if (chunk.inBrickMap) {
-        brickMap.removeChunk(chunk.key, startX, startY, startZ);
-        this.lightField?.removeChunk(chunk.key);
-        chunk.inBrickMap = false;
-      }
-      return;
-    }
-
-    if (chunk.sharedBlocks) {
-      // Solido uniforme: nenhum voxel exposto, logo nenhuma luz.
-      brickMap.uploadUniformChunk(chunk.key, startX, startY, startZ, blocks[0]);
-      this.lightField?.removeChunk(chunk.key);
-    } else {
-      brickMap.uploadChunk(chunk.key, startX, startY, startZ, blocks, bricks);
-      if (bricks) this.lightField?.setChunk(chunk.key, lights);
-      else this.lightField?.scanChunk(chunk.key, startX, startY, startZ, blocks, this.chunkSize);
-    }
-    chunk.inBrickMap = true;
-
-    if (!chunk.readyNotified) {
-      chunk.readyNotified = true;
-      this.events.emit<ChunkReadyEvent>('chunk:ready', {
-        key: chunk.key, data: this.publicData(chunk), chunkSize: this.chunkSize
-      });
-    }
-  }
-
-  /** Anota o brick de um voxel que acabou de mudar; `drainEditedBricks` o leva as texturas. */
-  private markEdited(chunk: LoadedChunk, lx: number, ly: number, lz: number): void {
-    if (!this.brickMap) return;
-    const cb = this.brickMap.chunkBricks;
-    const local = (((lz / BRICK) | 0) * cb + ((ly / BRICK) | 0)) * cb + ((lx / BRICK) | 0);
-    (chunk.editedBricks ??= new Set()).add(local);
-    this.editedChunks.add(chunk);
-  }
-
-  /** Para quem reescreve o chunk por dentro e nao sabe dizer onde mexeu. */
-  private markAllEdited(chunk: LoadedChunk): void {
-    if (!this.brickMap) return;
-    const bricks = (chunk.editedBricks ??= new Set());
-    for (let i = 0; i < this.brickMap.chunkBricks ** 3; i++) bricks.add(i);
-    this.editedChunks.add(chunk);
-  }
-
-  /**
-   * Envia os bricks editados, e so eles, ate `budgetMs`. Um voxel custa um brick; o que nao
-   * couber fica para o proximo tick.
-   */
-  private drainEditedBricks(budgetMs: number): void {
-    const brickMap = this.brickMap;
-    if (!brickMap?.isAttached || this.editedChunks.size === 0) return;
-    const start = performance.now();
-    for (const chunk of this.editedChunks) {
-      const bricks = chunk.editedBricks;
-      if (!bricks || this.loadedChunks.get(chunk.key) !== chunk) {
-        this.editedChunks.delete(chunk);
-        continue;
-      }
-      if (!chunk.inBrickMap || bricks.size > brickMap.chunkBricks ** 3 / 2) {
-        // Ainda nao publicado, ou quase todo mudado: sai mais barato inteiro. Um chunk que ainda
-        // nao esta la espera a descarga pelo mesmo motivo de `drainPublishQueue`.
-        if (chunk.inBrickMap || this.unloadQueue.length === 0) this.publishChunk(chunk);
-      } else {
-        const { startX, startY, startZ, blocks } = chunk.data;
-        const sent: number[] = [];
-        for (const brick of bricks) {
-          brickMap.uploadBrick(chunk.key, startX, startY, startZ, blocks, brick);
-          bricks.delete(brick);
-          sent.push(brick);
-          if (performance.now() - start >= budgetMs) break;
-        }
-        this.lightField?.updateBricks(chunk.key, startX, startY, startZ, blocks, this.chunkSize, sent);
-        if (bricks.size === 0) this.editedChunks.delete(chunk);
-      }
-      if (performance.now() - start >= budgetMs) return;
-    }
-  }
-
-  private queuePublish(chunk: LoadedChunk): void {
-    if (chunk.publishQueued) return;
-    chunk.publishQueued = true;
-    this.publishQueue.push(chunk);
-    this.publishQueueSorted = false;
-  }
-
-  /**
-   * Copia para as texturas o que couber em `budgetMs`, do mais perto para o mais longe.
-   *
-   * Chunk descarregado, ou ja publicado por uma edicao enquanto esperava, sai com
-   * `publishQueued` falso e e so pulado.
-   */
-  private drainPublishQueue(budgetMs: number): void {
-    const queue = this.publishQueue;
-    if (queue.length === 0 || !this.brickMap?.isAttached) return;
-    const start = performance.now();
-    if (!this.publishQueueSorted) {
-      const { x, y, z } = this.camera.position;
-      const half = this.chunkSize / 2;
-      const distance = ({ data }: LoadedChunk) =>
-        (data.startX + half - x) ** 2 + (data.startY + half - y) ** 2 + (data.startZ + half - z) ** 2;
-      queue.sort((a, b) => distance(b) - distance(a));
-      this.publishQueueSorted = true;
-    }
-    while (queue.length > 0) {
-      const chunk = queue.pop()!;
-      if (chunk.publishQueued) this.publishChunk(chunk);
-      if (performance.now() - start >= budgetMs) break;
-    }
-  }
-
-  /** Os dados do chunk como a API os promete: ids em 16 bits, convertidos so se alguem ler. */
-  private publicData(chunk: LoadedChunk): ChunkDataResult {
-    const { data } = chunk;
-    if (data.blocks instanceof Int16Array) return data as ChunkDataResult;
-    return Object.defineProperty({ ...data }, 'blocks', {
-      enumerable: true, configurable: true,
-      get: () => new Int16Array(data.blocks)
-    }) as unknown as ChunkDataResult;
-  }
-
-  private unpublishChunk(chunk: LoadedChunk): void {
-    chunk.publishQueued = false;
-    chunk.editedBricks = undefined;
-    this.editedChunks.delete(chunk);
-    if (!chunk.inBrickMap) return;
-    const { startX, startY, startZ } = chunk.data;
-    this.brickMap?.removeChunk(chunk.key, startX, startY, startZ);
-    this.lightField?.removeChunk(chunk.key);
-    chunk.inBrickMap = false;
-  }
-
-  /**
-   * Entrega o renderer ao caminho de raymarch. O que chegou antes dele sai da fila no `tick`.
-   *
-   * O mundo e construido antes do primeiro quadro, mas as texturas do brickmap so podem
-   * existir depois que o three tem um contexto WebGL. O runtime chama isto uma vez.
+   * Entrega o renderer ao caminho de raymarch. O mundo e construido antes do primeiro quadro, mas
+   * as texturas do brickmap so existem depois que o three tem um contexto WebGL.
    */
   public attachRenderer(renderer: WebGLRenderer): void {
-    if (!this.brickMap || this.brickMap.isAttached) return;
+    this.raymarch?.attach(renderer, {
+      xz: this.renderDistance, down: this.verticalRenderDistanceDown, up: this.verticalRenderDistance
+    });
+  }
 
-    this.brickMap.attach(renderer);
-    this.brickMap.assertWindowCoversView(
-      this.renderDistance, this.verticalRenderDistanceDown, this.verticalRenderDistance
-    );
+  /** Numeros do brickmap para o relatorio de memoria e para o HUD; `null` no modo de malha. */
+  public brickMapStats(): ReturnType<RaymarchChunks['stats']> | null {
+    return this.raymarch?.stats() ?? null;
+  }
+
+  /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
+  public get raymarchDebugSteps(): boolean {
+    return this.raymarch?.debugSteps ?? false;
+  }
+
+  public set raymarchDebugSteps(on: boolean) {
+    if (this.raymarch) this.raymarch.debugSteps = on;
+  }
+
+  /** Called by Player when switching between debug/survival modes. */
+  public setDebugMode(debug: boolean): void {
+    this.meshes?.setDebugMode(debug);
   }
 
   /** Separa o tempo de GPU do raymarch do resto da cena. */
   public setGpuTimer(timer: GpuTimer): void {
-    if (this.raymarchPass) this.raymarchPass.gpuTimer = timer;
-  }
-
-  /** Numeros do brickmap para o relatorio de memoria e para o HUD de depuracao. */
-  public brickMapStats(): {
-    slotsUsed: number; totalSlots: number; peakSlotsUsed: number;
-    allocFailures: number; gpuBytes: number; activeLights: number;
-  } | null {
-    if (!this.brickMap) return null;
-    return {
-      slotsUsed: this.brickMap.slotsUsed,
-      totalSlots: this.brickMap.totalSlots,
-      peakSlotsUsed: this.brickMap.peakSlotsUsed,
-      allocFailures: this.brickMap.allocFailures,
-      gpuBytes: this.brickMap.byteLength,
-      activeLights: this.lightField?.activeCount ?? 0
-    };
-  }
-  private asyncRebuild(key: string, chunk: LoadedChunk): void {
-    // No raymarch nao ha malha: a escrita ja anotou os bricks que mudaram (`markEdited`).
-    if (this.chunkRenderer === 'raymarch') return;
-    if (this.pendingRebuildChunks.has(key)) {
-      this.staleRebuildChunks.add(key);
-      return;
-    }
-    this.pendingRebuildChunks.add(key);
-    const epoch = this.worldEpoch;
-    const [sx, sy, sz] = this.decodeKey(key);
-    const lodStep = this.lodStepFor(key);
-    chunk.lod = lodStep;
-    this.rebuildPool.dispatch(
-      {
-        chunkKey: key, size: this.chunkSize, height: this.chunkSize,
-        startX: sx, endX: sx + this.chunkSize, 
-        startY: sy, endY: sy + this.chunkSize, 
-        startZ: sz, endZ: sz + this.chunkSize,
-        worldParams: this.params, voxelsPerBlock: this.voxelsPerBlock, neighbourBorderBlocks: this.getNeighbourBorderBlocks(sx, sy, sz),
-        existingBlocks: chunk.data.blocks as Int16Array, // so o raymarch guarda em 8 bits
-        existingWaterLevels: chunk.data.waterLevels,
-        light: chunk.light,
-        neighbourBorderLight: this.light.neighborBorders(chunk),
-        neighbourBorderWaterLevels: this.getNeighbourBorderWaterLevels(sx, sy, sz),
-        buildMesh: true, // Rebuild jobs explicitly request the mesh
-        greedyMeshing: this.greedyMeshing,
-        lodStep: lodStep
-      },
-      (response) => { if (epoch === this.worldEpoch) this.onRebuildReady(response); },
-      true // highPriority: meshing jobs take precedence over distant terrain generation
-    );
-  }
-
-  private onRebuildReady(response: WorkerResponse): void {
-    this.pendingRebuildChunks.delete(response.chunkKey);
-    const chunk = this.loadedChunks.get(response.chunkKey);
-    if (chunk) {
-      this.rebuildMeshQueue.push(response);
-      if (this.staleRebuildChunks.delete(response.chunkKey)) this.asyncRebuild(response.chunkKey, chunk);
-    }
-  }
-
-  private rebuildAdjacentChunks(bx: number, by: number, bz: number, data: ChunkDataResult): void {
-    // O brickmap nao guarda copia de borda: a edicao so muda o chunk que contem o voxel.
-    if (this.chunkRenderer === 'raymarch') return;
-    const offsets: Array<[number, number, number]> = [];
-    if (bx === data.startX) offsets.push([-this.chunkSize, 0, 0]);
-    if (bx === data.endX - 1) offsets.push([this.chunkSize, 0, 0]);
-    if (by === data.startY) offsets.push([0, -this.chunkSize, 0]);
-    if (by === data.endY - 1) offsets.push([0, this.chunkSize, 0]);
-    if (bz === data.startZ) offsets.push([0, 0, -this.chunkSize]);
-    if (bz === data.endZ - 1) offsets.push([0, 0, this.chunkSize]);
-    for (const [dx, dy, dz] of offsets) {
-      const adjKey = this.keyForBlock(bx + dx, by + dy, bz + dz);
-      const adjChunk = this.loadedChunks.get(adjKey);
-      if (adjChunk) this.asyncRebuild(adjKey, adjChunk);
-    }
-  }
-
-  private getNeighbourBorderBlocks(startX: number, startY: number, startZ: number): ChunkBorders {
-    const endX = startX + this.chunkSize;
-    const endY = startY + this.chunkSize;
-    const endZ = startZ + this.chunkSize;
-    
-    const nxKey = this.chunkKey(startX - this.chunkSize, startY, startZ);
-    const pxKey = this.chunkKey(endX, startY, startZ);
-    const nyKey = this.chunkKey(startX, startY - this.chunkSize, startZ);
-    const pyKey = this.chunkKey(startX, endY, startZ);
-    const nzKey = this.chunkKey(startX, startY, startZ - this.chunkSize);
-    const pzKey = this.chunkKey(startX, startY, endZ);
-    
-    const nx = this.loadedChunks.get(nxKey);
-    const px = this.loadedChunks.get(pxKey);
-    const ny = this.loadedChunks.get(nyKey);
-    const py = this.loadedChunks.get(pyKey);
-    const nz = this.loadedChunks.get(nzKey);
-    const pz = this.loadedChunks.get(pzKey);
-    
-    return {
-      negX: nx?.borders.posX,
-      posX: px?.borders.negX,
-      negY: ny?.borders.posY,
-      posY: py?.borders.negY,
-      negZ: nz?.borders.posZ,
-      posZ: pz?.borders.negZ
-    };
-  }
-
-  /**
-   * Water levels of the neighbors' facing layers, so the mesher can cull fluid faces
-   * between chunks. Sliced on demand since water levels change every simulation tick.
-   */
-  private getNeighbourBorderWaterLevels(sx: number, sy: number, sz: number): ChunkWaterBorders {
-    const S = this.chunkSize, A = S * S;
-    const [nx, px, ny, py, nz, pz] = this.neighborChunks(sx, sy, sz);
-    const slice = (n: LoadedChunk | null, pick: (a: number, b: number) => number): Uint8Array | undefined => {
-      const levels = n?.data.waterLevels;
-      if (!levels) return undefined;
-      const out = new Uint8Array(A);
-      for (let a = 0; a < S; a++) {
-        for (let b = 0; b < S; b++) out[a * S + b] = levels[pick(a, b)];
-      }
-      return out;
-    };
-    return {
-      negX: slice(nx, (y, z) => y * A + z * S + (S - 1)),
-      posX: slice(px, (y, z) => y * A + z * S),
-      negY: slice(ny, (z, x) => (S - 1) * A + z * S + x),
-      posY: slice(py, (z, x) => z * S + x),
-      negZ: slice(nz, (y, x) => y * A + (S - 1) * S + x),
-      posZ: slice(pz, (y, x) => y * A + x)
-    };
-  }
-
-  /** Loaded neighbors in LightEngine order: -X, +X, -Y, +Y, -Z, +Z. */
-  private neighborChunks(sx: number, sy: number, sz: number): Array<LoadedChunk | null> {
-    const s = this.chunkSize;
-    return [
-      [sx - s, sy, sz], [sx + s, sy, sz],
-      [sx, sy - s, sz], [sx, sy + s, sz],
-      [sx, sy, sz - s], [sx, sy, sz + s]
-    ].map(([x, y, z]) => this.loadedChunks.get(this.chunkKey(x, y, z)) ?? null);
+    if (this.raymarch) this.raymarch.pass.gpuTimer = timer;
   }
 
   /**
@@ -2432,49 +1215,6 @@ export default class ProceduralWorld extends Group {
   private presumesSky(startY: number): boolean {
     return startY + this.chunkSize >= this.openSkyMinY;
   }
-
-  /** Queues remeshing for already-meshed chunks whose lighting changed. */
-  private queueLightRebuilds(): void {
-    for (const lightChunk of this.light.dirty) {
-      const chunk = lightChunk as LoadedChunk;
-      if (!chunk.hasAnimated || this.loadedChunks.get(chunk.key) !== chunk) continue;
-      if (this.rebuildSet.has(chunk.key)) continue;
-      this.rebuildSet.add(chunk.key);
-      this.rebuildQueue.push(chunk.key);
-    }
-    this.light.dirty.clear();
-  }
-
-  private checkAndQueueMeshing(chunkKey: string): void {
-    const chunk = this.loadedChunks.get(chunkKey);
-    if (!chunk || this.rebuildSet.has(chunkKey)) return; // Already queued
-    
-    // If it hasn't been meshed for the first time yet, wait for anticipated neighbors to avoid double-draws
-    if (!chunk.hasAnimated) {
-      const [sx, sy, sz] = this.decodeKey(chunkKey);
-      const endX = sx + this.chunkSize;
-      const endY = sy + this.chunkSize;
-      const endZ = sz + this.chunkSize;
-      
-      // Check if any expected neighbor is missing
-      for (const nk of [
-        this.chunkKey(sx - this.chunkSize, sy, sz), this.chunkKey(endX, sy, sz),
-        this.chunkKey(sx, sy - this.chunkSize, sz), this.chunkKey(sx, endY, sz),
-        this.chunkKey(sx, sy, sz - this.chunkSize), this.chunkKey(sx, sy, endZ),
-      ]) {
-        // If the neighbor is within our desired boundaries but hasn't loaded its terrain data yet, we wait.
-        if (this.isDesiredNumeric(nk) && !this.loadedChunks.has(nk)) {
-          return; 
-        }
-      }
-    }
-    
-    // Either all anticipated neighbors are fully generated! Or the chunk already has a mesh and needs to update borders!
-    this.rebuildSet.add(chunkKey);
-    this.rebuildQueue.push(chunkKey);
-  }
-
-  // ─── Occlusion Culling ────────────────────────────────────────────────────
 
   /** Shows the wireframe outline at the given block grid position. */
   public setBlockOutline(bx: number, by: number, bz: number, isBreaking: boolean = false): void {
@@ -2502,122 +1242,6 @@ export default class ProceduralWorld extends Group {
     this.blockEdge.visible    = false;
   }
 
-  /** Called by Player when switching between debug/survival modes. */
-  public setDebugMode(debug: boolean): void {
-    this.isDebugMode = debug;
-    if (debug) {
-      // Immediately reveal all chunks when entering debug mode
-      for (const chunk of this.loadedChunks.values()) {
-        if (chunk.opaqueMesh) chunk.opaqueMesh.visible = true;
-        if (chunk.waterMesh)  chunk.waterMesh.visible  = true;
-      }
-    } else {
-      // Force immediate occlusion pass when switching to survival
-      this.occlusionDirty = true;
-    }
-  }
-
-  /** Returns true if every block in a border slice is opaque solid. */
-  private isBorderSolid(border: Int16Array | undefined): boolean {
-    if (!border) return false; // neighbour not loaded = unknown, treat as open
-    for (let i = 0; i < border.length; i++) {
-      if (!blockRegistry.isOpaque(border[i])) return false;
-    }
-    return true;
-  }
-
-  /**
-   * A chunk is "enclosed" when ALL 6 neighbouring chunks have a fully solid
-   * face pressed against it — meaning no light (or player view) can enter.
-   *
-   * The key fix: we must look at the NEIGHBOUR's border slice that faces THIS
-   * chunk, not this chunk's own borders.
-   *   - negX neighbour's posX face seals our left side
-   *   - posX neighbour's negX face seals our right side
-   *   - etc.
-   */
-  private isChunkEnclosed(chunk: LoadedChunk): boolean {
-    const { startX, startY, startZ } = chunk.data;
-    const s = this.chunkSize;
-
-    const nxChunk = this.loadedChunks.get(this.chunkKey(startX - s, startY, startZ));
-    const pxChunk = this.loadedChunks.get(this.chunkKey(startX + s, startY, startZ));
-    const nyChunk = this.loadedChunks.get(this.chunkKey(startX, startY - s, startZ));
-    const pyChunk = this.loadedChunks.get(this.chunkKey(startX, startY + s, startZ));
-    const nzChunk = this.loadedChunks.get(this.chunkKey(startX, startY, startZ - s));
-    const pzChunk = this.loadedChunks.get(this.chunkKey(startX, startY, startZ + s));
-
-    // Each neighbour's face that touches this chunk must be fully solid.
-    // If a neighbour is not loaded we cannot confirm the seal → not enclosed.
-    return (
-      this.isBorderSolid(nxChunk?.borders.posX) &&
-      this.isBorderSolid(pxChunk?.borders.negX) &&
-      this.isBorderSolid(nyChunk?.borders.posY) &&
-      this.isBorderSolid(pyChunk?.borders.negY) &&
-      this.isBorderSolid(nzChunk?.borders.posZ) &&
-      this.isBorderSolid(pzChunk?.borders.negZ)
-    );
-  }
-
-  /**
-   * Hides meshes of fully-enclosed chunks.
-   * Skipped entirely in debug mode (player can fly through solid walls).
-   * The chunk the camera is currently inside is always kept visible.
-   */
-  private updateOcclusion(): void {
-    if (this.isDebugMode) return;
-
-    const camX = this.camera.position.x;
-    const camY = this.camera.position.y;
-    const camZ = this.camera.position.z;
-
-    for (const chunk of this.loadedChunks.values()) {
-      if (!chunk.opaqueMesh && !chunk.waterMesh) continue;
-
-      let visible = true;
-
-      if (this.isChunkEnclosed(chunk)) {
-        const { startX, endX, startY, endY, startZ, endZ } = chunk.data;
-        const s = this.chunkSize;
-        // Keep visible if camera is inside OR directly adjacent (within 1 chunk margin)
-        // so looking down holes or caves never causes chunks underneath to be invisible
-        const cameraNear =
-          camX >= (startX - s) && camX < (endX + s) &&
-          camY >= (startY - s) && camY < (endY + s) &&
-          camZ >= (startZ - s) && camZ < (endZ + s);
-        visible = cameraNear;
-      }
-
-      if (chunk.opaqueMesh) chunk.opaqueMesh.visible = visible;
-      if (chunk.waterMesh)  chunk.waterMesh.visible  = visible;
-    }
-  }
-
-  private chunkKey(startX: number, startY: number, startZ: number): string {
-    return `${startX}_${startY}_${startZ}`;
-  }
-
-  private decodeKey(key: string): [number, number, number] {
-    const parts = key.split('_');
-    return [parseInt(parts[0], 10), parseInt(parts[1], 10), parseInt(parts[2], 10)];
-  }
-
-  private keyForBlock(bx: number, by: number, bz: number): string {
-    return this.chunkKey(
-      Math.floor(bx / this.chunkSize) * this.chunkSize, 
-      Math.floor(by / this.chunkSize) * this.chunkSize, 
-      Math.floor(bz / this.chunkSize) * this.chunkSize
-    );
-  }
-
-  private keyDistanceNumeric(key: string, cx: number, cy: number, cz: number): number {
-    const [startX, startY, startZ] = this.decodeKey(key);
-    const kx = Math.floor(startX / this.chunkSize);
-    const ky = Math.floor(startY / this.chunkSize);
-    const kz = Math.floor(startZ / this.chunkSize);
-    return (kx - cx) ** 2 + (ky - cy) ** 2 + (kz - cz) ** 2;
-  }
-
   private isDesiredLevel(cy: number): boolean {
     return cy >= this.chunkYMin && cy <= this.chunkYMax;
   }
@@ -2628,7 +1252,7 @@ export default class ProceduralWorld extends Group {
   }
 
   private isDesiredNumeric(key: string, margin = 1.0): boolean {
-    const [startX, startY, startZ] = this.decodeKey(key);
+    const [startX, startY, startZ] = this.store.decodeKey(key);
     const kx = Math.floor(startX / this.chunkSize);
     const ky = Math.floor(startY / this.chunkSize);
     const kz = Math.floor(startZ / this.chunkSize);
