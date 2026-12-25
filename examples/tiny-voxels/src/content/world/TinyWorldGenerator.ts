@@ -20,7 +20,8 @@ interface Tile {
   top: Int32Array;
   /** Ultimo voxel de agua, ou `NONE`. */
   water: Int32Array;
-  columns: Column[];
+  /** As colunas em numeros corridos, `FIELDS` por coluna: ver `readColumn`. */
+  columns: Float64Array;
   seal: Float32Array;
   plans: Plan[];
   sprouts: Sprout[];
@@ -28,6 +29,21 @@ interface Tile {
   caves: CaveArea;
   low: number;
   high: number;
+}
+
+const FIELDS = 10;
+const shared: Column = { ground: 0, water: 0, shore: 0, path: 0, rock: 0, site: 0, biome: { garden: 0, forest: 0, meadow: 0, rocky: 0 } };
+
+/**
+ * Uma coluna guardada. Devolve sempre o MESMO objeto: vale ate a proxima leitura.
+ *
+ * Mil objetos por azulejo, 48 azulejos em 11 workers, passavam de 100 MB so de cabecalhos.
+ */
+function readColumn(tile: Tile, i: number): Column {
+  const v = tile.columns, k = i * FIELDS, b = shared.biome;
+  shared.ground = v[k]; shared.water = v[k + 1]; shared.shore = v[k + 2]; shared.path = v[k + 3]; shared.rock = v[k + 4]; shared.site = v[k + 5];
+  b.garden = v[k + 6]; b.forest = v[k + 7]; b.meadow = v[k + 8]; b.rocky = v[k + 9];
+  return shared;
 }
 
 /**
@@ -93,7 +109,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     const shape = this.shape!, s = this.s, n = size + 2;
     const mx0 = x0 / s, mz0 = z0 / s, mx1 = (x0 + size) / s, mz1 = (z0 + size) / s;
     const near = shape.nearby(mx0 - 0.1, mz0 - 0.1, mx1 + 0.1, mz1 + 0.1);
-    const top = new Int32Array(n * n), water = new Int32Array(n * n), seal = new Float32Array(size * size), columns: Column[] = new Array(size * size);
+    const top = new Int32Array(n * n), water = new Int32Array(n * n), seal = new Float32Array(size * size), columns = new Float64Array(size * size * FIELDS);
     let low = Infinity, high = -Infinity;
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
       const px = (x0 + x - 0.5) / s, pz = (z0 + z - 0.5) / s, c = shape.column(px, pz, near);
@@ -102,7 +118,8 @@ export class TinyWorldGenerator implements WorldGenerator {
       low = Math.min(low, top[z * n + x]);
       high = Math.max(high, top[z * n + x], water[z * n + x]);
       if (x > 0 && z > 0 && x <= size && z <= size) {
-        columns[(z - 1) * size + x - 1] = c;
+        const b = c.biome;
+        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, b.garden, b.forest, b.meadow, b.rocky], ((z - 1) * size + x - 1) * FIELDS);
         seal[(z - 1) * size + x - 1] = sealOf(near, c.shore, px, pz);
       }
     }
@@ -145,7 +162,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     const soilDepth = Math.round(0.6 * s);
     if (y0 + size <= tile.low - soilDepth - 8 && ((y0 + size - 1) >> 3) < ((tile.low - soilDepth) >> 3) - 4) { blocks.fill(T.stoneMid); return; }
     for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
-      const k = (z + 1) * n + x + 1, h = top[k], w = water[k], col = tile.columns[z * size + x];
+      const k = (z + 1) * n + x + 1, h = top[k], w = water[k], col = readColumn(tile, z * size + x);
       // Quanto da lateral desta coluna aparece: so ela merece varios tons. Ver `Coat.core`.
       const seen = h - Math.min(top[k - 1], top[k + 1], top[k - n], top[k + n]) + 2;
       const from = Math.min(size - 1, Math.max(h, w) - y0);
@@ -165,7 +182,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
       const k = (z + 1) * n + x + 1, h = tile.top[k] + 1;
       if (h >= y0 + size || h + s < y0 || tile.water[k] >= h) continue;
-      const wx = x + x0, wz = z + z0, col = tile.columns[z * size + x];
+      const wx = x + x0, wz = z + z0, col = readColumn(tile, z * size + x);
       if (col.site > 0.985 || col.rock > 0.5) continue;
       const blade = bladeAt(wx, wz, s, col, salt);
       if (blade === 0) continue;

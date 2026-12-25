@@ -34,7 +34,7 @@ export function findSpawn(seed: number, s: number): Spawn {
       let clear = !inside(plans, s, x + Math.cos(a) * 0.8, eye, z + Math.sin(a) * 0.8);
       for (let k = 0; k <= 10 && clear; k++) {
         const t = k / 10, px = x + (p.x - x) * t, pz = z + (p.z - z) * t, py = eye + (p.level + 0.8 - eye) * t;
-        clear = !inside(plans, s, px, py, pz) && (k > 3 || !inside(plans, s, px, c.ground + 0.8, pz)) && shape.ground(px, pz) < py - 0.25;
+        clear = !inside(plans, s, px, py, pz) && (k > 3 || !inside(plans, s, px, c.ground + 0.8, pz)) && shape.ground(px, pz) < c.ground + 0.2;
       }
       if (!clear) continue;
       const far = plans.filter(q => (q.maxY - q.minY) / s > 4 && ((q.minX + q.maxX) / 2 / s - p.x) * Math.cos(a) + ((q.minZ + q.maxZ) / 2 / s - p.z) * Math.sin(a) < -p.r * 0.4).length;

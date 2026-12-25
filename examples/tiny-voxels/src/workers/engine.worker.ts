@@ -110,7 +110,7 @@ runEngineWorker({
 
     raymarchLook: {
       // Uma arvore de 10 m com o sol a 50 graus joga sombra a 13 m.
-      sunShadowBlocks: 20,
+      sunShadowBlocks: 15,
       softSky: true,
       waterReflectionBlocks: 26,
       // Lago raso: o fundo aparece na margem e some no meio.

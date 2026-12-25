@@ -136,7 +136,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uDebugSteps;
   /** Absorcao da agua por voxel, para um canal que a cor dela nao tem. */
   uniform float uWaterDensity;
-  /** 1: o ceu e sondado em tres direcoes, e a sombra vira penumbra em vez de preto. */
+  /** 1: o ceu e sondado dos dois lados, e a sombra vira penumbra em vez de preto. */
   uniform float uSoftSky;
   /** Alcance do reflexo tracado na agua, em voxels; 0 reflete so o ceu. */
   uniform float uReflectLength;
@@ -539,23 +539,23 @@ const FRAGMENT_SHADER = /* glsl */ `
     // E o que separa a caverna do exterior sem precisar de lightmap: dentro da caverna o raio
     // bate no teto e o ambiente cai para 'uMinLight', que e a escuridao de fundo da cena.
     vec3 skyDir = normalize(n + vec3(0.0, 1.6, 0.0));
-    float skyVis = uSoftSky > 0.5 ? skyReach(shadowOrigin, skyDir, uSkyProbeLength)
-      : occluded(shadowOrigin, skyDir, uSkyProbeLength, 48) ? 0.0 : 1.0;
+    float skyVis = 0.0;
     if (uSoftSky > 0.5) {
-      // Mais dois raios, baixos e opostos: debaixo de uma copa o ceu entra pelos lados; no fundo
+      // Dois raios inclinados e opostos em vez de um so para cima: debaixo de uma copa o ceu entra pelos lados; no fundo
       // de uma caverna, nao. O giro por voxel e pequeno: so desfaz a borda da penumbra.
       float turn = 0.6 + hash13(vec3(voxel + uBase) + 5.0) * 0.7;
       vec3 side = vec3(cos(turn), 0.0, sin(turn));
-      vec3 low = n * 0.6 + vec3(0.0, 0.75, 0.0);
-      float a = skyReach(shadowOrigin, normalize(low + side), uSkyProbeLength * 1.6);
-      float b = skyReach(shadowOrigin, normalize(low - side), uSkyProbeLength * 1.6);
-      // Nenhum dos tres saiu: e lugar fechado, e lugar fechado e escuro.
-      float shut = max(skyVis, max(a, b)) < 0.99 ? 0.5 : 1.0;
-      skyVis = (skyVis * 0.5 + (a + b) * 0.25) * shut;
+      vec3 low = n * 0.7 + vec3(0.0, 0.95, 0.0);
+      float a = skyReach(shadowOrigin, normalize(low + side), uSkyProbeLength * 1.4);
+      float b = skyReach(shadowOrigin, normalize(low - side), uSkyProbeLength * 1.4);
+      // Nenhum dos dois saiu: e lugar fechado, e lugar fechado e escuro.
+      float shut = max(a, b) < 0.99 ? 0.5 : 1.0;
+      skyVis = (a + b) * 0.5 * shut;
       ao = mix(ao, 1.0, 0.3);
       // O sol que bate no chao em volta volta para cima, quente.
       lighting += (uAmbientColor * mix(0.05, 1.1, skyVis) + uSunColor * 0.16 * skyVis) * uDaylight;
     } else {
+      skyVis = occluded(shadowOrigin, skyDir, uSkyProbeLength, 48) ? 0.0 : 1.0;
       lighting += uAmbientColor * mix(0.06, 0.9, skyVis) * uDaylight;
     }
 
@@ -565,8 +565,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     // entao gastar o orcamento de sombra nas primeiras e gasta-lo onde se enxerga a diferenca.
     int shadowsLeft = uShadowBudget;
     vec3 glow = vec3(0.0);
+    // De dia e a ceu aberto o sol apaga qualquer cristal: nem percorre a lista.
+    int lightCount = uSoftSky > 0.5 && skyVis * uDaylight > 0.6 ? 0 : uLightCount;
     for (int i = 0; i < ${MAX_ACTIVE_LIGHTS}; i++) {
-      if (i >= uLightCount) break;
+      if (i >= lightCount) break;
 
       vec4 lp = texelFetch(uLights, ivec2(i * 2, 0), 0);
       vec3 toLight = lp.xyz - vec3(uBase) - worldHit;
@@ -640,7 +642,7 @@ export interface GlobalRaymarchPassOptions {
 export interface RaymarchLook {
   /** Alcance da sombra do sol, em blocos. Default 6: so relevo de contato. */
   sunShadowBlocks?: number;
-  /** Sonda o ceu em tres direcoes em vez de uma. Default false. */
+  /** Sonda o ceu dos dois lados, com penumbra, em vez de um raio so. Default false. */
   softSky?: boolean;
   /** Alcance do reflexo na agua, em blocos. Default 0: reflete so o ceu. */
   waterReflectionBlocks?: number;
