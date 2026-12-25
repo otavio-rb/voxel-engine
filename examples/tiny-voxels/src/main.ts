@@ -2,9 +2,14 @@ import { VoxelEngine, type EngineStats } from '@voxel/engine';
 import UI from '../../game/ui/UI';
 import { registerBlocks, TINY_BLOCK_METAS } from './content/blocks';
 import { DEFAULT_HOTBAR, VOXELS_PER_BLOCK } from './config';
-import { BRUSH_RADII_BLOCKS } from './plugins/sculptor';
+import { BRUSH_RADII, DEFAULT_BRUSH, brushLabel, type BrushAction } from './brush';
 
 type Mode = 'debug' | 'normal';
+
+const BRUSHES: Array<{ action: BrushAction; name: string; less: string; more: string }> = [
+  { action: 'carve', name: 'Quebrar', less: 'z', more: 'x' },
+  { action: 'build', name: 'Construir', less: 'r', more: 't' }
+];
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const nameOf = Object.fromEntries(TINY_BLOCK_METAS.map((m) => [m.id, m.name])) as Record<number, string>;
@@ -29,7 +34,8 @@ class TinyGame {
   private hasPlayed = false;
   private mode: Mode = 'normal';
   private effects = true;
-  private brush = 0;
+  /** Posicao em `BRUSH_RADII` de cada tamanho. */
+  private readonly brush: Record<BrushAction, number> = { carve: DEFAULT_BRUSH, build: DEFAULT_BRUSH };
   private aim = 'Nada';
 
   constructor() {
@@ -44,7 +50,8 @@ class TinyGame {
         rows: [
           ['Voxel', `${(100 / VOXELS_PER_BLOCK).toFixed(1)} cm (${VOXELS_PER_BLOCK} por metro)`],
           ['Modo', this.mode === 'normal' ? 'Sobrevivência' : 'Criativo (voo)'],
-          ['Pincel', this.brushLabel(this.brush)],
+          ['Quebrar', brushLabel(this.brush.carve)],
+          ['Construir', brushLabel(this.brush.build)],
           ['Mira', this.aim]
         ]
       })
@@ -63,7 +70,7 @@ class TinyGame {
     this.bindEngine();
     this.bindUI();
     this.bindMenu();
-    this.setBrush(0);
+    this.bindBrush();
 
     /** No console do navegador: `tinyVoxels.cmd('/scale', '0.5')`. O chat faz o mesmo. */
     (window as unknown as Record<string, unknown>).tinyVoxels = {
@@ -99,15 +106,6 @@ class TinyGame {
     menu.addEventListener('mousedown', (e) => e.stopPropagation());
     menu.addEventListener('click', (e) => e.stopPropagation());
 
-    BRUSH_RADII_BLOCKS.forEach((radius, i) => {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'mc-btn';
-      button.innerText = `${Math.round(radius * 200)} cm`;
-      button.addEventListener('click', () => this.setBrush(i));
-      byId('brush-grid').appendChild(button);
-    });
-
     byId('btn-mode-toggle').addEventListener('click', () => {
       this.setMode(this.mode === 'normal' ? 'debug' : 'normal');
       this.engine.setFlightMode(this.mode === 'debug');
@@ -132,16 +130,33 @@ class TinyGame {
 
   // ─── Pincel ──────────────────────────────────────────────────────────────
 
-  private brushLabel(index: number): string {
-    const meters = BRUSH_RADII_BLOCKS[index], r = meters * VOXELS_PER_BLOCK;
-    return `${Math.round(meters * 200)} cm (~${Math.round((4 / 3) * Math.PI * r ** 3).toLocaleString('pt-BR')} voxels)`;
+  /** Os mesmos botoes ao lado da barra, no inventario e na pausa: todo `.brush` da pagina. */
+  private bindBrush(): void {
+    for (const box of document.querySelectorAll('.brush')) for (const { action, name, less, more } of BRUSHES) {
+      const row = document.createElement('div');
+      row.className = 'brush-row';
+      row.innerHTML = `<span class="brush-name">${name}</span><button type="button" title="Diminuir (${less.toUpperCase()})">−</button>` +
+        `<span class="brush-size" data-brush="${action}"></span><button type="button" title="Aumentar (${more.toUpperCase()})">+</button>` +
+        `<span class="brush-key">${less.toUpperCase()} ${more.toUpperCase()}</span>`;
+      [...row.querySelectorAll('button')].forEach((button, i) => {
+        // Sem tirar o foco da busca nem deixar o espaco apertar o botao durante o jogo.
+        button.addEventListener('mousedown', (e) => e.preventDefault());
+        button.addEventListener('click', () => this.setBrush(action, this.brush[action] + (i ? 1 : -1)));
+      });
+      box.appendChild(row);
+    }
+    for (const { action } of BRUSHES) this.setBrush(action, this.brush[action]);
   }
 
-  private setBrush(index: number): void {
-    this.brush = index;
-    this.engine.send('tiny:set_sculpt', { brushRadiusBlocks: BRUSH_RADII_BLOCKS[index] });
-    [...byId('brush-grid').children].forEach((b, i) => b.classList.toggle('active', i === index));
-    byId('brush-desc').innerText = `Cada clique cava ou constrói uma esfera de ${this.brushLabel(index)}.`;
+  private setBrush(action: BrushAction, index: number): void {
+    const last = BRUSH_RADII.length - 1, i = this.brush[action] = Math.max(0, Math.min(last, index));
+    this.engine.send('tiny:set_brush', { [action]: BRUSH_RADII[i] });
+    for (const size of document.querySelectorAll<HTMLElement>(`.brush-size[data-brush=${action}]`)) {
+      size.innerText = brushLabel(i);
+      const [less, more] = size.parentElement!.querySelectorAll('button');
+      less.disabled = i === 0;
+      more.disabled = i === last;
+    }
   }
 
   // ─── Ligacoes ────────────────────────────────────────────────────────────
@@ -163,7 +178,8 @@ class TinyGame {
   /** Atalhos e foco do mouse iguais aos do jogo de blocos (`examples/game/main.ts`), mais o pincel. */
   private bindUI(): void {
     document.addEventListener('keydown', (e) => {
-      if (document.activeElement?.tagName === 'INPUT') return;
+      // Digitando, as teclas sao texto; mas Esc fecha o inventario mesmo com o cursor na busca.
+      if (document.activeElement?.tagName === 'INPUT' && !(e.key === 'Escape' && this.ui.isInventoryOpen)) return;
       const key = e.key.toLowerCase(), playing = !this.isMenuOpen && !this.ui.isInventoryOpen && !this.ui.isChatOpen;
 
       if (key === 'e' && !this.isMenuOpen && !this.ui.isChatOpen) this.ui.toggleInventory();
@@ -175,9 +191,13 @@ class TinyGame {
       else if (key === ';' && playing) this.ui.toggleChat(true);
       else if (key === '/' && playing) this.ui.toggleChat(true, '/');
       else if (key === 'b' && playing) {
-        this.setBrush((this.brush + 1) % BRUSH_RADII_BLOCKS.length);
-        this.ui.addChatMessage(`Pincel: ${this.brushLabel(this.brush)}.`);
-      } else return;
+        const next = (Math.max(this.brush.carve, this.brush.build) + 1) % BRUSH_RADII.length;
+        for (const { action } of BRUSHES) this.setBrush(action, next);
+      } else {
+        const brush = playing ? BRUSHES.find((b) => b.less === key || b.more === key) : undefined;
+        if (!brush || e.ctrlKey || e.metaKey || e.altKey) return;
+        this.setBrush(brush.action, this.brush[brush.action] + (key === brush.more ? 1 : -1));
+      }
       e.preventDefault();
     });
 
