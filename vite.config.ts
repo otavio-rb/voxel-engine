@@ -32,7 +32,7 @@ const apiPages = (): Record<string, string> => {
  */
 const docsPages = (): Record<string, string> => {
   const dir = fileURLToPath(new URL('./docs', import.meta.url));
-  const skip = new Set(['api', 'en', 'src']);
+  const skip = new Set(['api', 'en', 'src', 'pages']);
   const inputs: Record<string, string> = {};
   for (const name of readdirSync(dir)) {
     if (skip.has(name)) continue;
@@ -66,6 +66,8 @@ export default defineConfig({
         main: fileURLToPath(new URL('./index.html', import.meta.url)),
         tiny: fileURLToPath(new URL('./examples/tiny-voxels/index.html', import.meta.url)),
         geo: fileURLToPath(new URL('./examples/geo-voxels/index.html', import.meta.url)),
+        lidar: fileURLToPath(new URL('./examples/lidar/index.html', import.meta.url)),
+        fluid_lab: fileURLToPath(new URL('./examples/fluid-lab/index.html', import.meta.url)),
         docs: fileURLToPath(new URL('./docs/index.html', import.meta.url)),
         docs_api: fileURLToPath(new URL('./docs/api/index.html', import.meta.url)),
         ...apiPages(),

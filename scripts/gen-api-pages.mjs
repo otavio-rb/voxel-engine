@@ -133,8 +133,8 @@ ${apiSidebar('')}
             })}</li>
           </ul>
           <p class="mt-2">${l({
-            pt: 'E todo cubo que aparece é voxel de verdade: volume preenchido e passado pelo mesher da engine, nunca <code class="font-code-inline">BoxGeometry</code>.',
-            en: "And every cube on screen is a real voxel: a filled volume run through the engine's own mesher, never <code class=\"font-code-inline\">BoxGeometry</code>."
+            pt: 'E todo cubo que aparece é voxel de verdade: volume preenchido e passado pelo mesher da engine, nunca <code class="font-code-inline">BoxGeometry</code>. A exceção é o <code class="font-code-inline">FluidVolume</code>, que mostra células com altura fracionada.',
+            en: "And every cube on screen is a real voxel: a filled volume run through the engine's own mesher, never <code class=\"font-code-inline\">BoxGeometry</code>. The exception is <code class=\"font-code-inline\">FluidVolume</code>, which shows cells of fractional height."
           })}</p>
         </div>
       </header>

@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html class="light" lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title data-lang="pt">Carregamento assíncrono · Manual @voxel/engine</title>
+  <title data-lang="en" hidden>Asynchronous loading · @voxel/engine Manual</title>
+  <meta name="description" data-lang="pt" content="Voxels que vêm da rede, de um arquivo ou de um sensor, sem travar a tela."/>
+  <meta name="description" data-lang="en" content="Voxels that come from the network, a file or a sensor, without freezing the screen." hidden/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-surface-variant": "#475569",
+            "outline-variant": "#e2e8f0",
+            "on-surface": "#0f172a",
+            "tertiary": "#7c3aed",
+            "surface-variant": "#f8fafc",
+            "primary": "#059669",
+            "surface": "#ffffff"
+          },
+          fontFamily: {
+            "display": ["Plus Jakarta Sans", "Inter", "sans-serif"],
+            "body-md": ["Inter", "sans-serif"],
+            "code-inline": ["JetBrains Mono", "monospace"],
+            "label-sm": ["JetBrains Mono", "monospace"],
+            "badge-voxel": ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } }
+  </style>
+  <style>
+    html, body { background-color: #0b0f17; }
+    .bg-white, .bg-white\/85, .bg-white\/95 { background-color: #0b0f17 !important; }
+    .bg-slate-50 { background-color: #121826 !important; }
+    .bg-slate-100, .hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover { background-color: #1a2232 !important; }
+    .bg-slate-200 { background-color: #263044 !important; }
+    .border-slate-200 { border-color: #232c3d !important; }
+    .border-slate-300, .hover\:border-slate-300:hover { border-color: #2e3a4e !important; }
+    .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #232c3d !important; }
+    .text-slate-900, .hover\:text-slate-900:hover { color: #f1f5f9 !important; }
+    .text-slate-800, .hover\:text-slate-800:hover { color: #dce3ec !important; }
+    .text-slate-700 { color: #c3ccd9 !important; }
+    .text-slate-600 { color: #a3aec0 !important; }
+    .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14) !important; }
+    .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35) !important; }
+    .text-emerald-700, .hover\:text-emerald-700:hover { color: #34d399 !important; }
+    .text-emerald-800, .hover\:text-emerald-800:hover { color: #6ee7b7 !important; }
+    .text-emerald-900 { color: #6ee7b7 !important; }
+    .bg-sky-50 { background-color: rgba(56, 189, 248, 0.14) !important; }
+    .border-sky-200 { border-color: rgba(56, 189, 248, 0.4) !important; }
+    .text-sky-800, .text-sky-900 { color: #7dd3fc !important; }
+    .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; }
+    .text-amber-900 { color: #fcd34d !important; }
+
+    html { scrollbar-width: thin; scrollbar-color: #2e3a4e #0b0f17; }
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background-color: #2e3a4e; border-radius: 6px; border: 2px solid #0b0f17; }
+    *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
+    *::-webkit-scrollbar-corner { background: #0b0f17; }
+  </style>
+  <link rel="stylesheet" href="/docs/src/manual.css"/>
+</head>
+<body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <header class="fixed top-0 left-0 right-0 h-16 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 z-50 flex items-center justify-between px-6 shadow-sm">
+    <div class="flex items-center gap-4">
+      <button id="mobile-menu-btn" class="md:hidden text-slate-800 p-1 hover:bg-slate-100 rounded" aria-label="Abrir Menu">
+        <span class="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <a href="/docs/" class="flex items-center gap-3">
+        <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
+        <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
+      </a>
+    </div>
+    
+    <div class="flex items-center gap-4">
+      <nav class="hidden lg:flex items-center gap-4 text-xs font-medium">
+        <a class="text-emerald-700 font-semibold" href="/docs/"><span data-lang="pt" class="">Manual</span><span data-lang="en" class="" hidden>Manual</span></a>
+        <a class="text-slate-600 hover:text-slate-900 transition-colors" href="/docs/api/"><span data-lang="pt" class="">Docs</span><span data-lang="en" class="" hidden>Docs</span></a>
+        <a class="text-slate-600 hover:text-emerald-700 transition-colors flex items-center gap-1" href="https://voxel-engine-js.vercel.app" target="_blank" rel="noreferrer">
+          <span data-lang="pt" class="">Demo Online</span><span data-lang="en" class="" hidden>Live Demo</span><span class="material-symbols-outlined text-[14px]">open_in_new</span>
+        </a>
+      </nav>
+      <div class="h-4 w-px bg-slate-200 hidden lg:block"></div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-mono" id="docs-lang-toggle" title="Alterar idioma / Switch language">
+          <button type="button" data-lang="pt" class="px-2 py-0.5 rounded font-semibold transition-all bg-slate-700 text-emerald-400 shadow-xs">PT</button>
+          <button type="button" data-lang="en" class="px-2 py-0.5 rounded font-semibold transition-all text-slate-500 hover:text-slate-200">EN</button>
+        </div>
+        <a class="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 font-code-inline text-xs text-slate-700 hover:bg-slate-100 transition-colors" href="https://github.com/otavio-rb/voxel-engine" target="_blank" rel="noreferrer">
+          <span class="material-symbols-outlined text-[16px]">code</span><span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+      </div>
+    </nav>
+  </aside>
+
+    <aside class="fixed right-0 top-16 bottom-0 w-60 bg-white border-l border-slate-200 z-40 hidden xl:flex flex-col px-4 py-6 overflow-y-auto">
+      <span class="mb-3 text-slate-900 text-xs font-semibold"><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
+      <nav data-lang="pt" class="text-xs text-slate-600"><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#escolher-a-forma">Escolher a forma</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#area-inteira-o-geo-voxels">Área inteira: o geo-voxels</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#chave-da-api">Chave da API</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#por-pedacos-sob-demanda">Por pedaços, sob demanda</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#volume-enviado-por-mensagem">Volume enviado por mensagem</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#dados-ao-vivo">Dados ao vivo</a></nav>
+<nav data-lang="en" class="text-xs text-slate-600" lang="en" hidden><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-choosing-a-way">Choosing a way</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-whole-area-geo-voxels">Whole area: geo-voxels</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#en-api-key">API key</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-in-tiles-on-demand">In tiles, on demand</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-volume-sent-by-message">Volume sent by message</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-live-data">Live data</a></nav>
+    </aside>
+  <div class="md:pl-72 xl:pr-60">
+    <main class="w-full min-h-screen pt-20 bg-white px-6 lg:px-12 max-w-[900px] mx-auto pb-20">
+
+      <section data-lang="pt"  class="flex items-center gap-2 text-slate-500 text-xs mb-4">
+        <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
+          <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-emerald-700 font-semibold">Carregamento assíncrono</span>
+      </section>
+      <section data-lang="en" hidden class="flex items-center gap-2 text-slate-500 text-xs mb-4">
+        <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
+          <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-emerald-700 font-semibold">Asynchronous loading</span>
+      </section>
+      <header class="flex flex-col gap-3 mb-10">
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></h1>
+        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Voxels que vêm da rede, de um arquivo ou de um sensor, sem travar a tela.</span><span data-lang="en" class="" hidden>Voxels that come from the network, a file or a sensor, without freezing the screen.</span></p>
+      </header>
+<article data-lang="pt" class="manual"><p>Nem todo mundo é gerado por fórmula. Os voxels podem vir de um servidor, de um arquivo ou de um sensor. Este capítulo mostra as quatro formas de fazer isso, com o exemplo geo-voxels, que busca dados do Google Maps.</p>
+<p>O gerador é síncrono: quando <code>generate</code> roda, os dados precisam estar na memória do chunk worker. O trabalho assíncrono acontece <strong>antes</strong> dele. Enquanto isso, a página e o engine worker continuam livres.</p>
+<h2 id="escolher-a-forma">Escolher a forma</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Situação</th><th>Forma</th></tr></thead><tbody><tr><td>Uma área fixa, baixada uma vez</td><td><a href="#area-inteira-o-geo-voxels">Esperar o conjunto inteiro</a></td></tr><tr><td>Uma área grande, em pedaços</td><td><a href="#por-pedacos-sob-demanda">Um pedaço por região</a></td></tr><tr><td>Um arquivo aberto pelo usuário</td><td><a href="#volume-enviado-por-mensagem">Enviar o volume aos workers</a></td></tr><tr><td>Dados que chegam o tempo todo</td><td><a href="#dados-ao-vivo">Escrever nos chunks carregados</a></td></tr></tbody></table></div>
+<h2 id="area-inteira-o-geo-voxels">Área inteira: o geo-voxels</h2>
+<p>O exemplo <code>examples/geo-voxels</code> mostra lugares reais, como a Avenida Paulista, a partir do Google Photorealistic 3D Tiles. A área tem 300 × 300 m, com 160 m de altura e voxels de 1 m.</p>
+<ol><li>O chunk worker recebe um pedido e, antes de repassá-lo à engine, espera <code>ensurePresetLoaded</code>.</li><li>Na primeira vez, o código desce a árvore de tiles, escolhe os que têm detalhe suficiente e baixa até 16 arquivos por vez.</li><li>Os triângulos são convertidos para o plano local em metros e marcados na grade de voxels, com a cor da foto.</li><li>O volume é guardado no IndexedDB. Na próxima visita, ele abre sem rede.</li><li>O pedido segue para a engine, e o gerador só lê o volume.</li></ol>
+<p>O progresso chega à página por um <code>BroadcastChannel</code>, com as fases <code>tileset</code>, <code>downloading</code>, <code>solidifying</code>, <code>ready</code> e <code>error</code>. Assim o usuário vê uma barra, e não uma tela vazia.</p>
+<p>O exemplo usa <code>workerCount: 1</code>, porque cada worker baixaria e guardaria a sua cópia do volume.</p>
+<aside class="info">O geo-voxels baixa a área toda e depois gera os chunks. Ele não busca regiões novas enquanto o usuário anda. Para isso, use a forma por pedaços.</aside>
+<h3 id="chave-da-api">Chave da API</h3>
+<p>O exemplo lê a chave de <code>VITE_GOOGLE_MAPS_API_KEY</code>, em um arquivo <code>.env</code> que não vai para o repositório. Sem chave, ele mostra um volume simples de reserva.</p>
+<aside class="warning">Toda variável <code>VITE_</code> é copiada para o código que o navegador baixa. Restrinja a chave aos seus domínios no console do Google e defina um limite de uso. Confira também os termos do Google sobre guardar os tiles em cache.</aside>
+<h2 id="por-pedacos-sob-demanda">Por pedaços, sob demanda</h2>
+<p>Aqui cada chunk espera só o pedaço de que precisa. A câmera anda, a engine pede chunks novos, e os pedaços chegam pela rede.</p>
+<figure class="code"><figcaption>chunk.worker.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runChunkWorker<span class="tok-pun">,</span> worldGeneratorRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkJobData</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerBlocks <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./blocks'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> <span class="tok-cls">TILE</span> <span class="tok-pun">=</span> <span class="tok-num">256</span><span class="tok-pun">,</span> <span class="tok-cls">HEIGHT</span> <span class="tok-pun">=</span> <span class="tok-num">128</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> tiles <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Promise</span><span class="tok-pun">&lt;</span><span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> ready <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> keyOf <span class="tok-pun">=</span> <span class="tok-pun">(</span>x<span class="tok-pun">:</span> number<span class="tok-pun">,</span> z<span class="tok-pun">:</span> number<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-str">`${Math.floor(x / TILE)}_${Math.floor(z / TILE)}`</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">function</span> <span class="tok-fn">loadTile</span><span class="tok-pun">(</span>key<span class="tok-pun">:</span> string<span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-cls">Promise</span><span class="tok-pun">&lt;</span><span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">let</span> tile <span class="tok-pun">=</span> tiles<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>tile<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    tile <span class="tok-pun">=</span> <span class="tok-fn">fetch</span><span class="tok-pun">(</span><span class="tok-str">`/tiles/${key}.bin`</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-fn">then</span><span class="tok-pun">(</span><span class="tok-kw">async</span> <span class="tok-pun">(</span>response<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> response<span class="tok-pun">.</span>ok <span class="tok-pun">?</span> <span class="tok-kw">new</span> <span class="tok-fn">Uint8Array</span><span class="tok-pun">(</span><span class="tok-kw">await</span> response<span class="tok-pun">.</span><span class="tok-fn">arrayBuffer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">:</span> <span class="tok-kw">null</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-kw">catch</span><span class="tok-pun">(</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">null</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-fn">then</span><span class="tok-pun">(</span><span class="tok-pun">(</span>data<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span> ready<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> data<span class="tok-pun">)</span><span class="tok-pun">;</span> <span class="tok-kw">return</span> data<span class="tok-pun">;</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    tiles<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> tile<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+  <span class="tok-kw">return</span> tile<span class="tok-pun">;</span>
+<span class="tok-pun">}</span>
+
+<span class="tok-fn">runChunkWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-fn">registerBlocks</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+      id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
+      <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> tile <span class="tok-pun">=</span> ready<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span><span class="tok-fn">keyOf</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>startX<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>tile<span class="tok-pun">)</span> <span class="tok-kw">return</span><span class="tok-pun">;</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">max</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">)</span><span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">min</span><span class="tok-pun">(</span><span class="tok-cls">HEIGHT</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">)</span><span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+            <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+              <span class="tok-kw">const</span> id <span class="tok-pun">=</span> tile<span class="tok-pun">[</span><span class="tok-pun">(</span>y <span class="tok-pun">*</span> <span class="tok-cls">TILE</span> <span class="tok-pun">+</span> <span class="tok-pun">(</span>z <span class="tok-pun">&amp;</span> <span class="tok-pun">(</span><span class="tok-cls">TILE</span> <span class="tok-pun">-</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">*</span> <span class="tok-cls">TILE</span> <span class="tok-pun">+</span> <span class="tok-pun">(</span>x <span class="tok-pun">&amp;</span> <span class="tok-pun">(</span><span class="tok-cls">TILE</span> <span class="tok-pun">-</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">]</span><span class="tok-pun">;</span>
+              <span class="tok-kw">if</span> <span class="tok-pun">(</span>id <span class="tok-pun">&gt;</span> <span class="tok-num">0</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-pun">}</span>
+          <span class="tok-pun">}</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> handleJob <span class="tok-pun">=</span> self<span class="tok-pun">.</span>onmessage<span class="tok-pun">!</span><span class="tok-pun">;</span>
+self<span class="tok-pun">.</span>onmessage <span class="tok-pun">=</span> <span class="tok-kw">async</span> <span class="tok-pun">(</span>event<span class="tok-pun">:</span> <span class="tok-cls">MessageEvent</span><span class="tok-pun">&lt;</span><span class="tok-cls">ChunkJobData</span><span class="tok-pun">&gt;</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">const</span> <span class="tok-pun">{</span> existingBlocks<span class="tok-pun">,</span> startX<span class="tok-pun">,</span> startZ <span class="tok-pun">}</span> <span class="tok-pun">=</span> event<span class="tok-pun">.</span>data<span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>existingBlocks<span class="tok-pun">)</span> <span class="tok-kw">await</span> <span class="tok-fn">loadTile</span><span class="tok-pun">(</span><span class="tok-fn">keyOf</span><span class="tok-pun">(</span>startX<span class="tok-pun">,</span> startZ<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  handleJob<span class="tok-pun">.</span><span class="tok-fn">call</span><span class="tok-pun">(</span>self<span class="tok-pun">,</span> event<span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Quatro cuidados fazem esse código funcionar:</p>
+<ul><li><strong>Sempre responder.</strong> O worker só recebe outro trabalho depois de devolver o atual. Se o <code>fetch</code> falhar e o erro não for tratado, aquele worker para de vez. Por isso o <code>catch</code> devolve <code>null</code>, e o chunk sai vazio.</li><li><strong>Guardar a promessa.</strong> Vários chunks pedem o mesmo pedaço. Com a promessa no mapa, ele é baixado uma vez por worker.</li><li><strong>Não esperar em reconstruções.</strong> Quando <code>existingBlocks</code> está presente, o trabalho só refaz a malha de um chunk editado.</li><li><strong><code>workerCount</code> limita os downloads.</strong> Cada worker espera um pedaço por vez. Se a rede for o gargalo, aumente o número. Se for a memória, diminua.</li></ul>
+<p>Em uso longo, limite também o mapa de pedaços, apagando os mais antigos.</p>
+<h2 id="volume-enviado-por-mensagem">Volume enviado por mensagem</h2>
+<p>Quando os dados nascem no engine worker, como um arquivo que o usuário abriu, ele pode entregá-los aos chunk workers. O exemplo de <a href="/docs/practical/#lidar-de-drone">lidar</a> funciona assim:</p>
+<ol><li><code>createChunkWorker</code> guarda cada worker criado em uma lista.</li><li>O plugin converte o arquivo e envia o volume a todos com <code>postMessage</code>.</li><li>O chunk worker separa essa mensagem dos trabalhos da engine.</li><li><code>ctx.world.reset()</code> refaz o mundo. As mensagens chegam em ordem, então os novos chunks já leem o volume novo.</li></ol>
+<h2 id="dados-ao-vivo">Dados ao vivo</h2>
+<p>Para um sensor ou uma simulação que não para, escreva direto nos chunks carregados, dentro de um tempo máximo por passo:</p>
+<figure class="code"><figcaption>live.plugin.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkReadyEvent</span><span class="tok-pun">,</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+
+type <span class="tok-cls">Voxel</span> <span class="tok-pun">=</span> <span class="tok-pun">[</span>x<span class="tok-pun">:</span> number<span class="tok-pun">,</span> y<span class="tok-pun">:</span> number<span class="tok-pun">,</span> z<span class="tok-pun">:</span> number<span class="tok-pun">,</span> id<span class="tok-pun">:</span> number<span class="tok-pun">]</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> <span class="tok-cls">BUDGET_MS</span> <span class="tok-pun">=</span> <span class="tok-num">2</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> liveVoxels<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'live-voxels'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">const</span> known <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> queue<span class="tok-pun">:</span> <span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span> <span class="tok-pun">=</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> size <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span>chunkSize<span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> keyOf <span class="tok-pun">=</span> <span class="tok-pun">(</span><span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">]</span><span class="tok-pun">:</span> <span class="tok-cls">Voxel</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">]</span><span class="tok-pun">.</span><span class="tok-fn">map</span><span class="tok-pun">(</span><span class="tok-pun">(</span>v<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span>v <span class="tok-pun">/</span> size<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">.</span><span class="tok-fn">join</span><span class="tok-pun">(</span><span class="tok-str">','</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>onMessage<span class="tok-pun">&lt;</span><span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'live:voxels'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span>voxels<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> voxel <span class="tok-kw">of</span> voxels<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> key <span class="tok-pun">=</span> <span class="tok-fn">keyOf</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+        known<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> <span class="tok-pun">[</span><span class="tok-pun">.</span><span class="tok-pun">.</span><span class="tok-pun">.</span><span class="tok-pun">(</span>known<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span> <span class="tok-pun">?</span><span class="tok-pun">?</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">,</span> voxel<span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        queue<span class="tok-pun">.</span><span class="tok-fn">push</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span>events<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">ChunkReadyEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'chunk:ready'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> data <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> key <span class="tok-pun">=</span> <span class="tok-fn">keyOf</span><span class="tok-pun">(</span><span class="tok-pun">[</span>data<span class="tok-pun">.</span>startX<span class="tok-pun">,</span> data<span class="tok-pun">.</span>startY<span class="tok-pun">,</span> data<span class="tok-pun">.</span>startZ<span class="tok-pun">,</span> <span class="tok-num">0</span><span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> voxel <span class="tok-kw">of</span> known<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span> <span class="tok-pun">?</span><span class="tok-pun">?</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">)</span> queue<span class="tok-pun">.</span><span class="tok-fn">push</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span><span class="tok-fn">on</span><span class="tok-pun">(</span><span class="tok-str">'fixedUpdate'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> started <span class="tok-pun">=</span> performance<span class="tok-pun">.</span><span class="tok-fn">now</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">const</span> dirty <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> borders <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">while</span> <span class="tok-pun">(</span>queue<span class="tok-pun">.</span>length <span class="tok-pun">&gt;</span> <span class="tok-num">0</span> <span class="tok-pun">&amp;</span><span class="tok-pun">&amp;</span> performance<span class="tok-pun">.</span><span class="tok-fn">now</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">-</span> started <span class="tok-pun">&lt;</span> <span class="tok-cls">BUDGET_MS</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> <span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">]</span> <span class="tok-pun">=</span> queue<span class="tok-pun">.</span><span class="tok-fn">pop</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+        ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">setBlockFast</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">,</span> dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+      <span class="tok-kw">if</span> <span class="tok-pun">(</span>dirty<span class="tok-pun">.</span>size <span class="tok-pun">&gt;</span> <span class="tok-num">0</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">flushDirtyChunks</span><span class="tok-pun">(</span>dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Uma escrita em um chunk que ainda não carregou é ignorada. O plugin guarda os voxels por chunk e os aplica de novo no evento <code>chunk:ready</code>, o que também os recupera depois de um descarregamento.</p></article>
+<article data-lang="en" class="manual" lang="en" hidden><p>Not every world comes from a formula. Voxels can come from a server, a file or a sensor. This chapter shows four ways to do that, with the geo-voxels example, which fetches data from Google Maps.</p>
+<p>The generator is synchronous: when <code>generate</code> runs, the data must already be in the chunk worker's memory. The asynchronous work happens <strong>before</strong> it. Meanwhile, the page and the engine worker stay free.</p>
+<h2 id="en-choosing-a-way">Choosing a way</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Situation</th><th>Way</th></tr></thead><tbody><tr><td>A fixed area, downloaded once</td><td><a href="#en-whole-area-geo-voxels">Wait for the whole set</a></td></tr><tr><td>A large area, in pieces</td><td><a href="#en-in-tiles-on-demand">One tile per region</a></td></tr><tr><td>A file opened by the user</td><td><a href="#en-volume-sent-by-message">Send the volume to the workers</a></td></tr><tr><td>Data that keeps arriving</td><td><a href="#en-live-data">Write into loaded chunks</a></td></tr></tbody></table></div>
+<h2 id="en-whole-area-geo-voxels">Whole area: geo-voxels</h2>
+<p>The <code>examples/geo-voxels</code> example shows real places, such as Avenida Paulista in São Paulo, from Google Photorealistic 3D Tiles. The area is 300 × 300 m and 160 m tall, with 1 m voxels.</p>
+<ol><li>The chunk worker receives a job and, before passing it to the engine, waits for <code>ensurePresetLoaded</code>.</li><li>The first time, the code walks down the tile tree, picks tiles with enough detail and downloads up to 16 files at once.</li><li>The triangles are converted to a local plane in metres and marked on the voxel grid, with the colour of the photo.</li><li>The volume is stored in IndexedDB. On the next visit it opens without the network.</li><li>The job goes on to the engine, and the generator simply reads the volume.</li></ol>
+<p>Progress reaches the page through a <code>BroadcastChannel</code>, with the phases <code>tileset</code>, <code>downloading</code>, <code>solidifying</code>, <code>ready</code> and <code>error</code>. The user sees a bar instead of an empty screen.</p>
+<p>The example uses <code>workerCount: 1</code>, because each worker would download and keep its own copy of the volume.</p>
+<aside class="info">Geo-voxels downloads the whole area and then generates the chunks. It does not fetch new regions as the user walks. For that, use the tile approach.</aside>
+<h3 id="en-api-key">API key</h3>
+<p>The example reads the key from <code>VITE_GOOGLE_MAPS_API_KEY</code>, in a <code>.env</code> file that is not committed. Without a key, it shows a simple fallback volume.</p>
+<aside class="warning">Every <code>VITE_</code> variable is copied into the code the browser downloads. Restrict the key to your domains in the Google console and set a usage limit. Also check Google's terms on caching tiles.</aside>
+<h2 id="en-in-tiles-on-demand">In tiles, on demand</h2>
+<p>Here each chunk waits only for the tile it needs. The camera moves, the engine requests new chunks, and the tiles arrive over the network.</p>
+<figure class="code"><figcaption>chunk.worker.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runChunkWorker<span class="tok-pun">,</span> worldGeneratorRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkJobData</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerBlocks <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./blocks'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> <span class="tok-cls">TILE</span> <span class="tok-pun">=</span> <span class="tok-num">256</span><span class="tok-pun">,</span> <span class="tok-cls">HEIGHT</span> <span class="tok-pun">=</span> <span class="tok-num">128</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> tiles <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Promise</span><span class="tok-pun">&lt;</span><span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> ready <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> keyOf <span class="tok-pun">=</span> <span class="tok-pun">(</span>x<span class="tok-pun">:</span> number<span class="tok-pun">,</span> z<span class="tok-pun">:</span> number<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-str">`${Math.floor(x / TILE)}_${Math.floor(z / TILE)}`</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">function</span> <span class="tok-fn">loadTile</span><span class="tok-pun">(</span>key<span class="tok-pun">:</span> string<span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-cls">Promise</span><span class="tok-pun">&lt;</span><span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">let</span> tile <span class="tok-pun">=</span> tiles<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>tile<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    tile <span class="tok-pun">=</span> <span class="tok-fn">fetch</span><span class="tok-pun">(</span><span class="tok-str">`/tiles/${key}.bin`</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-fn">then</span><span class="tok-pun">(</span><span class="tok-kw">async</span> <span class="tok-pun">(</span>response<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> response<span class="tok-pun">.</span>ok <span class="tok-pun">?</span> <span class="tok-kw">new</span> <span class="tok-fn">Uint8Array</span><span class="tok-pun">(</span><span class="tok-kw">await</span> response<span class="tok-pun">.</span><span class="tok-fn">arrayBuffer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">:</span> <span class="tok-kw">null</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-kw">catch</span><span class="tok-pun">(</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">null</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-fn">then</span><span class="tok-pun">(</span><span class="tok-pun">(</span>data<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span> ready<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> data<span class="tok-pun">)</span><span class="tok-pun">;</span> <span class="tok-kw">return</span> data<span class="tok-pun">;</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    tiles<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> tile<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+  <span class="tok-kw">return</span> tile<span class="tok-pun">;</span>
+<span class="tok-pun">}</span>
+
+<span class="tok-fn">runChunkWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-fn">registerBlocks</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+      id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
+      <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> tile <span class="tok-pun">=</span> ready<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span><span class="tok-fn">keyOf</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>startX<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>tile<span class="tok-pun">)</span> <span class="tok-kw">return</span><span class="tok-pun">;</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">max</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">)</span><span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">min</span><span class="tok-pun">(</span><span class="tok-cls">HEIGHT</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">)</span><span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+            <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+              <span class="tok-kw">const</span> id <span class="tok-pun">=</span> tile<span class="tok-pun">[</span><span class="tok-pun">(</span>y <span class="tok-pun">*</span> <span class="tok-cls">TILE</span> <span class="tok-pun">+</span> <span class="tok-pun">(</span>z <span class="tok-pun">&amp;</span> <span class="tok-pun">(</span><span class="tok-cls">TILE</span> <span class="tok-pun">-</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">*</span> <span class="tok-cls">TILE</span> <span class="tok-pun">+</span> <span class="tok-pun">(</span>x <span class="tok-pun">&amp;</span> <span class="tok-pun">(</span><span class="tok-cls">TILE</span> <span class="tok-pun">-</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">]</span><span class="tok-pun">;</span>
+              <span class="tok-kw">if</span> <span class="tok-pun">(</span>id <span class="tok-pun">&gt;</span> <span class="tok-num">0</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-pun">}</span>
+          <span class="tok-pun">}</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> handleJob <span class="tok-pun">=</span> self<span class="tok-pun">.</span>onmessage<span class="tok-pun">!</span><span class="tok-pun">;</span>
+self<span class="tok-pun">.</span>onmessage <span class="tok-pun">=</span> <span class="tok-kw">async</span> <span class="tok-pun">(</span>event<span class="tok-pun">:</span> <span class="tok-cls">MessageEvent</span><span class="tok-pun">&lt;</span><span class="tok-cls">ChunkJobData</span><span class="tok-pun">&gt;</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">const</span> <span class="tok-pun">{</span> existingBlocks<span class="tok-pun">,</span> startX<span class="tok-pun">,</span> startZ <span class="tok-pun">}</span> <span class="tok-pun">=</span> event<span class="tok-pun">.</span>data<span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>existingBlocks<span class="tok-pun">)</span> <span class="tok-kw">await</span> <span class="tok-fn">loadTile</span><span class="tok-pun">(</span><span class="tok-fn">keyOf</span><span class="tok-pun">(</span>startX<span class="tok-pun">,</span> startZ<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  handleJob<span class="tok-pun">.</span><span class="tok-fn">call</span><span class="tok-pun">(</span>self<span class="tok-pun">,</span> event<span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Four precautions make this code work:</p>
+<ul><li><strong>Always answer.</strong> The worker only gets another job after returning the current one. If <code>fetch</code> fails and the error is not handled, that worker stops for good. That is why <code>catch</code> returns <code>null</code>, and the chunk comes out empty.</li><li><strong>Store the promise.</strong> Several chunks ask for the same tile. With the promise in the map, it is downloaded once per worker.</li><li><strong>Do not wait on rebuilds.</strong> When <code>existingBlocks</code> is present, the job only rebuilds the mesh of an edited chunk.</li><li><strong><code>workerCount</code> limits the downloads.</strong> Each worker waits for one tile at a time. If the network is the bottleneck, raise the number. If memory is, lower it.</li></ul>
+<p>For long sessions, also cap the tile map by dropping the oldest entries.</p>
+<h2 id="en-volume-sent-by-message">Volume sent by message</h2>
+<p>When the data starts in the engine worker, such as a file the user opened, it can hand it to the chunk workers. The <a href="/docs/practical/#en-drone-lidar">lidar</a> example works this way:</p>
+<ol><li><code>createChunkWorker</code> keeps every worker it creates in a list.</li><li>The plugin converts the file and sends the volume to all of them with <code>postMessage</code>.</li><li>The chunk worker separates that message from the engine's jobs.</li><li><code>ctx.world.reset()</code> rebuilds the world. Messages arrive in order, so the new chunks already read the new volume.</li></ol>
+<h2 id="en-live-data">Live data</h2>
+<p>For a sensor or a simulation that never stops, write straight into the loaded chunks, within a time limit per step:</p>
+<figure class="code"><figcaption>live.plugin.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkReadyEvent</span><span class="tok-pun">,</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+
+type <span class="tok-cls">Voxel</span> <span class="tok-pun">=</span> <span class="tok-pun">[</span>x<span class="tok-pun">:</span> number<span class="tok-pun">,</span> y<span class="tok-pun">:</span> number<span class="tok-pun">,</span> z<span class="tok-pun">:</span> number<span class="tok-pun">,</span> id<span class="tok-pun">:</span> number<span class="tok-pun">]</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> <span class="tok-cls">BUDGET_MS</span> <span class="tok-pun">=</span> <span class="tok-num">2</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> liveVoxels<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'live-voxels'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">const</span> known <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> queue<span class="tok-pun">:</span> <span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span> <span class="tok-pun">=</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> size <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span>chunkSize<span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> keyOf <span class="tok-pun">=</span> <span class="tok-pun">(</span><span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">]</span><span class="tok-pun">:</span> <span class="tok-cls">Voxel</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">]</span><span class="tok-pun">.</span><span class="tok-fn">map</span><span class="tok-pun">(</span><span class="tok-pun">(</span>v<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span>v <span class="tok-pun">/</span> size<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">.</span><span class="tok-fn">join</span><span class="tok-pun">(</span><span class="tok-str">','</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>onMessage<span class="tok-pun">&lt;</span><span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'live:voxels'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span>voxels<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> voxel <span class="tok-kw">of</span> voxels<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> key <span class="tok-pun">=</span> <span class="tok-fn">keyOf</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+        known<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> <span class="tok-pun">[</span><span class="tok-pun">.</span><span class="tok-pun">.</span><span class="tok-pun">.</span><span class="tok-pun">(</span>known<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span> <span class="tok-pun">?</span><span class="tok-pun">?</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">,</span> voxel<span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        queue<span class="tok-pun">.</span><span class="tok-fn">push</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span>events<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">ChunkReadyEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'chunk:ready'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> data <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> key <span class="tok-pun">=</span> <span class="tok-fn">keyOf</span><span class="tok-pun">(</span><span class="tok-pun">[</span>data<span class="tok-pun">.</span>startX<span class="tok-pun">,</span> data<span class="tok-pun">.</span>startY<span class="tok-pun">,</span> data<span class="tok-pun">.</span>startZ<span class="tok-pun">,</span> <span class="tok-num">0</span><span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> voxel <span class="tok-kw">of</span> known<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span> <span class="tok-pun">?</span><span class="tok-pun">?</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">)</span> queue<span class="tok-pun">.</span><span class="tok-fn">push</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span><span class="tok-fn">on</span><span class="tok-pun">(</span><span class="tok-str">'fixedUpdate'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> started <span class="tok-pun">=</span> performance<span class="tok-pun">.</span><span class="tok-fn">now</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">const</span> dirty <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> borders <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">while</span> <span class="tok-pun">(</span>queue<span class="tok-pun">.</span>length <span class="tok-pun">&gt;</span> <span class="tok-num">0</span> <span class="tok-pun">&amp;</span><span class="tok-pun">&amp;</span> performance<span class="tok-pun">.</span><span class="tok-fn">now</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">-</span> started <span class="tok-pun">&lt;</span> <span class="tok-cls">BUDGET_MS</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> <span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">]</span> <span class="tok-pun">=</span> queue<span class="tok-pun">.</span><span class="tok-fn">pop</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+        ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">setBlockFast</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">,</span> dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+      <span class="tok-kw">if</span> <span class="tok-pun">(</span>dirty<span class="tok-pun">.</span>size <span class="tok-pun">&gt;</span> <span class="tok-num">0</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">flushDirtyChunks</span><span class="tok-pun">(</span>dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>A write to a chunk that is not loaded yet is ignored. The plugin keeps the voxels per chunk and applies them again on the <code>chunk:ready</code> event, which also restores them after an unload.</p></article>
+
+      <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between shadow-xs gap-4">
+        <a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="/docs/procedural-generation/">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></span>
+        </a>
+        <a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="/docs/editing/">
+          <span><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></span>
+          <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+        </a>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+      document.getElementById('docs-sidebar')?.classList.toggle('-translate-x-full');
+    });
+  </script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

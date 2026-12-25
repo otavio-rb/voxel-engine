@@ -81,7 +81,6 @@
       <a href="/docs/" class="flex items-center gap-3">
         <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
         <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
-        <span class="font-badge-voxel text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">v0.9.4-beta</span>
       </a>
     </div>
     
@@ -147,7 +146,7 @@
             <li><span data-lang="pt" class=""><code class="font-code-inline">worldSandbox()</code> — <code class="font-code-inline">ProceduralWorld</code> com chunk workers, só onde o streaming <em>é</em> o assunto: mundo, LOD, dimensões, fluidos, jogador e interação.</span><span data-lang="en" class="" hidden><code class="font-code-inline">worldSandbox()</code> — <code class="font-code-inline">ProceduralWorld</code> with chunk workers, only where streaming <em>is</em> the point: world, LOD, dimensions, fluids, player, and interaction.</span></li>
             <li><span data-lang="pt" class=""><code class="font-code-inline">engineSandbox()</code> — a engine inteira num worker, com OffscreenCanvas, para <code class="font-code-inline">VoxelEngine</code>, <code class="font-code-inline">runEngineWorker</code>, <code class="font-code-inline">EngineContext</code> e comandos.</span><span data-lang="en" class="" hidden><code class="font-code-inline">engineSandbox()</code> — the whole engine in a worker, with OffscreenCanvas, for <code class="font-code-inline">VoxelEngine</code>, <code class="font-code-inline">runEngineWorker</code>, <code class="font-code-inline">EngineContext</code>, and commands.</span></li>
           </ul>
-          <p class="mt-2"><span data-lang="pt" class="">E todo cubo que aparece é voxel de verdade: volume preenchido e passado pelo mesher da engine, nunca <code class="font-code-inline">BoxGeometry</code>.</span><span data-lang="en" class="" hidden>And every cube on screen is a real voxel: a filled volume run through the engine's own mesher, never <code class="font-code-inline">BoxGeometry</code>.</span></p>
+          <p class="mt-2"><span data-lang="pt" class="">E todo cubo que aparece é voxel de verdade: volume preenchido e passado pelo mesher da engine, nunca <code class="font-code-inline">BoxGeometry</code>. A exceção é o <code class="font-code-inline">FluidVolume</code>, que mostra células com altura fracionada.</span><span data-lang="en" class="" hidden>And every cube on screen is a real voxel: a filled volume run through the engine's own mesher, never <code class="font-code-inline">BoxGeometry</code>. The exception is <code class="font-code-inline">FluidVolume</code>, which shows cells of fractional height.</span></p>
         </div>
       </header>
 

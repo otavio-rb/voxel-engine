@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title data-lang="pt">A ponte: Main Thread & VoxelEngine · Manual @voxel/engine</title>
-  <title data-lang="en" hidden>The bridge: Main Thread & VoxelEngine · @voxel/engine Manual</title>
-  <meta name="description" data-lang="pt" content="Manual técnico de A ponte: Main Thread & VoxelEngine (engine/core/VoxelEngine.ts)."/>
-  <meta name="description" data-lang="en" content="Technical manual for The bridge: Main Thread & VoxelEngine (engine/core/VoxelEngine.ts)." hidden/>
+  <title data-lang="pt">A página: VoxelEngine · Manual @voxel/engine</title>
+  <title data-lang="en" hidden>The page: VoxelEngine · @voxel/engine Manual</title>
+  <meta name="description" data-lang="pt" content="Canvas, entrada, eventos e mensagens na thread principal."/>
+  <meta name="description" data-lang="en" content="Canvas, input, events and messages on the main thread." hidden/>
   <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -70,6 +70,7 @@
     *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
     *::-webkit-scrollbar-corner { background: #0b0f17; }
   </style>
+  <link rel="stylesheet" href="/docs/src/manual.css"/>
 </head>
 <body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
 
@@ -81,7 +82,6 @@
       <a href="/docs/" class="flex items-center gap-3">
         <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
         <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
-        <span class="font-badge-voxel text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">v0.9.4-beta</span>
       </a>
     </div>
     
@@ -106,53 +106,62 @@
     </div>
   </header>
 
-  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 flex flex-col gap-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
-    <div class="flex flex-col gap-1.5">
-      <span class="font-label-sm text-[11px] uppercase tracking-wider text-slate-400 font-semibold px-2"><span data-lang="pt" class="">MANUAL</span><span data-lang="en" class="" hidden>MANUAL</span></span>
-      <nav class="flex flex-col gap-0.5">
-        <a class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/">
-          <span class="material-symbols-outlined text-[16px] text-emerald-600">deployed_code</span><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors bg-emerald-50 text-emerald-800 font-semibold border-l-2 border-emerald-600 shadow-xs" href="/docs/core/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">1</span><span><span data-lang="pt" class="">A ponte: Main Thread & VoxelEngine</span><span data-lang="en" class="" hidden>The bridge: Main Thread & VoxelEngine</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">2</span><span><span data-lang="pt" class="">Onde o mundo roda: Engine Worker & plugins</span><span data-lang="en" class="" hidden>Where the world runs: Engine Worker & plugins</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">3</span><span><span data-lang="pt" class="">Gerando o mundo: Chunk Worker</span><span data-lang="en" class="" hidden>Generating the world: Chunk Worker</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">4</span><span><span data-lang="pt" class="">Terreno sem dor: abstração de geração</span><span data-lang="en" class="" hidden>Terrain without pain: generation abstraction</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">5</span><span><span data-lang="pt" class="">Definindo blocos: BlockRegistry</span><span data-lang="en" class="" hidden>Defining blocks: BlockRegistry</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">6</span><span><span data-lang="pt" class="">Desenhando voxels: malhas & volumetria</span><span data-lang="en" class="" hidden>Drawing voxels: meshes & volumetrics</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">7</span><span><span data-lang="pt" class="">Movimento & colisão: física cinemática</span><span data-lang="en" class="" hidden>Movement & collision: kinematic physics</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">8</span><span><span data-lang="pt" class="">Água e lava: simulação de fluidos</span><span data-lang="en" class="" hidden>Water and lava: fluid simulation</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">9</span><span><span data-lang="pt" class="">Múltiplos mundos: dimensões & atmosfera</span><span data-lang="en" class="" hidden>Multiple worlds: dimensions & atmosphere</span></span>
-        </a>
-      </nav>
-    </div>
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+      </div>
+    </nav>
   </aside>
 
     <aside class="fixed right-0 top-16 bottom-0 w-60 bg-white border-l border-slate-200 z-40 hidden xl:flex flex-col px-4 py-6 overflow-y-auto">
-      <div class="flex items-center gap-1.5 mb-3 text-slate-900 font-label-sm text-[11px] uppercase tracking-wider font-semibold">
-        <span class="material-symbols-outlined text-[16px] text-emerald-600">toc</span>
-        <span><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
-      </div>
-      <nav class="flex flex-col gap-1 border-l border-slate-200 pl-2 text-xs text-slate-600">
-        <a class="hover:text-emerald-700 py-0.5 pl-2 transition-colors" href="#overview"><span data-lang="pt" class="">Por que transferir o canvas?</span><span data-lang="en" class="" hidden>Why transfer the canvas?</span></a>
-        <a class="hover:text-emerald-700 py-0.5 pl-2 transition-colors" href="#reference"><span data-lang="pt" class="">Referência completa</span><span data-lang="en" class="" hidden>Full reference</span></a>
-      </nav>
+      <span class="mb-3 text-slate-900 text-xs font-semibold"><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
+      <nav data-lang="pt" class="text-xs text-slate-600"><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#criar-e-iniciar">Criar e iniciar</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#mensagens">Mensagens</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#eventos">Eventos</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#entrada">Entrada</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#controle-do-mundo">Controle do mundo</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#camera-orbital">Câmera orbital</a></nav>
+<nav data-lang="en" class="text-xs text-slate-600" lang="en" hidden><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-create-and-start">Create and start</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-messages">Messages</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-events">Events</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-input">Input</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-controlling-the-world">Controlling the world</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-orbit-camera">Orbit camera</a></nav>
     </aside>
   <div class="md:pl-72 xl:pr-60">
     <main class="w-full min-h-screen pt-20 bg-white px-6 lg:px-12 max-w-[900px] mx-auto pb-20">
@@ -162,36 +171,133 @@
           <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
         </a>
         <span class="text-slate-300">/</span>
-        <span class="text-emerald-700 font-semibold">A ponte: Main Thread & VoxelEngine</span>
+        <span class="text-emerald-700 font-semibold">A página: VoxelEngine</span>
       </section>
       <section data-lang="en" hidden class="flex items-center gap-2 text-slate-500 text-xs mb-4">
         <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
           <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
         </a>
         <span class="text-slate-300">/</span>
-        <span class="text-emerald-700 font-semibold">The bridge: Main Thread & VoxelEngine</span>
+        <span class="text-emerald-700 font-semibold">The page: VoxelEngine</span>
       </section>
-      <header class="flex flex-col gap-3 mb-8">
-        <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px] tracking-widest uppercase font-bold w-fit"><span data-lang="pt" class="">Capítulo 1</span><span data-lang="en" class="" hidden>Chapter 1</span></span>
-        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">A Ponte: Main Thread & <code>VoxelEngine</code></span><span data-lang="en" class="" hidden>The Bridge: Main Thread & <code>VoxelEngine</code></span></h1>
-        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Fachada da main thread: dona do canvas e do input do DOM, encaminha os dois para o engine worker, onde o mundo é simulado e renderizado de fato. Não registra conteúdo (blocos, geradores, entidades) — isso acontece dentro dos workers, capítulos adiante.</span><span data-lang="en" class="" hidden>Main-thread facade: owns the canvas and DOM input, forwards them to the engine worker, where the world is actually simulated and rendered. It does not register content (blocks, generators, entities) — that happens inside the workers, later chapters.</span></p>
+      <header class="flex flex-col gap-3 mb-10">
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></h1>
+        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Canvas, entrada, eventos e mensagens na thread principal.</span><span data-lang="en" class="" hidden>Canvas, input, events and messages on the main thread.</span></p>
       </header>
+<article data-lang="pt" class="manual"><h2 id="criar-e-iniciar">Criar e iniciar</h2>
+<p><code>VoxelEngine</code> é a única classe de que a página precisa. Ela recebe o canvas e o engine worker:</p>
+<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
 
-      <section class="flex flex-col gap-3 my-8" id="overview">
-        <h2 class="text-xl font-bold text-slate-900 border-b border-slate-200 pb-2"><span data-lang="pt" class="">Por que transferir o canvas?</span><span data-lang="en" class="" hidden>Why transfer the canvas?</span></h2>
-        <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O construtor recebe só <code>{ canvas, worker }</code> e chama <code>canvas.transferControlToOffscreen()</code> imediatamente — a partir daí o desenho é todo responsabilidade do worker, e a main thread fica livre para o DOM nunca travar o frame. O worker é criado no call site do seu app, não dentro da engine, para o bundler conseguir localizar o arquivo do worker.</span><span data-lang="en" class="" hidden>The constructor takes only <code>{ canvas, worker }</code> and calls <code>canvas.transferControlToOffscreen()</code> immediately — from that point on, drawing is entirely the worker's responsibility, and the main thread stays free so the DOM never stalls a frame. The worker is created at your app's call site, not inside the engine, so the bundler can find the worker file.</span></p>
-      </section>
-      <section class="my-8" id="reference">
-        <div class="rounded-lg border-l-4 border-emerald-400 bg-emerald-50 text-emerald-900 p-4 text-xs leading-relaxed">
-          <div class="font-bold mb-1"><span data-lang="pt" class="">Referência completa</span><span data-lang="en" class="" hidden>Full reference</span></div>
-          <span data-lang="pt" class="">Construtor, todos os métodos (<code>start</code>, <code>lockPointer</code>, <code>sendCommand</code>...) e eventos (<code>stats</code>, <code>block:break</code>...) com assinatura real e demo executável:</span><span data-lang="en" class="" hidden>Constructor, every method (<code>start</code>, <code>lockPointer</code>, <code>sendCommand</code>...) and event (<code>stats</code>, <code>block:break</code>...) with the real signature and a runnable demo:</span>
-        </div>
-      </section>
+<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<p><code>start</code> aceita três opções:</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Opção</th><th>Efeito</th></tr></thead><tbody><tr><td><code>worldType</code></td><td>Id de um gerador ou dimensão a carregar no lugar do inicial</td></tr><tr><td><code>flight</code></td><td><code>true</code> começa voando, <code>false</code> começa andando com colisão</td></tr><tr><td><code>shaders</code></td><td><code>true</code> ou <code>false</code> para os efeitos de imagem</td></tr></tbody></table></div>
+<p><code>destroy</code> remove os ouvintes e encerra o worker. Um canvas só pode ser entregue uma vez, então crie um elemento novo antes de criar outra engine.</p>
+<h2 id="mensagens">Mensagens</h2>
+<p><code>send</code> leva um dado da página para os plugins, e <code>on</code> recebe o que eles emitem.</p>
+<figure class="code"><figcaption>Na página</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">bindSurvey</span><span class="tok-pun">(</span>engine<span class="tok-pun">:</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-pun">{</span> total<span class="tok-pun">:</span> number <span class="tok-pun">}</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'survey:counted'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> total <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> console<span class="tok-pun">.</span><span class="tok-fn">log</span><span class="tok-pun">(</span>total<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  engine<span class="tok-pun">.</span><span class="tok-fn">send</span><span class="tok-pun">(</span><span class="tok-str">'survey:count'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> radius<span class="tok-pun">:</span> <span class="tok-num">16</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre></figure>
+<figure class="code"><figcaption>No engine worker</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> type <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> surveyPlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'survey'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    ctx<span class="tok-pun">.</span>onMessage<span class="tok-pun">&lt;</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> number<span class="tok-pun">;</span> z<span class="tok-pun">:</span> number<span class="tok-pun">;</span> radius<span class="tok-pun">:</span> number <span class="tok-pun">}</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'survey:count'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">,</span> z<span class="tok-pun">,</span> radius <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">let</span> total <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> dx <span class="tok-pun">=</span> <span class="tok-pun">-</span>radius<span class="tok-pun">;</span> dx <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> radius<span class="tok-pun">;</span> dx<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> dz <span class="tok-pun">=</span> <span class="tok-pun">-</span>radius<span class="tok-pun">;</span> dz <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> radius<span class="tok-pun">;</span> dz<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">getBlock</span><span class="tok-pun">(</span>x <span class="tok-pun">+</span> dx<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z <span class="tok-pun">+</span> dz<span class="tok-pun">)</span> <span class="tok-pun">!</span><span class="tok-pun">=</span><span class="tok-pun">=</span> <span class="tok-cls">AIR</span><span class="tok-pun">)</span> total<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">;</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+      ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'survey:counted'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> total <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Os dados são copiados na passagem. Arquivos grandes, como um <code>ArrayBuffer</code>, também podem ser enviados, com o custo da cópia.</p>
+<h2 id="eventos">Eventos</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Evento</th><th>Conteúdo</th><th>Quando</th></tr></thead><tbody><tr><td><code>stats</code></td><td><code>EngineStats</code></td><td>A cada quadro desenhado, depois do início</td></tr><tr><td><code>lock_change</code></td><td><code>isLocked</code>, <code>wasLocked</code></td><td>O ponteiro foi preso ou solto</td></tr><tr><td><code>block:break</code></td><td><code>position</code>, <code>normal</code>, <code>blockType</code></td><td>O jogador quebrou um bloco</td></tr><tr><td><code>block:place</code></td><td><code>position</code>, <code>normal</code>, <code>blockType</code></td><td>O jogador colocou um bloco</td></tr><tr><td><code>selection_change</code></td><td><code>type</code>, <code>slot</code></td><td>Mudou o bloco selecionado</td></tr><tr><td><code>chat:message</code></td><td><code>text</code></td><td>Um comando respondeu</td></tr><tr><td><code>keydown</code></td><td>tecla</td><td>Tecla apertada na página</td></tr></tbody></table></div>
+<p>Qualquer nome emitido por um plugin com <code>ctx.emitToMain</code> chega do mesmo jeito.</p>
+<p><code>stats</code> traz posição, direção, <code>fps</code>, <code>frameTimeMs</code>, <code>renderTimeMs</code>, <code>worstFrameMs</code>, <code>triangles</code>, <code>loadedChunks</code>, memória e o estado dos workers. Como chega a cada quadro, limite a atualização da sua interface.</p>
+<aside class="warning">Um erro fatal no engine worker aparece no console, mas não gera evento. Para tratá-lo na página, escute <code>message</code> no próprio <code>Worker</code> e procure o tipo <code>fatal_error</code>.</aside>
+<h2 id="entrada">Entrada</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Método</th><th>Uso</th></tr></thead><tbody><tr><td><code>lockPointer()</code>, <code>unlockPointer()</code>, <code>isLockedPointer()</code></td><td>Prender e soltar o ponteiro</td></tr><tr><td><code>setInputBlocked(true)</code></td><td>Ignorar teclado e mouse enquanto um menu está aberto</td></tr><tr><td><code>sendKeyDown(key)</code>, <code>sendKeyUp(key)</code></td><td>Simular teclas, por exemplo com botões na tela</td></tr><tr><td><code>sendMouseMove</code>, <code>sendMouseDown</code>, <code>sendMouseUp</code></td><td>Simular o mouse</td></tr><tr><td><code>setMobileMode(true)</code></td><td>Dispensar o ponteiro preso em telas de toque</td></tr></tbody></table></div>
+<h2 id="controle-do-mundo">Controle do mundo</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Método</th><th>Uso</th></tr></thead><tbody><tr><td><code>sendCommand('/time', ['noon'])</code></td><td>Executar um <a href="/docs/commands/">comando</a></td></tr><tr><td><code>teleport(x, y, z)</code></td><td>Mover o jogador</td></tr><tr><td><code>setFlightMode(true)</code></td><td>Alternar entre voar e andar</td></tr><tr><td><code>toggleShaders(true)</code></td><td>Ligar e desligar os efeitos</td></tr><tr><td><code>regenerateWorld('moon')</code></td><td>Trocar de mundo</td></tr><tr><td><code>setHotbar([1, 2])</code>, <code>selectBlock(1)</code>, <code>selectSlot(0)</code></td><td>Barra de blocos</td></tr></tbody></table></div>
+<h2 id="camera-orbital">Câmera orbital</h2>
+<p><code>createOrbitCameraRig</code> monta uma câmera que gira em volta de um alvo. Ela roda na página e serve a cenas Three.js próprias, sem o engine worker. O <a href="/docs/fluid-simulation/">laboratório de fluidos</a> usa esse arranjo.</p></article>
+<article data-lang="en" class="manual" lang="en" hidden><h2 id="en-create-and-start">Create and start</h2>
+<p><code>VoxelEngine</code> is the only class the page needs. It takes the canvas and the engine worker:</p>
+<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<p><code>start</code> accepts three options:</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Option</th><th>Effect</th></tr></thead><tbody><tr><td><code>worldType</code></td><td>Id of a generator or dimension to load instead of the initial one</td></tr><tr><td><code>flight</code></td><td><code>true</code> starts flying, <code>false</code> starts walking with collision</td></tr><tr><td><code>shaders</code></td><td><code>true</code> or <code>false</code> for the image effects</td></tr></tbody></table></div>
+<p><code>destroy</code> removes the listeners and ends the worker. A canvas can only be handed over once, so create a new element before creating another engine.</p>
+<h2 id="en-messages">Messages</h2>
+<p><code>send</code> carries data from the page to the plugins, and <code>on</code> receives what they emit.</p>
+<figure class="code"><figcaption>On the page</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">bindSurvey</span><span class="tok-pun">(</span>engine<span class="tok-pun">:</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-pun">{</span> total<span class="tok-pun">:</span> number <span class="tok-pun">}</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'survey:counted'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> total <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> console<span class="tok-pun">.</span><span class="tok-fn">log</span><span class="tok-pun">(</span>total<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  engine<span class="tok-pun">.</span><span class="tok-fn">send</span><span class="tok-pun">(</span><span class="tok-str">'survey:count'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> radius<span class="tok-pun">:</span> <span class="tok-num">16</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre></figure>
+<figure class="code"><figcaption>In the engine worker</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> type <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> surveyPlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'survey'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    ctx<span class="tok-pun">.</span>onMessage<span class="tok-pun">&lt;</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> number<span class="tok-pun">;</span> z<span class="tok-pun">:</span> number<span class="tok-pun">;</span> radius<span class="tok-pun">:</span> number <span class="tok-pun">}</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'survey:count'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">,</span> z<span class="tok-pun">,</span> radius <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">let</span> total <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> dx <span class="tok-pun">=</span> <span class="tok-pun">-</span>radius<span class="tok-pun">;</span> dx <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> radius<span class="tok-pun">;</span> dx<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> dz <span class="tok-pun">=</span> <span class="tok-pun">-</span>radius<span class="tok-pun">;</span> dz <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> radius<span class="tok-pun">;</span> dz<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">getBlock</span><span class="tok-pun">(</span>x <span class="tok-pun">+</span> dx<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z <span class="tok-pun">+</span> dz<span class="tok-pun">)</span> <span class="tok-pun">!</span><span class="tok-pun">=</span><span class="tok-pun">=</span> <span class="tok-cls">AIR</span><span class="tok-pun">)</span> total<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">;</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+      ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'survey:counted'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> total <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Data is copied on the way. Large files, such as an <code>ArrayBuffer</code>, can be sent too, at the cost of the copy.</p>
+<h2 id="en-events">Events</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Event</th><th>Payload</th><th>When</th></tr></thead><tbody><tr><td><code>stats</code></td><td><code>EngineStats</code></td><td>On every drawn frame, after the start</td></tr><tr><td><code>lock_change</code></td><td><code>isLocked</code>, <code>wasLocked</code></td><td>The pointer was locked or released</td></tr><tr><td><code>block:break</code></td><td><code>position</code>, <code>normal</code>, <code>blockType</code></td><td>The player broke a block</td></tr><tr><td><code>block:place</code></td><td><code>position</code>, <code>normal</code>, <code>blockType</code></td><td>The player placed a block</td></tr><tr><td><code>selection_change</code></td><td><code>type</code>, <code>slot</code></td><td>The selected block changed</td></tr><tr><td><code>chat:message</code></td><td><code>text</code></td><td>A command replied</td></tr><tr><td><code>keydown</code></td><td>key</td><td>A key was pressed on the page</td></tr></tbody></table></div>
+<p>Any name emitted by a plugin with <code>ctx.emitToMain</code> arrives the same way.</p>
+<p><code>stats</code> carries position, heading, <code>fps</code>, <code>frameTimeMs</code>, <code>renderTimeMs</code>, <code>worstFrameMs</code>, <code>triangles</code>, <code>loadedChunks</code>, memory and worker state. Since it arrives every frame, throttle your interface updates.</p>
+<aside class="warning">A fatal error in the engine worker shows up in the console but raises no event. To handle it on the page, listen for <code>message</code> on the <code>Worker</code> itself and look for the <code>fatal_error</code> type.</aside>
+<h2 id="en-input">Input</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Method</th><th>Use</th></tr></thead><tbody><tr><td><code>lockPointer()</code>, <code>unlockPointer()</code>, <code>isLockedPointer()</code></td><td>Lock and release the pointer</td></tr><tr><td><code>setInputBlocked(true)</code></td><td>Ignore keyboard and mouse while a menu is open</td></tr><tr><td><code>sendKeyDown(key)</code>, <code>sendKeyUp(key)</code></td><td>Simulate keys, for example with on-screen buttons</td></tr><tr><td><code>sendMouseMove</code>, <code>sendMouseDown</code>, <code>sendMouseUp</code></td><td>Simulate the mouse</td></tr><tr><td><code>setMobileMode(true)</code></td><td>Skip pointer lock on touch screens</td></tr></tbody></table></div>
+<h2 id="en-controlling-the-world">Controlling the world</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Method</th><th>Use</th></tr></thead><tbody><tr><td><code>sendCommand('/time', ['noon'])</code></td><td>Run a <a href="/docs/commands/">command</a></td></tr><tr><td><code>teleport(x, y, z)</code></td><td>Move the player</td></tr><tr><td><code>setFlightMode(true)</code></td><td>Switch between flying and walking</td></tr><tr><td><code>toggleShaders(true)</code></td><td>Turn the effects on and off</td></tr><tr><td><code>regenerateWorld('moon')</code></td><td>Switch worlds</td></tr><tr><td><code>setHotbar([1, 2])</code>, <code>selectBlock(1)</code>, <code>selectSlot(0)</code></td><td>Block bar</td></tr></tbody></table></div>
+<h2 id="en-orbit-camera">Orbit camera</h2>
+<p><code>createOrbitCameraRig</code> sets up a camera that circles a target. It runs on the page and suits your own Three.js scenes, without the engine worker. The <a href="/docs/fluid-simulation/">fluid lab</a> uses this arrangement.</p></article>
 
       <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between shadow-xs gap-4">
-        <span></span>
+        <a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="/docs/architecture/">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></span>
+        </a>
         <a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="/docs/runtime/">
-          <span><span data-lang="pt" class="">Onde o mundo roda: Engine Worker & plugins</span><span data-lang="en" class="" hidden>Where the world runs: Engine Worker & plugins</span></span>
+          <span><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></span>
           <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
         </a>
       </footer>

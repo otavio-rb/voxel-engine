@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html class="light" lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title data-lang="pt">Leitura e edição · Manual @voxel/engine</title>
+  <title data-lang="en" hidden>Reading and editing · @voxel/engine Manual</title>
+  <meta name="description" data-lang="pt" content="Consultar, escavar, pintar e escrever voxels em lote."/>
+  <meta name="description" data-lang="en" content="Query, dig, paint and write voxels in bulk." hidden/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-surface-variant": "#475569",
+            "outline-variant": "#e2e8f0",
+            "on-surface": "#0f172a",
+            "tertiary": "#7c3aed",
+            "surface-variant": "#f8fafc",
+            "primary": "#059669",
+            "surface": "#ffffff"
+          },
+          fontFamily: {
+            "display": ["Plus Jakarta Sans", "Inter", "sans-serif"],
+            "body-md": ["Inter", "sans-serif"],
+            "code-inline": ["JetBrains Mono", "monospace"],
+            "label-sm": ["JetBrains Mono", "monospace"],
+            "badge-voxel": ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } }
+  </style>
+  <style>
+    html, body { background-color: #0b0f17; }
+    .bg-white, .bg-white\/85, .bg-white\/95 { background-color: #0b0f17 !important; }
+    .bg-slate-50 { background-color: #121826 !important; }
+    .bg-slate-100, .hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover { background-color: #1a2232 !important; }
+    .bg-slate-200 { background-color: #263044 !important; }
+    .border-slate-200 { border-color: #232c3d !important; }
+    .border-slate-300, .hover\:border-slate-300:hover { border-color: #2e3a4e !important; }
+    .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #232c3d !important; }
+    .text-slate-900, .hover\:text-slate-900:hover { color: #f1f5f9 !important; }
+    .text-slate-800, .hover\:text-slate-800:hover { color: #dce3ec !important; }
+    .text-slate-700 { color: #c3ccd9 !important; }
+    .text-slate-600 { color: #a3aec0 !important; }
+    .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14) !important; }
+    .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35) !important; }
+    .text-emerald-700, .hover\:text-emerald-700:hover { color: #34d399 !important; }
+    .text-emerald-800, .hover\:text-emerald-800:hover { color: #6ee7b7 !important; }
+    .text-emerald-900 { color: #6ee7b7 !important; }
+    .bg-sky-50 { background-color: rgba(56, 189, 248, 0.14) !important; }
+    .border-sky-200 { border-color: rgba(56, 189, 248, 0.4) !important; }
+    .text-sky-800, .text-sky-900 { color: #7dd3fc !important; }
+    .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; }
+    .text-amber-900 { color: #fcd34d !important; }
+
+    html { scrollbar-width: thin; scrollbar-color: #2e3a4e #0b0f17; }
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background-color: #2e3a4e; border-radius: 6px; border: 2px solid #0b0f17; }
+    *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
+    *::-webkit-scrollbar-corner { background: #0b0f17; }
+  </style>
+  <link rel="stylesheet" href="/docs/src/manual.css"/>
+</head>
+<body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <header class="fixed top-0 left-0 right-0 h-16 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 z-50 flex items-center justify-between px-6 shadow-sm">
+    <div class="flex items-center gap-4">
+      <button id="mobile-menu-btn" class="md:hidden text-slate-800 p-1 hover:bg-slate-100 rounded" aria-label="Abrir Menu">
+        <span class="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <a href="/docs/" class="flex items-center gap-3">
+        <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
+        <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
+      </a>
+    </div>
+    
+    <div class="flex items-center gap-4">
+      <nav class="hidden lg:flex items-center gap-4 text-xs font-medium">
+        <a class="text-emerald-700 font-semibold" href="/docs/"><span data-lang="pt" class="">Manual</span><span data-lang="en" class="" hidden>Manual</span></a>
+        <a class="text-slate-600 hover:text-slate-900 transition-colors" href="/docs/api/"><span data-lang="pt" class="">Docs</span><span data-lang="en" class="" hidden>Docs</span></a>
+        <a class="text-slate-600 hover:text-emerald-700 transition-colors flex items-center gap-1" href="https://voxel-engine-js.vercel.app" target="_blank" rel="noreferrer">
+          <span data-lang="pt" class="">Demo Online</span><span data-lang="en" class="" hidden>Live Demo</span><span class="material-symbols-outlined text-[14px]">open_in_new</span>
+        </a>
+      </nav>
+      <div class="h-4 w-px bg-slate-200 hidden lg:block"></div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-mono" id="docs-lang-toggle" title="Alterar idioma / Switch language">
+          <button type="button" data-lang="pt" class="px-2 py-0.5 rounded font-semibold transition-all bg-slate-700 text-emerald-400 shadow-xs">PT</button>
+          <button type="button" data-lang="en" class="px-2 py-0.5 rounded font-semibold transition-all text-slate-500 hover:text-slate-200">EN</button>
+        </div>
+        <a class="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 font-code-inline text-xs text-slate-700 hover:bg-slate-100 transition-colors" href="https://github.com/otavio-rb/voxel-engine" target="_blank" rel="noreferrer">
+          <span class="material-symbols-outlined text-[16px]">code</span><span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+      </div>
+    </nav>
+  </aside>
+
+    <aside class="fixed right-0 top-16 bottom-0 w-60 bg-white border-l border-slate-200 z-40 hidden xl:flex flex-col px-4 py-6 overflow-y-auto">
+      <span class="mb-3 text-slate-900 text-xs font-semibold"><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
+      <nav data-lang="pt" class="text-xs text-slate-600"><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#ler">Ler</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#escrever">Escrever</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#edicoes-e-descarregamento">Edições e descarregamento</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#eventos-do-mundo">Eventos do mundo</a></nav>
+<nav data-lang="en" class="text-xs text-slate-600" lang="en" hidden><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-reading">Reading</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-writing">Writing</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-edits-and-unloading">Edits and unloading</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-world-events">World events</a></nav>
+    </aside>
+  <div class="md:pl-72 xl:pr-60">
+    <main class="w-full min-h-screen pt-20 bg-white px-6 lg:px-12 max-w-[900px] mx-auto pb-20">
+
+      <section data-lang="pt"  class="flex items-center gap-2 text-slate-500 text-xs mb-4">
+        <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
+          <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-emerald-700 font-semibold">Leitura e edição</span>
+      </section>
+      <section data-lang="en" hidden class="flex items-center gap-2 text-slate-500 text-xs mb-4">
+        <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
+          <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-emerald-700 font-semibold">Reading and editing</span>
+      </section>
+      <header class="flex flex-col gap-3 mb-10">
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></h1>
+        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Consultar, escavar, pintar e escrever voxels em lote.</span><span data-lang="en" class="" hidden>Query, dig, paint and write voxels in bulk.</span></p>
+      </header>
+<article data-lang="pt" class="manual"><p>Toda leitura e escrita de voxels acontece no engine worker, por <code>ctx.world</code>.</p>
+<figure class="code"><figcaption>editing.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> raycastVoxel<span class="tok-pun">,</span> type <span class="tok-cls">EngineContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">Vector3</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">editExamples</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">EngineContext</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">const</span> <span class="tok-pun">{</span> world<span class="tok-pun">,</span> camera <span class="tok-pun">}</span> <span class="tok-pun">=</span> ctx<span class="tok-pun">;</span>
+
+  world<span class="tok-pun">.</span><span class="tok-fn">setBlockAt</span><span class="tok-pun">(</span><span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-num">40</span><span class="tok-pun">,</span> <span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  world<span class="tok-pun">.</span><span class="tok-fn">setBlockAt</span><span class="tok-pun">(</span><span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-num">41</span><span class="tok-pun">,</span> <span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-cls">AIR</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  <span class="tok-kw">const</span> removed <span class="tok-pun">=</span> world<span class="tok-pun">.</span><span class="tok-fn">editSphere</span><span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">30</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span><span class="tok-pun">,</span> <span class="tok-num">6</span><span class="tok-pun">,</span> <span class="tok-str">'destroy'</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  world<span class="tok-pun">.</span><span class="tok-fn">editSphere</span><span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">30</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span><span class="tok-pun">,</span> <span class="tok-num">8</span><span class="tok-pun">,</span> <span class="tok-str">'paint'</span><span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'dug'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> voxels<span class="tok-pun">:</span> removed<span class="tok-pun">.</span>length <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  <span class="tok-kw">const</span> dirty <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> borders <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> world<span class="tok-pun">.</span><span class="tok-fn">setBlockFast</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> <span class="tok-num">50</span><span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">,</span> dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  world<span class="tok-pun">.</span><span class="tok-fn">flushDirtyChunks</span><span class="tok-pun">(</span>dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  <span class="tok-kw">const</span> hit <span class="tok-pun">=</span> <span class="tok-fn">raycastVoxel</span><span class="tok-pun">(</span>world<span class="tok-pun">,</span> camera<span class="tok-pun">.</span>position<span class="tok-pun">,</span> camera<span class="tok-pun">.</span><span class="tok-fn">getWorldDirection</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Vector3</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-num">200</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span>hit<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'picked'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>x<span class="tok-pun">,</span> y<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>y<span class="tok-pun">,</span> z<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>z<span class="tok-pun">,</span> id<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockType <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre></figure>
+<h2 id="ler">Ler</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Método</th><th>Resultado</th></tr></thead><tbody><tr><td><code>getBlock(x, y, z)</code></td><td>Id do bloco. <code>AIR</code> se está vazio <strong>ou</strong> se o chunk não carregou</td></tr><tr><td><code>isColumnLoaded(x, y, z)</code></td><td>Diz se o chunk daquela posição está carregado</td></tr><tr><td><code>isBlockSolid(x, y, z)</code></td><td>Se há colisão ali</td></tr><tr><td><code>getWaterLevel(x, y, z)</code></td><td>Nível de fluido, de 0 a 255</td></tr><tr><td><code>drySurfaceAt(x, z, topo, base)</code></td><td>Altura do primeiro chão seco, ou <code>null</code></td></tr></tbody></table></div>
+<p><code>raycastVoxel</code> segue um raio e devolve o voxel atingido, a face, o ponto exato e a distância. Ele percorre a grade, sem depender de malha.</p>
+<h2 id="escrever">Escrever</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Método</th><th>Quando usar</th></tr></thead><tbody><tr><td><code>setBlockAt(x, y, z, id)</code></td><td>Um voxel. Atualiza a imagem e acorda os fluidos</td></tr><tr><td><code>editSphere(centro, raio, modo, id)</code></td><td>Escavar com <code>destroy</code>, preencher com <code>fill</code> ou trocar material com <code>paint</code></td></tr><tr><td><code>setBlockFast</code> e <code>flushDirtyChunks</code></td><td>Muitos voxels de uma vez</td></tr><tr><td><code>destroyBlock</code>, <code>addBlock</code></td><td>A partir de um ponto e de uma face, como em um clique</td></tr></tbody></table></div>
+<p><code>editSphere</code> devolve o que mudou, com o bloco anterior. É o necessário para desfazer, para contar volume ou para enviar a outro usuário.</p>
+<aside class="tip">Nunca chame <code>setBlockAt</code> em um laço grande, porque cada chamada refaz o chunk. Use <code>setBlockFast</code>, que só anota, e um <code>flushDirtyChunks</code> no fim.</aside>
+<p><code>setBlockFast</code> não acorda os fluidos em volta. Se o lote abrir passagem para água, chame <code>ctx.world.fluidCA.wakeRadius(x, y, z, raio)</code>, ou use <code>editSphere</code>.</p>
+<h2 id="edicoes-e-descarregamento">Edições e descarregamento</h2>
+<p>As edições vivem na memória do chunk. <strong>Quando ele é descarregado, elas se perdem</strong>, e o gerador recria o original na volta. A engine não tem salvamento. Para manter as edições:</p>
+<ol><li>Guarde cada mudança em um mapa por chunk. <code>block:break</code>, <code>block:place</code> e o retorno de <code>editSphere</code> dão o que é preciso.</li><li>No evento <code>chunk:ready</code>, reaplique as daquele chunk com <code>setBlockFast</code>.</li><li>Grave o mapa no IndexedDB ou em um servidor.</li></ol>
+<p>O código de <a href="/docs/async-loading/#dados-ao-vivo">dados ao vivo</a> já faz os dois primeiros passos.</p>
+<h2 id="eventos-do-mundo">Eventos do mundo</h2>
+<p><code>ctx.world.events</code> emite <code>chunk:ready</code> uma vez a cada carregamento de chunk, com <code>key</code>, <code>data</code> e <code>chunkSize</code>.</p></article>
+<article data-lang="en" class="manual" lang="en" hidden><p>All voxel reads and writes happen in the engine worker, through <code>ctx.world</code>.</p>
+<figure class="code"><figcaption>editing.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> raycastVoxel<span class="tok-pun">,</span> type <span class="tok-cls">EngineContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">Vector3</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">editExamples</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">EngineContext</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">const</span> <span class="tok-pun">{</span> world<span class="tok-pun">,</span> camera <span class="tok-pun">}</span> <span class="tok-pun">=</span> ctx<span class="tok-pun">;</span>
+
+  world<span class="tok-pun">.</span><span class="tok-fn">setBlockAt</span><span class="tok-pun">(</span><span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-num">40</span><span class="tok-pun">,</span> <span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  world<span class="tok-pun">.</span><span class="tok-fn">setBlockAt</span><span class="tok-pun">(</span><span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-num">41</span><span class="tok-pun">,</span> <span class="tok-num">10</span><span class="tok-pun">,</span> <span class="tok-cls">AIR</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  <span class="tok-kw">const</span> removed <span class="tok-pun">=</span> world<span class="tok-pun">.</span><span class="tok-fn">editSphere</span><span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">30</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span><span class="tok-pun">,</span> <span class="tok-num">6</span><span class="tok-pun">,</span> <span class="tok-str">'destroy'</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  world<span class="tok-pun">.</span><span class="tok-fn">editSphere</span><span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">30</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span><span class="tok-pun">,</span> <span class="tok-num">8</span><span class="tok-pun">,</span> <span class="tok-str">'paint'</span><span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'dug'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> voxels<span class="tok-pun">:</span> removed<span class="tok-pun">.</span>length <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  <span class="tok-kw">const</span> dirty <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> borders <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> world<span class="tok-pun">.</span><span class="tok-fn">setBlockFast</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> <span class="tok-num">50</span><span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">,</span> dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  world<span class="tok-pun">.</span><span class="tok-fn">flushDirtyChunks</span><span class="tok-pun">(</span>dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  <span class="tok-kw">const</span> hit <span class="tok-pun">=</span> <span class="tok-fn">raycastVoxel</span><span class="tok-pun">(</span>world<span class="tok-pun">,</span> camera<span class="tok-pun">.</span>position<span class="tok-pun">,</span> camera<span class="tok-pun">.</span><span class="tok-fn">getWorldDirection</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Vector3</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-num">200</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span>hit<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'picked'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>x<span class="tok-pun">,</span> y<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>y<span class="tok-pun">,</span> z<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>z<span class="tok-pun">,</span> id<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockType <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre></figure>
+<h2 id="en-reading">Reading</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Method</th><th>Result</th></tr></thead><tbody><tr><td><code>getBlock(x, y, z)</code></td><td>Block id. <code>AIR</code> if it is empty <strong>or</strong> if the chunk is not loaded</td></tr><tr><td><code>isColumnLoaded(x, y, z)</code></td><td>Whether the chunk at that position is loaded</td></tr><tr><td><code>isBlockSolid(x, y, z)</code></td><td>Whether there is collision there</td></tr><tr><td><code>getWaterLevel(x, y, z)</code></td><td>Fluid level, from 0 to 255</td></tr><tr><td><code>drySurfaceAt(x, z, top, bottom)</code></td><td>Height of the first dry ground, or <code>null</code></td></tr></tbody></table></div>
+<p><code>raycastVoxel</code> follows a ray and returns the voxel hit, the face, the exact point and the distance. It walks the grid and does not depend on a mesh.</p>
+<h2 id="en-writing">Writing</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Method</th><th>When to use</th></tr></thead><tbody><tr><td><code>setBlockAt(x, y, z, id)</code></td><td>One voxel. Updates the image and wakes the fluids</td></tr><tr><td><code>editSphere(center, radius, mode, id)</code></td><td>Dig with <code>destroy</code>, fill with <code>fill</code> or change material with <code>paint</code></td></tr><tr><td><code>setBlockFast</code> and <code>flushDirtyChunks</code></td><td>Many voxels at once</td></tr><tr><td><code>destroyBlock</code>, <code>addBlock</code></td><td>From a point and a face, as in a click</td></tr></tbody></table></div>
+<p><code>editSphere</code> returns what changed, with the previous block. That is what you need to undo, to count volume or to send to another user.</p>
+<aside class="tip">Never call <code>setBlockAt</code> in a large loop, because each call rebuilds the chunk. Use <code>setBlockFast</code>, which only takes note, and one <code>flushDirtyChunks</code> at the end.</aside>
+<p><code>setBlockFast</code> does not wake the fluids around it. If the batch opens a path for water, call <code>ctx.world.fluidCA.wakeRadius(x, y, z, radius)</code>, or use <code>editSphere</code>.</p>
+<h2 id="en-edits-and-unloading">Edits and unloading</h2>
+<p>Edits live in the chunk's memory. <strong>When it is unloaded, they are lost</strong>, and the generator recreates the original on return. The engine has no save system. To keep edits:</p>
+<ol><li>Store each change in a map per chunk. <code>block:break</code>, <code>block:place</code> and the return value of <code>editSphere</code> give you what you need.</li><li>On the <code>chunk:ready</code> event, apply that chunk's changes again with <code>setBlockFast</code>.</li><li>Save the map to IndexedDB or to a server.</li></ol>
+<p>The <a href="/docs/async-loading/#en-live-data">live data</a> code already does the first two steps.</p>
+<h2 id="en-world-events">World events</h2>
+<p><code>ctx.world.events</code> emits <code>chunk:ready</code> once per chunk load, with <code>key</code>, <code>data</code> and <code>chunkSize</code>.</p></article>
+
+      <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between shadow-xs gap-4">
+        <a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="/docs/async-loading/">
+          <span class="material-symbols-outlined text-[16px]">arrow_back</span>
+          <span><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></span>
+        </a>
+        <a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="/docs/dimensions/">
+          <span><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></span>
+          <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+        </a>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+      document.getElementById('docs-sidebar')?.classList.toggle('-translate-x-full');
+    });
+  </script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

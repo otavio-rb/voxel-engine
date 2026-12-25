@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title data-lang="pt">@voxel/engine (voxel-engine.js) · Documentação Técnica</title>
-  <title data-lang="en" hidden>@voxel/engine (voxel-engine.js) · Technical Documentation</title>
-  <meta name="description" data-lang="pt" content="Motor voxel 3D em TypeScript com Web Workers, Greedy Meshing, GPU Raymarching e autômato celular de fluidos."/>
-  <meta name="description" data-lang="en" content="3D voxel engine in TypeScript with Web Workers, Greedy Meshing, GPU Raymarching, and a fluid cellular automaton." hidden/>
+  <title data-lang="pt">Manual · @voxel/engine</title>
+  <title data-lang="en" hidden>Manual · @voxel/engine</title>
+  <meta name="description" data-lang="pt" content="Manual da @voxel/engine: como usar a engine de voxels para navegador, do primeiro mundo a aplicações com dados reais."/>
+  <meta name="description" data-lang="en" content="The @voxel/engine manual: how to use the browser voxel engine, from a first world to applications on real data." hidden/>
   <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -70,6 +70,7 @@
     *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
     *::-webkit-scrollbar-corner { background: #0b0f17; }
   </style>
+  <link rel="stylesheet" href="/docs/src/manual.css"/>
 </head>
 <body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
 
@@ -81,7 +82,6 @@
       <a href="/docs/" class="flex items-center gap-3">
         <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
         <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
-        <span class="font-badge-voxel text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">v0.9.4-beta</span>
       </a>
     </div>
     
@@ -106,203 +106,195 @@
     </div>
   </header>
 
-  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 flex flex-col gap-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
-    <div class="flex flex-col gap-1.5">
-      <span class="font-label-sm text-[11px] uppercase tracking-wider text-slate-400 font-semibold px-2"><span data-lang="pt" class="">MANUAL</span><span data-lang="en" class="" hidden>MANUAL</span></span>
-      <nav class="flex flex-col gap-0.5">
-        <a class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors bg-emerald-50 text-emerald-800 font-semibold border-l-2 border-emerald-600 shadow-xs" href="/docs/">
-          <span class="material-symbols-outlined text-[16px] text-emerald-600">deployed_code</span><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">1</span><span><span data-lang="pt" class="">A ponte: Main Thread & VoxelEngine</span><span data-lang="en" class="" hidden>The bridge: Main Thread & VoxelEngine</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">2</span><span><span data-lang="pt" class="">Onde o mundo roda: Engine Worker & plugins</span><span data-lang="en" class="" hidden>Where the world runs: Engine Worker & plugins</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">3</span><span><span data-lang="pt" class="">Gerando o mundo: Chunk Worker</span><span data-lang="en" class="" hidden>Generating the world: Chunk Worker</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">4</span><span><span data-lang="pt" class="">Terreno sem dor: abstração de geração</span><span data-lang="en" class="" hidden>Terrain without pain: generation abstraction</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">5</span><span><span data-lang="pt" class="">Definindo blocos: BlockRegistry</span><span data-lang="en" class="" hidden>Defining blocks: BlockRegistry</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">6</span><span><span data-lang="pt" class="">Desenhando voxels: malhas & volumetria</span><span data-lang="en" class="" hidden>Drawing voxels: meshes & volumetrics</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">7</span><span><span data-lang="pt" class="">Movimento & colisão: física cinemática</span><span data-lang="en" class="" hidden>Movement & collision: kinematic physics</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">8</span><span><span data-lang="pt" class="">Água e lava: simulação de fluidos</span><span data-lang="en" class="" hidden>Water and lava: fluid simulation</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">9</span><span><span data-lang="pt" class="">Múltiplos mundos: dimensões & atmosfera</span><span data-lang="en" class="" hidden>Multiple worlds: dimensions & atmosphere</span></span>
-        </a>
-      </nav>
-    </div>
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+      </div>
+    </nav>
   </aside>
   <div class="md:pl-72">
-    <main class="w-full min-h-screen pt-20 bg-white px-6 lg:px-12 max-w-[980px] mx-auto pb-24">
-      <header class="flex flex-col gap-4 mb-8" id="introducao">
-        <span class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-badge-voxel text-[10px] tracking-widest uppercase font-bold w-fit"><span data-lang="pt" class="">DOCUMENTAÇÃO TÉCNICA</span><span data-lang="en" class="" hidden>TECHNICAL DOCUMENTATION</span></span>
-        <h1 class="font-display text-4xl font-extrabold tracking-tight text-slate-900">@voxel/engine</h1>
-        <p class="text-base text-slate-600 max-w-3xl leading-relaxed"><span data-lang="pt" class="">Motor voxel 3D para navegadores, em TypeScript e Three.js, com a simulação e a geração de mundo isoladas em Web Workers dedicados — a main thread só possui o canvas e o input.</span><span data-lang="en" class="" hidden>A 3D voxel engine for the browser, in TypeScript and Three.js, with simulation and world generation isolated in dedicated Web Workers — the main thread only owns the canvas and input.</span></p>
-      </header>
+    <main class="w-full min-h-screen pt-24 bg-white px-6 lg:px-12 max-w-[980px] mx-auto pb-24">
+      <h1 class="font-display text-4xl font-extrabold tracking-tight text-slate-900 mb-6">@voxel/engine</h1>
+<article data-lang="pt" class="manual"><p>Engine de voxels para navegador, em TypeScript e Three.js. Ela cuida do mundo dividido em chunks, da geração em segundo plano, da imagem, da colisão, dos fluidos e da edição em tempo real. A sua aplicação decide o que cada voxel significa: um bloco de um jogo, um ponto medido por um drone ou uma célula de água.</p>
+<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
 
-      <section class="flex flex-col gap-4 my-8" id="quick-start">
-        <h2 class="text-2xl font-bold text-slate-900"><span data-lang="pt" class="">Quick Start</span><span data-lang="en" class="" hidden>Quick Start</span></h2>
-        <div class="bg-slate-900 rounded-xl overflow-hidden shadow-lg border border-slate-800">
-          <div class="flex items-center bg-slate-950 px-4 pt-2 border-b border-slate-800 gap-2">
-            <button class="px-4 py-2 rounded-t-lg font-mono text-xs flex items-center gap-1.5 transition-all bg-slate-900 text-emerald-400 font-semibold border-t-2 border-emerald-500" id="btn-tab-main" onclick="switchTab('tab-main', this)"><span><span data-lang="pt" class="">1. Main Thread</span><span data-lang="en" class="" hidden>1. Main Thread</span></span></button><button class="px-4 py-2 rounded-t-lg font-mono text-xs flex items-center gap-1.5 transition-all text-slate-400 hover:text-slate-200" id="btn-tab-engine" onclick="switchTab('tab-engine', this)"><span><span data-lang="pt" class="">2. Engine Worker</span><span data-lang="en" class="" hidden>2. Engine Worker</span></span></button><button class="px-4 py-2 rounded-t-lg font-mono text-xs flex items-center gap-1.5 transition-all text-slate-400 hover:text-slate-200" id="btn-tab-chunk" onclick="switchTab('tab-chunk', this)"><span><span data-lang="pt" class="">3. Chunk Worker</span><span data-lang="en" class="" hidden>3. Chunk Worker</span></span></button>
-          </div>
-          
-          <div class="code-tab-pane flex flex-col p-4 " id="tab-main">
-            <div class="flex items-center justify-between pb-2 text-slate-400 font-mono text-xs"><span>src/main.ts</span></div>
-            <pre class="bg-slate-950/60 p-4 rounded-lg overflow-x-auto font-mono text-xs leading-relaxed text-slate-200 border border-slate-800/80"><code><span class="text-purple-400">import</span> { <span class="text-sky-300">VoxelEngine</span> } <span class="text-purple-400">from</span> <span class="text-emerald-300">'@voxel/engine'</span>;
+<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
-<span class="text-purple-400">const</span> canvas = <span class="text-sky-400">document</span>.<span class="text-sky-300">querySelector</span>(<span class="text-emerald-300">'canvas'</span>)!;
-<span class="text-purple-400">const</span> worker = <span class="text-purple-400">new</span> <span class="text-sky-300">Worker</span>(<span class="text-purple-400">new</span> <span class="text-sky-300">URL</span>(<span class="text-emerald-300">'./workers/engine.worker.ts'</span>, <span class="text-purple-400">import</span>.meta.url), { type: <span class="text-emerald-300">'module'</span> });
+engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
-<span class="text-purple-400">const</span> engine = <span class="text-purple-400">new</span> <span class="text-sky-300">VoxelEngine</span>({ canvas, worker });
-engine.<span class="text-sky-300">on</span>(<span class="text-emerald-300">'stats'</span>, (s) => <span class="text-sky-400">console</span>.<span class="text-sky-300">log</span>(s.fps, s.triangles));
-engine.<span class="text-sky-300">start</span>();</code></pre>
-          </div>
-          <div class="code-tab-pane flex flex-col p-4 hidden" id="tab-engine">
-            <div class="flex items-center justify-between pb-2 text-slate-400 font-mono text-xs"><span>src/workers/engine.worker.ts</span></div>
-            <pre class="bg-slate-950/60 p-4 rounded-lg overflow-x-auto font-mono text-xs leading-relaxed text-slate-200 border border-slate-800/80"><code><span class="text-purple-400">import</span> { <span class="text-sky-300">runEngineWorker</span>, <span class="text-purple-400">type</span> <span class="text-sky-300">EnginePlugin</span> } <span class="text-purple-400">from</span> <span class="text-emerald-300">'@voxel/engine/worker'</span>;
+engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Esse é o lado da página. O mundo completo tem mais quatro arquivos pequenos, em <a href="/docs/getting-started/">Primeiros passos</a>.</p>
+<h2 id="por-onde-comecar">Por onde começar</h2>
+<ul><li>Para criar um mundo do zero, leia <a href="/docs/getting-started/">Primeiros passos</a> e depois <a href="/docs/architecture/">Arquitetura</a>.</li><li>Para mostrar dados reais, como lidar, tomografia ou relevo, vá para <a href="/docs/practical/">Aplicações práticas</a>.</li><li>Para buscar voxels da rede enquanto o usuário navega, vá para <a href="/docs/async-loading/">Carregamento assíncrono</a>.</li><li>Para simular água, dentro ou fora de um jogo, vá para <a href="/docs/fluid-simulation/">Simulação de fluidos</a>.</li><li>Para saber se a engine serve ao seu caso, confira os <a href="/docs/limits/">Limites atuais</a>.</li></ul></article>
+<article data-lang="en" class="manual" lang="en" hidden><p>A voxel engine for the browser, in TypeScript and Three.js. It handles the chunked world, background generation, rendering, collision, fluids and real-time editing. Your application decides what each voxel means: a block in a game, a point measured by a drone or a cell of water.</p>
+<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
 
-<span class="text-purple-400">const</span> hydrationPlugin: <span class="text-sky-300">EnginePlugin</span> = {
-  name: <span class="text-emerald-300">'hydration'</span>,
-  <span class="text-sky-300">setup</span>(ctx) {
-    ctx.<span class="text-sky-300">on</span>(<span class="text-emerald-300">'fixedUpdate'</span>, ({ deltaMs }) => { <span class="text-slate-500">/* 1 vez por tick */</span> });
-  }
-};
+<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
-<span class="text-sky-300">runEngineWorker</span>({
-  createChunkWorker: () => <span class="text-purple-400">new</span> <span class="text-sky-300">Worker</span>(<span class="text-purple-400">new</span> <span class="text-sky-300">URL</span>(<span class="text-emerald-300">'./chunk.worker.ts'</span>, <span class="text-purple-400">import</span>.meta.url), { type: <span class="text-emerald-300">'module'</span> }),
-  targetTps: <span class="text-amber-400">60</span>,
-  plugins: [hydrationPlugin]
-});</code></pre>
-          </div>
-          <div class="code-tab-pane flex flex-col p-4 hidden" id="tab-chunk">
-            <div class="flex items-center justify-between pb-2 text-slate-400 font-mono text-xs"><span>src/workers/chunk.worker.ts</span></div>
-            <pre class="bg-slate-950/60 p-4 rounded-lg overflow-x-auto font-mono text-xs leading-relaxed text-slate-200 border border-slate-800/80"><code><span class="text-purple-400">import</span> { <span class="text-sky-300">runChunkWorker</span>, <span class="text-purple-400">type</span> <span class="text-sky-300">WorldGenerator</span> } <span class="text-purple-400">from</span> <span class="text-emerald-300">'@voxel/engine/chunk-worker'</span>;
+engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
-<span class="text-purple-400">class</span> <span class="text-sky-300">TerrainGenerator</span> <span class="text-purple-400">implements</span> <span class="text-sky-300">WorldGenerator</span> {
-  readonly id = <span class="text-emerald-300">'simplex-mountains'</span>;
-  <span class="text-sky-300">generate</span>(ctx) {
-    <span class="text-slate-500">// ctx.setBlock(x, y, z, blockId) para cada posição do volume deste chunk</span>
-  }
-}
-
-<span class="text-sky-300">runChunkWorker</span>({ generators: [<span class="text-purple-400">new</span> <span class="text-sky-300">TerrainGenerator</span>()] });</code></pre>
-          </div>
-        </div>
+engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<p>That is the page side. The complete world takes four more small files, shown in <a href="/docs/getting-started/">Getting started</a>.</p>
+<h2 id="en-where-to-start">Where to start</h2>
+<ul><li>To create a world from scratch, read <a href="/docs/getting-started/">Getting started</a> and then <a href="/docs/architecture/">Architecture</a>.</li><li>To show real data such as lidar, tomography or terrain, go to <a href="/docs/practical/">Practical applications</a>.</li><li>To fetch voxels from the network while the user moves around, go to <a href="/docs/async-loading/">Asynchronous loading</a>.</li><li>To simulate water, inside or outside a game, go to <a href="/docs/fluid-simulation/">Fluid simulation</a>.</li><li>To find out whether the engine fits your case, check the <a href="/docs/limits/">Current limits</a>.</li></ul></article>
+      
+      <section class="mt-10">
+        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></h2>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Um mundo voxel completo em cinco arquivos pequenos.</span><span data-lang="en" class="" hidden>A complete voxel world in five small files.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O que roda em cada thread, e as regras que decorrem disso.</span><span data-lang="en" class="" hidden>What runs on each thread, and the rules that follow from it.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Canvas, entrada, eventos e mensagens na thread principal.</span><span data-lang="en" class="" hidden>Canvas, input, events and messages on the main thread.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Onde a simulação roda, e onde o código da sua aplicação entra.</span><span data-lang="en" class="" hidden>Where the simulation runs, and where your application code goes.</span></p>
+          </li>
+        </ul>
       </section>
-
-      <section class="flex flex-col gap-4 my-8" id="sumario">
-        <h2 class="text-2xl font-bold text-slate-900"><span data-lang="pt" class="">Sumário do Manual</span><span data-lang="en" class="" hidden>Manual Contents</span></h2>
-        <p class="text-xs text-slate-600 leading-relaxed"><span data-lang="pt" class="">Em ordem de leitura — cada capítulo assume os anteriores.</span><span data-lang="en" class="" hidden>In reading order — each chapter builds on the ones before it.</span></p>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          
-          <a href="/docs/core/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">1</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">terminal</span><span data-lang="pt" class="">A ponte: Main Thread & VoxelEngine</span><span data-lang="en" class="" hidden>The bridge: Main Thread & VoxelEngine</span></span>
-            </span>
-          </a>
-          <a href="/docs/runtime/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">2</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">smart_toy</span><span data-lang="pt" class="">Onde o mundo roda: Engine Worker & plugins</span><span data-lang="en" class="" hidden>Where the world runs: Engine Worker & plugins</span></span>
-            </span>
-          </a>
-          <a href="/docs/chunk-worker/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">3</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">hub</span><span data-lang="pt" class="">Gerando o mundo: Chunk Worker</span><span data-lang="en" class="" hidden>Generating the world: Chunk Worker</span></span>
-            </span>
-          </a>
-          <a href="/docs/procedural-generation/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">4</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">terrain</span><span data-lang="pt" class="">Terreno sem dor: abstração de geração</span><span data-lang="en" class="" hidden>Terrain without pain: generation abstraction</span></span>
-            </span>
-          </a>
-          <a href="/docs/blocks/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">5</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">grid_view</span><span data-lang="pt" class="">Definindo blocos: BlockRegistry</span><span data-lang="en" class="" hidden>Defining blocks: BlockRegistry</span></span>
-            </span>
-          </a>
-          <a href="/docs/rendering/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">6</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">polyline</span><span data-lang="pt" class="">Desenhando voxels: malhas & volumetria</span><span data-lang="en" class="" hidden>Drawing voxels: meshes & volumetrics</span></span>
-            </span>
-          </a>
-          <a href="/docs/physics/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">7</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">sports_esports</span><span data-lang="pt" class="">Movimento & colisão: física cinemática</span><span data-lang="en" class="" hidden>Movement & collision: kinematic physics</span></span>
-            </span>
-          </a>
-          <a href="/docs/fluids/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">8</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">water_drop</span><span data-lang="pt" class="">Água e lava: simulação de fluidos</span><span data-lang="en" class="" hidden>Water and lava: fluid simulation</span></span>
-            </span>
-          </a>
-          <a href="/docs/dimensions/" class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 hover:border-slate-300 hover:bg-white flex items-start gap-3 shadow-xs hover:shadow-md transition-all">
-            <span class="font-mono text-xs text-slate-400 mt-0.5">9</span>
-            <span class="flex flex-col gap-0.5">
-              <span class="text-sm font-bold text-slate-900 flex items-center gap-1.5"><span class="material-symbols-outlined text-[16px] text-emerald-600">public</span><span data-lang="pt" class="">Múltiplos mundos: dimensões & atmosfera</span><span data-lang="en" class="" hidden>Multiple worlds: dimensions & atmosphere</span></span>
-            </span>
-          </a>
-        </div>
+      <section class="mt-10">
+        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></h2>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O tipo de cada voxel: cor, colisão, luz, atrito e comportamento.</span><span data-lang="en" class="" hidden>The type of each voxel: colour, collision, light, friction and behaviour.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Escala, alcance e memória: como dimensionar um mundo.</span><span data-lang="en" class="" hidden>Scale, range and memory: how to size a world.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">De um relevo pronto por camadas até uma função por voxel.</span><span data-lang="en" class="" hidden>From layered terrain to one function per voxel.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Voxels que vêm da rede, de um arquivo ou de um sensor, sem travar a tela.</span><span data-lang="en" class="" hidden>Voxels that come from the network, a file or a sensor, without freezing the screen.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Consultar, escavar, pintar e escrever voxels em lote.</span><span data-lang="en" class="" hidden>Query, dig, paint and write voxels in bulk.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Gerador, gravidade, céu e luz reunidos em um ambiente.</span><span data-lang="en" class="" hidden>Generator, gravity, sky and light bundled into one environment.</span></p>
+          </li>
+        </ul>
       </section>
-
-      <section class="flex flex-col gap-4 my-8" id="docs">
-        <h2 class="text-2xl font-bold text-slate-900"><span data-lang="pt" class="">Referência (Docs)</span><span data-lang="en" class="" hidden>Reference (Docs)</span></h2>
-        <p class="text-xs text-slate-600 leading-relaxed"><span data-lang="pt" class="">O Manual acima explica o porquê; a referência é o onde — assinatura exata, 35 módulos, um por página, cada um com demonstração executável.</span><span data-lang="en" class="" hidden>The Manual above explains the why; the reference is the where — exact signatures, 35 modules, one per page, each with a runnable demo.</span></p>
-        <a class="text-sm text-emerald-700 font-semibold hover:text-emerald-800 transition-colors" href="/docs/api/"><span data-lang="pt" class="">Abrir Docs →</span><span data-lang="en" class="" hidden>Open Docs →</span></a>
+      <section class="mt-10">
+        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></h2>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Malha ou raymarch, sombras, efeitos e passes próprios.</span><span data-lang="en" class="" hidden>Mesh or raymarch, shadows, effects and custom passes.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Colisão com a grade, câmera em primeira pessoa e corpos móveis.</span><span data-lang="en" class="" hidden>Grid collision, first-person camera and moving bodies.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Os três simuladores da engine e quando usar cada um.</span><span data-lang="en" class="" hidden>The three simulators in the engine and when to use each.</span></p>
+          </li>
+        </ul>
       </section>
-
-      <section class="flex flex-col gap-4 my-8" id="scripts-qualidade">
-        <h2 class="text-2xl font-bold text-slate-900"><span data-lang="pt" class="">Scripts & Qualidade</span><span data-lang="en" class="" hidden>Scripts & Quality</span></h2>
-        <p class="text-xs text-slate-600 leading-relaxed"><span data-lang="pt" class="">Scripts de validação de AST rodam a cada build para impedir que APIs do DOM ou do Three.js vazem para dentro dos workers de background.</span><span data-lang="en" class="" hidden>AST validation scripts run on every build to stop DOM or Three.js APIs from leaking into the background workers.</span></p>
-        <div class="bg-slate-900 rounded-xl p-4 flex flex-col gap-1.5 font-mono text-xs shadow-md border border-slate-800 text-slate-200">
-          <div><span class="text-emerald-400 font-bold">❯</span> <span class="text-emerald-300 font-semibold">npm run check:boundary</span></div>
-          <div><span class="text-sky-400 font-bold">❯</span> <span class="text-sky-300 font-semibold">npm run check:shared</span></div>
-          <div><span class="text-slate-400 font-bold">❯</span> <span class="text-slate-300 font-semibold">npm run typecheck</span></div>
-        </div>
+      <section class="mt-10">
+        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></h2>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Lidar de drone, tomografia, relevo real e gêmeos digitais.</span><span data-lang="en" class="" hidden>Drone lidar, tomography, real terrain and digital twins.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">A água fora do jogo: um vale, uma barragem e medidas que fecham.</span><span data-lang="en" class="" hidden>Water outside a game: a valley, a dam and measurements that add up.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Cinco aplicações para abrir, ler e copiar.</span><span data-lang="en" class="" hidden>Five applications to open, read and copy from.</span></p>
+          </li>
+        </ul>
       </section>
-
-      <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-center justify-between gap-4 shadow-xs">
-        <span class="text-xs text-slate-600"><span data-lang="pt" class="">Comece pelo capítulo 1:</span><span data-lang="en" class="" hidden>Start with chapter 1:</span></span>
-        <a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 shadow-sm text-xs" href="/docs/core/">
-          <span><span data-lang="pt" class="">A ponte: Main Thread & VoxelEngine</span><span data-lang="en" class="" hidden>The bridge: Main Thread & VoxelEngine</span></span>
-          <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
-        </a>
-      </footer>
+      <section class="mt-10">
+        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></h2>
+        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Todos os comandos que já vêm na engine, e como criar os seus.</span><span data-lang="en" class="" hidden>Every command built into the engine, and how to add yours.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O que medir, o que custa caro e o que ajustar primeiro.</span><span data-lang="en" class="" hidden>What to measure, what is expensive and what to tune first.</span></p>
+          </li>
+          <li>
+            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O que a engine ainda não faz, para decidir antes de começar.</span><span data-lang="en" class="" hidden>What the engine does not do yet, so you can decide before starting.</span></p>
+          </li>
+        </ul>
+      </section>
+      <section class="mt-10">
+        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Referência de API</span><span data-lang="en" class="" hidden>API reference</span></h2>
+        <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Assinaturas exatas de 38 módulos, cada um com um exemplo que roda na página. <a class="text-emerald-700 font-semibold" href="/docs/api/">Abrir a referência</a></span><span data-lang="en" class="" hidden>Exact signatures for 38 modules, each with an example that runs on the page. <a class="text-emerald-700 font-semibold" href="/docs/api/">Open the reference</a></span></p>
+      </section>
     </main>
   </div>
+
   <script>
     document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
       document.getElementById('docs-sidebar')?.classList.toggle('-translate-x-full');
     });
-    function switchTab(tabId, el) {
-      document.querySelectorAll('.code-tab-pane').forEach((p) => p.classList.add('hidden'));
-      document.querySelectorAll('[id^="btn-tab-"]').forEach((b) => {
-        b.classList.remove('bg-slate-900', 'text-emerald-400', 'font-semibold', 'border-t-2', 'border-emerald-500');
-        b.classList.add('text-slate-400');
-      });
-      document.getElementById(tabId)?.classList.remove('hidden');
-      el.classList.remove('text-slate-400');
-      el.classList.add('bg-slate-900', 'text-emerald-400', 'font-semibold', 'border-t-2', 'border-emerald-500');
-    }
   </script>
   <script type="module" src="/docs/src/lang-switcher.js"></script>
 </body>

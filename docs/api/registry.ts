@@ -18,8 +18,11 @@ export interface ApiExample {
   /** Nome da demonstração, mostrado no cabeçalho do playground. */
   title: string;
   code: string;
-  /** '2d' entrega o canvas em contexto 2D; o resto monta WebGL por conta própria. */
-  visual?: '2d';
+  /**
+   * '2d' entrega o canvas em contexto 2D; 'webgl' só mostra o canvas, para o exemplo criar o
+   * próprio renderer. Sem valor, quem mostra o palco é o sandbox que o exemplo chamar.
+   */
+  visual?: '2d' | 'webgl';
   /** Observação exibida acima do editor (como interagir, o que esperar). */
   note?: string;
 }
@@ -67,9 +70,10 @@ export const GROUPS: ApiGroup[] = [
         members: [
           { kind: 'constructor', signature: 'new VoxelEngine({ canvas, worker })', desc: "O worker é criado no call site (<code>new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' })</code>) para o bundler encontrá-lo. O canvas é transferido no construtor." },
           { kind: 'method', signature: 'start(config?: { worldType?, flight?, shaders? }): void', desc: 'Libera a simulação no worker (equivale ao comando <code>/start</code>).' },
-          { kind: 'method', signature: 'lockPointer(): Promise&lt;void&gt;', desc: 'Pointer lock do canvas; no-op em modo mobile.' },
-          { kind: 'method', signature: 'unlockPointer()', desc: 'Pointer lock do canvas; no-op em modo mobile.' },
-          { kind: 'method', signature: 'isLockedPointer()', desc: 'Pointer lock do canvas; no-op em modo mobile.' },
+          { kind: 'method', signature: 'lockPointer(): Promise&lt;void&gt;', desc: 'Prende o ponteiro no canvas. Em modo mobile equivale a <code>setMobileLocked(true)</code>.' },
+          { kind: 'method', signature: 'unlockPointer()', desc: 'Solta o ponteiro. Em modo mobile equivale a <code>setMobileLocked(false)</code>.' },
+          { kind: 'method', signature: 'isLockedPointer()', desc: 'Diz se o jogador está no controle: ponteiro preso, ou travado pelo modo mobile.' },
+          { kind: 'method', signature: 'hasStarted()', desc: 'Diz se <code>start()</code> já foi chamado.' },
           { kind: 'method', signature: 'setInputBlocked(blocked: boolean): void', desc: 'Congela o input — é o que mantém esta página digitável enquanto a engine roda ao lado.' },
           { kind: 'method', signature: 'setMobileMode(enabled)', desc: 'Troca pointer lock por controles de toque.' },
           { kind: 'method', signature: 'setMobileLocked(locked)', desc: 'Troca pointer lock por controles de toque.' },
@@ -82,17 +86,22 @@ export const GROUPS: ApiGroup[] = [
           { kind: 'method', signature: 'selectBlock(type)', desc: 'Hotbar do jogador, no worker.' },
           { kind: 'method', signature: 'selectSlot(index)', desc: 'Hotbar do jogador, no worker.' },
           { kind: 'method', signature: 'setHotbar(types)', desc: 'Hotbar do jogador, no worker.' },
-          { kind: 'method', signature: 'sendCommand(command, args?)', desc: '<code>sendCommand</code> dispara um comando registrado; <code>send</code> fala com plugins via <code>ctx.onMessage</code>.' },
-          { kind: 'method', signature: 'send(name, data?)', desc: '<code>sendCommand</code> dispara um comando registrado; <code>send</code> fala com plugins via <code>ctx.onMessage</code>.' },
+          { kind: 'method', signature: 'sendCommand(command, args?)', desc: 'Executa no worker um comando registrado, como <code>/time</code>.' },
+          { kind: 'method', signature: 'send(name, data?)', desc: 'Envia uma mensagem aos plugins, que a recebem com <code>ctx.onMessage(name, handler)</code>. <code>sendMessage</code> faz o mesmo.' },
           { kind: 'method', signature: 'setFlightMode(enabled: boolean)', desc: 'Atalhos para os comandos equivalentes.' },
           { kind: 'method', signature: 'toggleShaders(on)', desc: 'Atalhos para os comandos equivalentes.' },
           { kind: 'method', signature: 'teleport(x, y, z)', desc: 'Atalhos para os comandos equivalentes.' },
           { kind: 'method', signature: 'regenerateWorld(type)', desc: 'Atalhos para os comandos equivalentes.' },
-          { kind: 'event', signature: "'stats'", desc: 'Uma vez por segundo: <code>fps</code>, <code>frameTimeMs</code>, <code>renderTimeMs</code>, <code>triangles</code>, <code>calls</code>, <code>loadedChunks</code>, <code>workers</code>, <code>gpuMemoryMB</code>, <code>voxelRamMB</code>, <code>dimension</code>, <code>isUnderwater</code>.' },
-          { kind: 'event', signature: "'block:break'", desc: 'Eventos vindos do worker, mais o estado do pointer lock.' },
-          { kind: 'event', signature: "'block:place'", desc: 'Eventos vindos do worker, mais o estado do pointer lock.' },
-          { kind: 'event', signature: "'lock_change'", desc: 'Eventos vindos do worker, mais o estado do pointer lock.' },
-          { kind: 'event', signature: "'fatal_error'", desc: 'Eventos vindos do worker, mais o estado do pointer lock.' },
+          { kind: 'event', signature: '\'stats\'', desc: 'A cada quadro desenhado: <code>fps</code>, <code>frameTimeMs</code>, <code>renderTimeMs</code>, <code>triangles</code>, <code>calls</code>, <code>loadedChunks</code>, <code>workers</code>, <code>gpuMemoryMB</code>, <code>voxelRamMB</code>, <code>dimension</code>, <code>isUnderwater</code>. Os números de memória são recalculados uma vez por segundo.' },
+          { kind: 'event', signature: '\'block:break\'', desc: 'O jogador quebrou ou colocou um bloco: <code>{ position, normal, blockType }</code>.' },
+          { kind: 'event', signature: '\'block:place\'', desc: 'O jogador quebrou ou colocou um bloco: <code>{ position, normal, blockType }</code>.' },
+          { kind: 'event', signature: '\'lock_change\'', desc: 'O ponteiro foi preso ou solto: <code>{ isLocked, wasLocked }</code>.' },
+          { kind: 'event', signature: '\'selection_change\'', desc: 'Outro bloco na mão: <code>{ type, slot }</code>.' },
+          { kind: 'event', signature: '\'chat:message\'', desc: 'Texto que um comando ou plugin quer mostrar: <code>{ text }</code>.' },
+          { kind: 'event', signature: '\'player:mode\'', desc: 'Um comando trocou o modo do jogador: <code>{ mode }</code>.' },
+          { kind: 'event', signature: '\'engine:profile\'', desc: 'Tempo por fase do quadro, medido pelo <code>FrameProfiler</code>.' },
+          { kind: 'event', signature: '\'keydown\' | \'keyup\'', desc: 'Teclas com o ponteiro preso, com o <code>KeyboardEvent</code> original.' },
+          { kind: 'event', signature: 'ctx.emitToMain(name, data)', desc: 'Qualquer evento que um plugin envie com <code>ctx.emitToMain(nome, dados)</code>. Erros fatais do worker vão para o console, não para um evento.' },
           { kind: 'method', signature: 'destroy(): void', desc: 'Solta o ponteiro, remove os listeners e encerra o worker (e os chunk workers que ele abriu).' }
         ],
         example: {
@@ -125,6 +134,61 @@ demo.onStats((s) => {
 
 print('engine no ar. o teclado só vai para ela enquanto o ponteiro estiver travado.');
 print('experimente trocar renderDistance acima e executar de novo.');`
+        }
+      },
+      {
+        id: 'orbit-camera-rig',
+        name: 'createOrbitCameraRig',
+        kind: 'function',
+        entry: 'import { createOrbitCameraRig } from \'@voxel/engine\';',
+        file: 'engine/camera/OrbitCameraRig.ts',
+        summary:
+          'Câmera que gira em volta de um ponto, pronta para visualizadores e editores sem jogador. Junta <code>PerspectiveCamera</code> e <code>OrbitControls</code>. Funciona só na main thread, porque os controles escutam o mouse no canvas da página.',
+        summaryPlain: 'Câmera orbital pronta para visualizadores sem jogador. Só na main thread.',
+        members: [
+          { kind: 'method', signature: 'createOrbitCameraRig(canvas, options?): OrbitCameraRig', desc: 'Cria a câmera e liga os controles ao canvas.' },
+          { kind: 'property', signature: 'target?, distance?, minDistance?, maxDistance?, maxPolarAngle?', desc: 'Ponto observado, distância inicial (40) e limites. Por padrão a câmera não desce abaixo do horizonte.' },
+          { kind: 'property', signature: 'enableDamping?, autoRotate?, autoRotateSpeed?, fov?, near?, far?', desc: 'Movimento suave (ligado), giro automático (desligado) e lente.' },
+          { kind: 'property', signature: 'camera', desc: 'Os objetos Three.js, para ajustes diretos.' },
+          { kind: 'property', signature: 'controls', desc: 'Os objetos Three.js, para ajustes diretos.' },
+          { kind: 'method', signature: 'update()', desc: 'Chame uma vez por quadro, antes de desenhar.' },
+          { kind: 'method', signature: 'setAspect(width, height)', desc: 'Chame quando o canvas mudar de tamanho.' },
+          { kind: 'method', signature: 'dispose()', desc: 'Remove os listeners do canvas.' }
+        ],
+        example: {
+          title: 'Um visualizador de voxels em poucas linhas',
+          note: 'Arraste para girar e use a roda para aproximar. A cena é do Three.js, e a malha vem da engine.',
+          visual: 'webgl',
+          code: `const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(0x0b1220);
+cena.add(new THREE.HemisphereLight(0xcfe8ff, 0x1b222c, 2));
+
+// Uma pirâmide de voxels, malhada pelo ChunkGeometry
+cena.add(voxelObject(24, (ctx) => {
+  for (let y = 0; y < 12; y++) {
+    for (let x = y; x < 24 - y; x++) for (let z = y; z < 24 - y; z++) {
+      ctx.setBlock(x, y, z, y % 3 === 0 ? BLOCKS.sand : BLOCKS.stone);
+    }
+  }
+}));
+
+const rig = createOrbitCameraRig(canvas, {
+  distance: 42, minDistance: 20, maxDistance: 90, autoRotate: true
+});
+
+let raf = 0;
+const quadro = () => {
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  renderer.setSize(w, h, false);
+  rig.setAspect(w, h);
+  rig.update();
+  renderer.render(cena, rig.camera);
+  hud('distância: ' + rig.camera.position.distanceTo(rig.controls.target).toFixed(1));
+  raf = requestAnimationFrame(quadro);
+};
+quadro();
+onStop(() => { cancelAnimationFrame(raf); rig.dispose(); renderer.dispose(); });`
         }
       },
       {
@@ -216,9 +280,13 @@ print('verde nasce a cada emit; dourado só nos pares (o listener filtra).');`
         summaryPlain: 'O entrypoint do engine worker: monta mundo, player, render e plugins.',
         members: [
           { kind: 'property', signature: 'createChunkWorker: () =&gt; Worker', desc: 'Obrigatório. Fábrica do chunk worker; a entry dele chama <code>runChunkWorker</code>.' },
+          { kind: 'property', signature: 'createFluidWorker?: () =&gt; Worker', desc: 'Fábrica do worker de fluido, cuja entrada chama <code>runFluidWorker</code>. Necessária para <code>fluidSimulation: "volume"</code>.' },
           { kind: 'property', signature: 'setup?: () =&gt; void', desc: 'Roda antes do mundo existir: registre blocos, dimensões, geradores e entidades.' },
           { kind: 'property', signature: 'plugins?: EnginePlugin[]', desc: 'Cada <code>setup(ctx)</code> é chamado depois que o mundo existe.' },
-          { kind: 'property', signature: "world?: Partial&lt;Omit&lt;ProceduralWorldOptions, 'camera' | 'createChunkWorker'&gt;&gt;", desc: '<code>chunkSize</code>, <code>renderDistance</code>, <code>voxelsPerBlock</code>, <code>lodRings</code>, <code>greedyMeshing</code>, <code>voxelGrain</code>, <code>voxelEdge</code>, <code>chunkRenderer</code>…' },
+          { kind: 'property', signature: "world?: Partial&lt;Omit&lt;ProceduralWorldOptions, 'camera' | 'createChunkWorker' | 'createFluidWorker'&gt;&gt;", desc: '<code>chunkSize</code>, <code>renderDistance</code>, <code>voxelsPerBlock</code>, <code>lodRings</code>, <code>greedyMeshing</code>, <code>voxelGrain</code>, <code>voxelEdge</code>, <code>chunkRenderer</code>…' },
+          { kind: 'property', signature: 'dynamicResolution?: boolean | DynamicResolutionOptions', desc: 'Baixa a resolução interna quando a GPU passa do tempo alvo. Desligada por padrão.' },
+          { kind: 'property', signature: 'initialPlayerMode?: PlayerMode', desc: '<code>"debug"</code> (padrão) voa e atravessa blocos; <code>"normal"</code> anda e colide.' },
+          { kind: 'property', signature: 'player?: Partial&lt;PlayerOptions&gt; | false', desc: 'Física, tamanho e velocidade do jogador. <code>false</code> cria o mundo sem jogador nem hotbar.' },
           { kind: 'property', signature: 'hotbar?: number[]', desc: 'Blocos nas teclas numéricas e onde o jogador nasce.' },
           { kind: 'property', signature: 'spawnPoint?: BlockPosition', desc: 'Blocos nas teclas numéricas e onde o jogador nasce.' },
           { kind: 'property', signature: 'targetTps?: number', desc: 'Taxa do tick fixo e escala relativa do jogador (0.35 ≈ miniatura, para micro-voxel).' },
@@ -268,8 +336,8 @@ print('mundo subindo com a configuração acima; clique para entrar nele.');`
           { kind: 'property', signature: 'scene: Scene', desc: 'Os objetos Three.js do worker.' },
           { kind: 'property', signature: 'camera: PerspectiveCamera', desc: 'Os objetos Three.js do worker.' },
           { kind: 'property', signature: 'world: ProceduralWorld', desc: 'Streaming de chunks, movimento, quebra e colocação.' },
-          { kind: 'property', signature: 'player: Player', desc: 'Streaming de chunks, movimento, quebra e colocação.' },
-          { kind: 'property', signature: 'interaction: PlayerInteraction', desc: 'Streaming de chunks, movimento, quebra e colocação.' },
+          { kind: 'property', signature: 'player: Player | null', desc: '<code>null</code> quando o worker foi iniciado com <code>player: false</code>.' },
+          { kind: 'property', signature: 'interaction: PlayerInteraction | null', desc: '<code>null</code> quando o worker foi iniciado com <code>player: false</code>.' },
           { kind: 'property', signature: 'particles: VoxelParticles', desc: 'Pool compartilhado: a engine simula, o plugin decide o que emitir.' },
           { kind: 'property', signature: 'postProcessor', desc: 'A pilha de tela cheia e o grading.' },
           { kind: 'property', signature: 'shaders', desc: 'A pilha de tela cheia e o grading.' },
@@ -279,6 +347,8 @@ print('mundo subindo com a configuração acima; clique para entrar nele.');`
           { kind: 'property', signature: 'started: boolean', desc: 'A simulação fica parada até <code>/start</code>.' },
           { kind: 'property', signature: 'shadersEnabled: boolean', desc: 'A simulação fica parada até <code>/start</code>.' },
           { kind: 'property', signature: 'voxelsPerBlock: number', desc: 'A simulação fica parada até <code>/start</code>.' },
+          { kind: 'method', signature: 'setShadersEnabled(enabled)', desc: 'Liga ou desliga a pilha de efeitos e emite <code>"shaders"</code>.' },
+          { kind: 'method', signature: 'setShaderQuality(quality)', desc: 'Aplica um preset de qualidade e emite <code>"shaders:quality"</code>.' },
           { kind: 'method', signature: 'emitToMain(event, payload?)', desc: 'Conversa com a main thread nos dois sentidos.' },
           { kind: 'method', signature: 'onMessage(name, handler)', desc: 'Conversa com a main thread nos dois sentidos.' },
           { kind: 'event', signature: "'start'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
@@ -286,7 +356,7 @@ print('mundo subindo com a configuração acima; clique para entrar nele.');`
           { kind: 'event', signature: "'render'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
           { kind: 'event', signature: "'predraw'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
           { kind: 'event', signature: "'postdraw'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
-          { kind: 'event', signature: "'shaders'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
+          { kind: 'event', signature: '\'shaders\' | \'shaders:quality\'', desc: 'Os efeitos foram ligados, desligados ou trocaram de preset.' },
           { kind: 'event', signature: "'keydown'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
           { kind: 'event', signature: "'keyup'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
           { kind: 'event', signature: "'block:break'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
@@ -351,9 +421,11 @@ print('/boom executado — o plugin abriu uma cratera no mundo real.');`
           'Comandos de barra do worker. Nomes normalizados (caixa e <code>/</code> não importam) e aliases por handler. O runtime já registra os nativos: <code>/start</code>, <code>/time</code>, <code>/creative</code>, <code>/survival</code>, <code>/shaders</code>, <code>/tonemap</code>, <code>/shadows</code>, <code>/ssao</code>, <code>/bloom</code>, <code>/godrays</code>, <code>/exposure</code>, <code>/grain</code>, <code>/vignette</code>, <code>/wireframe</code>, <code>/brickmap</code>, <code>/tp</code>, <code>/spawn</code>, <code>/regen</code>, <code>/set</code> e <code>/fluid</code>.',
         summaryPlain: 'Os comandos de barra do worker, com aliases e normalização de nome.',
         members: [
-          { kind: 'method', signature: 'register(names: string | string[], handler): void', desc: '<code>CommandHandler = (args: string[], ctx: EngineContext) =&gt; void</code>.' },
+          { kind: 'method', signature: 'register(names: string | string[], handler, meta?): void', desc: '<code>CommandHandler = (args: string[], ctx: EngineContext) =&gt; void</code>. <code>meta</code> traz <code>usage</code>, <code>description</code> e <code>hidden</code>, usados pelo <code>/help</code>. Registrar um nome que já existe substitui o comando.' },
           { kind: 'method', signature: 'has(name)', desc: 'Consulta o que existe.' },
           { kind: 'method', signature: 'list()', desc: 'Consulta o que existe.' },
+          { kind: 'method', signature: 'entries(): CommandEntry[]', desc: 'Os comandos com nome, aliases, uso e descrição. É o que o <code>/help</code> lista.' },
+          { kind: 'method', signature: 'getEntry(name)', desc: 'Os comandos com nome, aliases, uso e descrição. É o que o <code>/help</code> lista.' },
           { kind: 'method', signature: 'execute(name, args, ctx): boolean', desc: '<code>false</code> quando o comando não existe.' },
           { kind: 'method', signature: 'engine.sendCommand(cmd, args)', desc: 'Da main thread e de dentro do worker, respectivamente.' },
           { kind: 'method', signature: 'ctx.executeCommand(cmd, args)', desc: 'Da main thread e de dentro do worker, respectivamente.' }
@@ -607,7 +679,7 @@ print('job enviado. troque greedyMeshing para false e compare a contagem de tri�
         entry: "import { blockRegistry, AIR, type BlockConfig } from '@voxel/engine/worker';",
         file: 'engine/blocks/BlockRegistry.ts',
         summary:
-          'Tabela global de blocos. As consultas quentes (sólido, opaco, fluido, opacidade de luz, atrito) viram bitflags e arrays planos de 256 posições, porque o mesher e a física as chamam milhões de vezes por quadro. IDs cabem em <code>0..127</code> (o volume é <code>Int8Array</code>) e <code>AIR = -1</code>. É um singleton <b>por thread</b>.',
+          'Tabela global de blocos. As consultas quentes (sólido, opaco, fluido, opacidade de luz, atrito) viram bitflags e arrays planos de 1024 posições, porque o mesher e a física as chamam milhões de vezes por quadro. IDs vão de <code>0</code> a <code>1023</code> (o volume é <code>Int16Array</code>) e <code>AIR = -1</code>. É um singleton <b>por thread</b>.',
         summaryPlain: 'A tabela de blocos: bitflags e arrays planos para as consultas quentes.',
         members: [
           { kind: 'method', signature: 'register(config: BlockConfig)', desc: '<code>id</code>, <code>name</code>, <code>color</code>, <code>solid</code>, <code>opaque</code>, <code>fluid</code>, <code>flows</code>, <code>swimmable</code>, <code>transparent</code>, <code>luminance</code>, <code>lightOpacity</code>, <code>slipperiness</code>, <code>air</code>, <code>meshType</code>.' },
@@ -690,7 +762,7 @@ for (const b of blocos) {
         entry: "// módulo interno da engine: importe pelo caminho do arquivo\nimport ChunkData from 'engine/chunk/ChunkData';",
         file: 'engine/chunk/ChunkData.ts',
         summary:
-          'O volume de um chunk: <code>size³</code> células em <code>Int8Array</code>, mais os níveis de água em <code>Uint8Array</code>. Implementa <code>ChunkContext</code>, então é ele que o seu <code>WorldGenerator</code> recebe. Coordenadas são sempre de <b>mundo</b>.',
+          'O volume de um chunk: <code>size³</code> células em <code>Int16Array</code>, mais os níveis de água em <code>Uint8Array</code>. Implementa <code>ChunkContext</code>, então é ele que o seu <code>WorldGenerator</code> recebe. Coordenadas são sempre de <b>mundo</b>.',
         summaryPlain: 'O volume de um chunk e o contexto que o gerador recebe.',
         members: [
           { kind: 'constructor', signature: 'new ChunkData({ size, height, startX…endZ, worldParams, simplex?, voxelsPerBlock? })', desc: 'O construtor já chama o gerador de <code>worldParams.worldType</code>.' },
@@ -699,7 +771,7 @@ for (const b of blocos) {
           { kind: 'method', signature: 'clearBlock(x, y, z)', desc: 'Coordenadas de mundo; fora do chunk vira no-op / <code>-1</code>.' },
           { kind: 'method', signature: 'idx(x, y, z): number', desc: 'Índice da célula, ou <code>-1</code> fora do chunk.' },
           { kind: 'method', signature: 'octaveBaseNoise(x, z, scaleMult, octaves)', desc: 'Ruído fractal normalizado, pela seed do mundo.' },
-          { kind: 'property', signature: 'blocks: Int8Array', desc: 'Layout <code>(y * size + z) * size + x</code>; água de 0 a 255.' },
+          { kind: 'property', signature: 'blocks: Int16Array', desc: 'Layout <code>(y * size + z) * size + x</code>; água de 0 a 255.' },
           { kind: 'property', signature: 'waterLevels: Uint8Array', desc: 'Layout <code>(y * size + z) * size + x</code>; água de 0 a 255.' },
           { kind: 'method', signature: 'getData(): ChunkDataResult', desc: 'O payload transferível que vai ao mesher.' }
         ],
@@ -828,7 +900,7 @@ onStop(() => clearInterval(timer));`
         summaryPlain: 'Os contratos entre threads: estruturas planas e TypedArrays transferíveis.',
         members: [
           { kind: 'property', signature: 'WorldParams { seed, worldType, terrain }', desc: '<code>TerrainParams { scale, magnitude, offset, octaves, persistence }</code>.' },
-          { kind: 'property', signature: 'ChunkDataResult { startX…endZ, blocks: Int8Array, waterLevels: Uint8Array }', desc: 'O volume pronto para o mesher.' },
+          { kind: 'property', signature: 'ChunkDataResult { startX…endZ, blocks: Int16Array, waterLevels: Uint8Array }', desc: 'O volume pronto para o mesher.' },
           { kind: 'property', signature: 'ChunkBorders { negX?, posX?, negY?, posY?, negZ?, posZ? }', desc: 'Fatias de 1 bloco por face, guardadas por chunk.' },
           { kind: 'property', signature: 'GeometryData { positions, normals, uvs, colors, ao, light, isWater, creationTime, vertices }', desc: 'Atributos do mesh; <code>vertices</code> é o índice <code>Uint32Array</code>.' },
           { kind: 'property', signature: 'ChunkJobData / WorkerResponse', desc: 'O job que vai e volta do chunk worker.' },
@@ -1320,11 +1392,11 @@ demo.onFrame(() => {
         entry: "import { dimensionRegistry, DEFAULT_DIMENSION, type DimensionDefinition } from '@voxel/engine/worker';",
         file: 'engine/dimension/Dimension.ts',
         summary:
-          'Uma dimensão amarra gerador, física e atmosfera num objeto só: trocar de dimensão troca o gerador do mundo, a gravidade do jogador e o céu de uma vez.',
+          'Uma dimensão junta gerador, física e atmosfera num objeto só. Trocar de dimensão troca o gerador do mundo e o céu. A gravidade fica à disposição do jogo, que a aplica no jogador.',
         summaryPlain: 'Gerador, física e atmosfera num objeto só; trocar troca os três.',
         members: [
           { kind: 'property', signature: 'DimensionDefinition { id, name, generatorId, accentColor, physics, atmosphere }', desc: '<code>generatorId</code> aponta para um <code>WorldGenerator</code> registrado.' },
-          { kind: 'property', signature: 'DimensionPhysics { gravity, … }', desc: 'Entra no <code>Player</code> quando a dimensão é ativada.' },
+          { kind: 'property', signature: 'DimensionPhysics { gravity, … }', desc: 'A engine guarda os valores, e o jogo decide como usar. Para mudar a queda do jogador, chame <code>player.setGravity(…)</code> ao trocar de dimensão.' },
           { kind: 'property', signature: 'DimensionAtmosphere { daySkyColor, nightSkyColor, horizonColor, ambient*, hasDayNightCycle, hasClouds, hasSun, hasMoon }', desc: 'Consumida pelo <code>Sky</code> e pelos materiais do mundo.' },
           { kind: 'method', signature: 'register(dim)', desc: 'Singleton por thread; a primeira registrada é a inicial.' },
           { kind: 'method', signature: 'get(id)', desc: 'Singleton por thread; a primeira registrada é a inicial.' },
@@ -1467,10 +1539,11 @@ cena.onFrame(() => {
           'Resolvedor de colisão AABB em grid de voxels. Resolve um eixo por vez (X, Y, Z) para não tunelar em esquinas, sobe degraus até <code>stepHeight</code> sozinho e conhece a borda de agachamento. Só exige do mundo um <code>isBlockSolid(x, y, z)</code>.',
         summaryPlain: 'Colisão AABB eixo a eixo contra o grid, com step height.',
         members: [
-          { kind: 'constructor', signature: 'new KinematicBody({ dimensions, gravity?, friction?, eyeHeight?, unitScale?, stepHeight? })', desc: 'Padrões: <code>gravity 0.008</code>, <code>friction 0.9</code>, <code>stepHeight 0.6 * unitScale</code>.' },
+          { kind: 'constructor', signature: 'new KinematicBody({ dimensions, gravity?, friction?, eyeHeight?, unitScale?, stepHeight? })', desc: 'Padrões: <code>gravity 0.008</code>, <code>friction 0.9</code>, <code>stepHeight 0</code> (não sobe degrau).' },
           { kind: 'property', signature: 'position', desc: 'Estado do corpo, em unidades de mundo.' },
           { kind: 'property', signature: 'velocity', desc: 'Estado do corpo, em unidades de mundo.' },
           { kind: 'property', signature: 'isGrounded', desc: 'Estado do corpo, em unidades de mundo.' },
+          { kind: 'property', signature: 'followGround = false', desc: 'Com <code>true</code>, descer um desnível de até <code>stepHeight</code> mantém o corpo no chão.' },
           { kind: 'method', signature: 'stepPhysics(world, dtScale?, applyGravity?, onCollision?)', desc: 'Gravidade, integração e resolução eixo a eixo em um passo.' },
           { kind: 'method', signature: 'moveAndCollide(world, dx, dy, dz, sneakEdge?): MoveResult', desc: '<code>{ x, y, z, collidedX, collidedY, collidedZ, onGround }</code>.' },
           { kind: 'method', signature: 'checkCollisionAt(pos, world)', desc: 'Testes pontuais e a caixa atual.' },
@@ -1646,7 +1719,7 @@ print('DDA: o raio anda célula a célula, sem malha e sem teste de triângulo.'
         id: 'fluid-ca',
         name: 'FluidCellularAutomata',
         kind: 'class',
-        entry: "import { FluidCellularAutomata, packCoord, unpackCoord } from '@voxel/engine/worker';",
+        entry: "ctx.world.fluidCA // a classe não é exportada: use a instância do mundo",
         file: 'engine/physics/FluidCellularAutomata.ts',
         summary:
           'Autômato celular de fluidos com <b>conjunto ativo</b>: só as células acordadas são processadas, com teto de transições por tick — um oceano parado custa zero. Trata queda, espalhamento, nascentes e a reação água + lava virando basalto. As coordenadas viram um inteiro por <code>packCoord</code> para o <code>Set</code> não alocar.',
@@ -1716,6 +1789,128 @@ print('packCoord(10, ' + (topo + 10) + ', 10) =', packCoord(10, topo + 10, 10));
 const saida = [0, 0, 0];
 unpackCoord(packCoord(10, topo + 10, 10), saida);
 print('unpackCoord ->', saida.join(', '));`
+        }
+      },
+      {
+        id: 'fluid-volume',
+        name: 'FluidVolume',
+        kind: 'class',
+        entry: 'import { FluidVolume } from \'./engine/physics/FluidVolume\'; // ainda não é exportado pelo pacote',
+        file: 'engine/physics/FluidVolume.ts',
+        summary:
+          'Fluido com <b>volume conservado</b>. Cada célula guarda de 0 a 255, e mover fluido é tirar de uma e pôr na outra. Funciona sozinho: não precisa de mundo, jogador nem renderização, e por isso serve para simulação técnica. Os dados ficam em blocos de 8³ células, e bloco parado dorme.',
+        summaryPlain: 'Fluido com volume conservado, em blocos de 8³. Funciona sem mundo e sem jogador.',
+        members: [
+          { kind: 'method', signature: 'load(bx, by, bz, ids, levels, wake = false)', desc: 'Entrega um bloco de 8³ células, na ordem <code>(y * 8 + z) * 8 + x</code>. Chega dormindo, a não ser que <code>wake</code> seja <code>true</code> ou que ele tenha nascente.' },
+          { kind: 'method', signature: 'edit(x, y, z, id, level)', desc: 'Troca uma célula e acorda a vizinhança. O volume posto ou tirado entra na conta de <code>consumed</code>.' },
+          { kind: 'method', signature: 'step()', desc: 'Avança a simulação em um passo.' },
+          { kind: 'method', signature: 'levelAt(x, y, z)', desc: 'Nível (0 a 255) e id do bloco em uma célula.' },
+          { kind: 'method', signature: 'idAt(x, y, z)', desc: 'Nível (0 a 255) e id do bloco em uma célula.' },
+          { kind: 'property', signature: 'volume', desc: 'Soma dos níveis de todas as células. O volume inicial mais <code>emitted</code> menos <code>consumed</code> é sempre igual a ele.' },
+          { kind: 'property', signature: 'emitted', desc: 'Volume criado por nascentes, e volume retirado por edições e reações.' },
+          { kind: 'property', signature: 'consumed', desc: 'Volume criado por nascentes, e volume retirado por edições e reações.' },
+          { kind: 'method', signature: 'takeRequests(): number[]', desc: 'Blocos que faltam para o fluido continuar, em três coordenadas cada. Até chegarem por <code>load</code>, valem como parede.' },
+          { kind: 'method', signature: 'takeChanges(): FluidBricks | null', desc: 'Entrega e limpa o que mudou desde a última chamada, para redesenhar só isso.' },
+          { kind: 'method', signature: 'takeReactions()', desc: 'Entrega e limpa o que mudou desde a última chamada, para redesenhar só isso.' },
+          { kind: 'method', signature: 'dropSleeping(steps?)', desc: 'Solta da memória os blocos que dormem há tempo.' },
+          { kind: 'property', signature: 'activeCount', desc: 'Blocos em movimento e blocos carregados.' },
+          { kind: 'property', signature: 'brickCount', desc: 'Blocos em movimento e blocos carregados.' }
+        ],
+        example: {
+          title: 'Uma coluna de água se espalha num tanque',
+          note: 'O <code>FluidVolume</code> roda sozinho na página, sem mundo. A altura de cada caixa é o nível da célula. Repare que o volume no rodapé não muda.',
+          code: `const N = 32;                       // tanque de 32 x 16 x 32 células
+const view = view3D({ target: [N / 2, 4, N / 2], distance: 44 });
+const fluido = new FluidVolume();
+
+// Uma coluna de água encostada num canto; o resto é ar.
+for (let bx = 0; bx < N / 8; bx++) for (let by = 0; by < 2; by++) for (let bz = 0; bz < N / 8; bz++) {
+  const ids = new Int16Array(512).fill(AIR), niveis = new Uint8Array(512);
+  if (bx === 0 && bz === 0) { ids.fill(BLOCKS.water); niveis.fill(255); }
+  fluido.load(bx, by, bz, ids, niveis, true);
+}
+const inicial = fluido.volume;
+
+view.add(new THREE.GridHelper(N, N / 2, 0x334155, 0x1e293b).translateX(N / 2).translateZ(N / 2));
+const caixa = new THREE.BoxGeometry(1, 1, 1).translate(0.5, 0.5, 0.5);
+const agua = new THREE.InstancedMesh(caixa, new THREE.MeshLambertMaterial({ color: 0x2f86d8 }), N * 16 * N);
+agua.frustumCulled = false;
+view.add(agua);
+
+const m = new THREE.Matrix4();
+let passos = 0, espera = 0;
+view.onFrame((dt) => {
+  espera += dt;
+  if (espera < 40) return;          // 25 passos por segundo
+  espera = 0;
+  fluido.step();
+  fluido.takeRequests();            // fora do tanque não há nada: vale como parede
+  passos++;
+
+  let n = 0;
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) for (let y = 0; y < 16; y++) {
+    const nivel = fluido.levelAt(x, y, z);
+    if (nivel <= 0) continue;
+    agua.setMatrixAt(n++, m.makeScale(1, nivel / 255, 1).setPosition(x, y, z));
+  }
+  agua.count = n;
+  agua.instanceMatrix.needsUpdate = true;
+  view.hud('passo ' + passos + ' · células com água: ' + n + ' · blocos ativos: ' + fluido.activeCount +
+    '\\nvolume: ' + fluido.volume + ' de ' + inicial + ' (diferença ' + (fluido.volume - inicial) + ')');
+});
+
+print('volume inicial:', inicial, '= 1024 células cheias x 255');`
+        }
+      },
+      {
+        id: 'run-fluid-worker',
+        name: 'runFluidWorker',
+        kind: 'function',
+        entry: 'import { runFluidWorker } from \'@voxel/engine/chunk-worker\';',
+        file: 'engine/runtime/FluidRuntime.ts',
+        summary:
+          'Entrada do worker de fluido, usado por <code>fluidSimulation: "volume"</code>. Ele roda um <code>FluidVolume</code> em uma thread própria e devolve ao mundo só o que mudou. Se o mundo atrasa, o worker espera, e a fila não cresce.',
+        summaryPlain: 'A entrada do worker que simula fluido por volume, fora da thread do mundo.',
+        members: [
+          { kind: 'method', signature: 'runFluidWorker(options?): void', desc: 'Chame uma vez, na entrada do worker. Passe a fábrica dele em <code>createFluidWorker</code>, no <code>runEngineWorker</code>.' },
+          { kind: 'property', signature: 'setup?: () =&gt; void', desc: 'Registre aqui os mesmos blocos dos outros workers. Cada worker tem o seu registro.' },
+          { kind: 'property', signature: 'stepsPerSecond?: number', desc: 'Passos por segundo. O padrão é 25.' }
+        ],
+        example: {
+          title: 'O trabalho que esse worker faz, passo a passo',
+          note: 'Um worker precisa de um arquivo próprio, então a página mostra o código da entrada e mede o mesmo laço aqui: passo, coleta do que mudou e volume.',
+          visual: '2d',
+          code: `print('// fluid.worker.ts');
+print("import { runFluidWorker } from '@voxel/engine/chunk-worker';");
+print('runFluidWorker({ setup: registrarBlocos, stepsPerSecond: 25 });');
+
+// O mesmo laço que runFluidWorker executa, medido na página.
+const c = canvas.getContext('2d');
+const sim = new FluidVolume();
+for (let bx = 0; bx < 8; bx++) for (let bz = 0; bz < 8; bz++) {
+  const ids = new Int16Array(512).fill(AIR), niveis = new Uint8Array(512);
+  if (bx < 2) { ids.fill(BLOCKS.water); niveis.fill(255); }
+  sim.load(bx, 0, bz, ids, niveis, true);
+}
+
+const historico = [];
+const timer = setInterval(() => {
+  const t0 = performance.now();
+  sim.step();
+  const ms = performance.now() - t0;
+  sim.takeRequests();
+  const mudou = sim.takeChanges();
+  historico.push(mudou ? mudou.at.length / 3 : 0);
+  if (historico.length > 200) historico.shift();
+
+  const { width: w, height: h } = canvas;
+  c.fillStyle = '#0b1220'; c.fillRect(0, 0, w, h);
+  c.fillStyle = '#2f86d8';
+  historico.forEach((n, k) => c.fillRect(k * w / 200, h - n / 64 * h * 0.9, w / 200 - 1, n / 64 * h * 0.9));
+  hud('blocos enviados ao mundo neste passo: ' + historico.at(-1) + ' de ' + sim.brickCount +
+    ' · passo: ' + ms.toFixed(1) + ' ms · volume: ' + sim.volume);
+}, 40);
+onStop(() => clearInterval(timer));`
         }
       },
       {
@@ -1999,6 +2194,55 @@ onStop(() => clearInterval(timer));
 
 print('o passe entrou na mesma pilha do SSAO/bloom/tonemap, com order 99.');
 print('uTime, uDaylight e uResolution são preenchidos porque o material os declara.');`
+        }
+      },
+      {
+        id: 'dynamic-resolution',
+        name: 'DynamicResolution',
+        kind: 'class',
+        entry: 'import { DynamicResolution } from \'@voxel/engine/worker\';',
+        file: 'engine/render/DynamicResolution.ts',
+        summary:
+          'Escolhe a resolução interna pelo tempo de GPU. O custo do quadro cresce com o número de pixels, então baixar a escala devolve tempo. Ela muda em degraus de 5% e espera 40 quadros entre decisões, para a imagem não oscilar. No worker da engine basta <code>dynamicResolution: true</code>.',
+        summaryPlain: 'Ajusta a resolução interna para manter o tempo de GPU no alvo.',
+        members: [
+          { kind: 'constructor', signature: 'new DynamicResolution({ targetMs = 7, minScale = 0.6 })', desc: '<code>targetMs</code> é o tempo de GPU desejado por quadro. <code>minScale</code> é a menor fração da resolução, de 0.25 a 1.' },
+          { kind: 'method', signature: 'update(gpuMs): number', desc: 'Recebe o tempo do último quadro medido e devolve a escala a usar. Valores zerados ou inválidos são ignorados.' },
+          { kind: 'property', signature: 'scale', desc: 'A escala atual por eixo, de <code>minScale</code> a 1.' }
+        ],
+        example: {
+          title: 'A escala reage a uma cena que fica pesada',
+          note: 'A GPU aqui é simulada: o custo em escala cheia alterna entre 5 ms e 14 ms. A linha azul é o tempo resultante, a verde é a escala e a tracejada é o alvo.',
+          visual: '2d',
+          code: `const c = canvas.getContext('2d');
+const res = new DynamicResolution({ targetMs: 7, minScale: 0.5 });
+const tempos = [], escalas = [];
+let quadro = 0;
+
+const timer = setInterval(() => {
+  const pesada = Math.floor(quadro / 400) % 2 === 1;
+  const cheia = (pesada ? 14 : 5) + Math.random() * 0.4;  // custo em resolução cheia
+  const gpuMs = cheia * res.scale ** 2;                   // custo cresce com os pixels
+  res.update(gpuMs);
+  quadro++;
+
+  tempos.push(gpuMs / 16); escalas.push(res.scale);
+  if (tempos.length > 600) { tempos.shift(); escalas.shift(); }
+  if (quadro % 4) return;
+
+  const { width: w, height: h } = canvas;
+  c.fillStyle = '#0b1220'; c.fillRect(0, 0, w, h);
+  c.setLineDash([6, 6]); c.strokeStyle = '#94a3b8'; c.beginPath();
+  c.moveTo(0, h - 7 / 16 * h); c.lineTo(w, h - 7 / 16 * h); c.stroke(); c.setLineDash([]);
+  for (const [dados, cor] of [[tempos, '#38bdf8'], [escalas, '#10b981']]) {
+    c.strokeStyle = cor; c.lineWidth = 2; c.beginPath();
+    dados.forEach((v, k) => c.lineTo(k * w / 600, h - v * h * 0.95));
+    c.stroke();
+  }
+  hud((pesada ? 'cena pesada' : 'cena leve') + ' · GPU ' + gpuMs.toFixed(1) + ' ms (alvo 7) · escala ' +
+    Math.round(res.scale * 100) + '%');
+}, 8);
+onStop(() => clearInterval(timer));`
         }
       },
       {

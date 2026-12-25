@@ -1,0 +1,38 @@
+/* Texto dos capitulos do manual. O resto da pagina usa as classes do docs-shell.mjs. */
+[hidden] { display: none !important; }
+.manual { color: #c3ccd9; font-size: 15px; line-height: 1.7; }
+.manual > * + * { margin-top: 1rem; }
+.manual h2 { margin-top: 2.75rem; padding-bottom: .5rem; border-bottom: 1px solid #232c3d; color: #f1f5f9; font-size: 1.35rem; font-weight: 700; line-height: 1.3; scroll-margin-top: 5rem; }
+.manual h3 { margin-top: 2rem; color: #dce3ec; font-size: 1.05rem; font-weight: 700; scroll-margin-top: 5rem; }
+.manual > h2:first-child { margin-top: 0; }
+.manual a { color: #34d399; text-decoration: underline; text-underline-offset: 3px; }
+.manual a:hover { color: #6ee7b7; }
+.manual strong { color: #f1f5f9; font-weight: 600; }
+.manual ul, .manual ol { padding-left: 1.4rem; }
+.manual ul { list-style: disc; }
+.manual ol { list-style: decimal; }
+.manual li + li { margin-top: .35rem; }
+.manual :not(pre) > code { padding: .1em .35em; border-radius: 4px; background: #1a2232; color: #dce3ec; font: .88em 'JetBrains Mono', monospace; overflow-wrap: anywhere; }
+.manual .code { overflow: hidden; border: 1px solid #232c3d; border-radius: 8px; background: #0f1520; }
+.manual .code figcaption { padding: .45rem 1rem; border-bottom: 1px solid #232c3d; color: #a3aec0; font: 12px 'JetBrains Mono', monospace; }
+.manual pre { padding: 1rem; overflow-x: auto; color: #dce3ec; font: 13px/1.65 'JetBrains Mono', monospace; }
+.manual pre code { font: inherit; }
+.manual .table-scroll { overflow-x: auto; border: 1px solid #232c3d; border-radius: 8px; }
+.manual table { width: 100%; border-collapse: collapse; font-size: 13.5px; line-height: 1.55; }
+.manual th, .manual td { padding: .6rem .8rem; text-align: left; vertical-align: top; }
+.manual th { background: #121826; color: #f1f5f9; font-weight: 600; }
+.manual tbody tr { border-top: 1px solid #232c3d; }
+.manual td:first-child { min-width: 9rem; }
+.manual aside { padding: .8rem 1rem; border-radius: 8px; font-size: 14px; }
+.manual aside.info { background: rgb(56 189 248 / .12); color: #bae6fd; }
+.manual aside.tip { background: rgb(16 185 129 / .13); color: #a7f3d0; }
+.manual aside.warning { background: rgb(245 158 11 / .14); color: #fde68a; }
+.manual aside a, .manual aside strong { color: inherit; }
+.manual aside :not(pre) > code { background: rgb(0 0 0 / .25); color: inherit; }
+.tok-kw { color: #c084fc; }
+.tok-str { color: #86efac; }
+.tok-num { color: #fcd34d; }
+.tok-com { color: #8492a6; font-style: italic; }
+.tok-fn { color: #7dd3fc; }
+.tok-cls { color: #fda4af; }
+.tok-pun { color: #94a3b8; }

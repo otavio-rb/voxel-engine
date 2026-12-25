@@ -106,7 +106,7 @@ ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 
 ```bash
 npm install
-npm run dev        # http://localhost:5173
+npm run dev        # http://localhost:5173/examples/tiny-voxels/
 npm run typecheck
 npm run build
 ```
@@ -132,18 +132,11 @@ src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
   plugins/      escultor (pincel de cavar e construir), jogador e fluidos
   main.ts       menu, atalhos e a interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele)
-  workers/      entradas do engine worker e do chunk worker
+  workers/      entradas do engine worker, do chunk worker e do worker de fluido
 ```
 
 ## Dependencia da engine
 
-A engine e consumida como **dependencia real**, nao como pasta compartilhada:
-
-```json
-"@voxel/engine": "file:../voxel-engine.js/engine"
-```
-
-`npm install` cria um symlink, e o pacote expoe TypeScript direto (`exports` aponta para os
-`.ts`), entao editar a engine recarrega este jogo na hora via HMR. O `vite.config.ts` cuida
-dos dois detalhes que isso exige: `optimizeDeps.exclude` para o Vite nao pre-bundlar o pacote,
-e `server.fs.allow` porque o symlink resolve para fora da raiz do projeto.
+Dentro deste repositorio, `@voxel/engine` e um atalho para a pasta `engine/`, definido no
+`vite.config.ts` e no `tsconfig.json` da raiz. Editar a engine recarrega o exemplo na hora. Para
+usar a engine em outro projeto, veja o README da raiz.
