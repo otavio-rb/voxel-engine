@@ -52,6 +52,7 @@ export const sproutReach = (s: number) => Math.ceil(0.42 * s) + 1;
 /** Planta pequena da celula, ou `null`: flores, samambaias, cogumelos, junco e nenufares. */
 export function growSprout(s: number, d: Dice, c: Column, patch: number, hue: number): { specks: Speck[]; floats: boolean } | null {
   const b = c.biome, out: Speck[] = [], vox = (m: number) => Math.max(1, Math.round(m * s));
+  if (c.flow > 0) return null;
   if (c.water > -Infinity) {
     if (c.shore > 0.93) {
       if (!d.chance(0.6)) return null;

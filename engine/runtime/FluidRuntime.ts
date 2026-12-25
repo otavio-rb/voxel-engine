@@ -7,6 +7,8 @@ export type FluidRequest =
   | { type: 'edit'; seq: number; cells: Int32Array }
   /** Bricks que sairam do mundo, tres coordenadas por brick. */
   | { type: 'remove'; at: Int32Array }
+  /** Liga ou desliga as bordas que soltam agua nestes bricks. */
+  | { type: 'pour'; at: Int32Array; on: boolean }
   | { type: 'clear'; epoch: number }
   | { type: 'run'; running: boolean }
   /** O mundo aplicou um passo: o proximo ja pode vir. */
@@ -22,6 +24,8 @@ export interface FluidStepMessage {
   need: Int32Array;
   dropped: Int32Array;
   reactions: FluidReactionEvent[];
+  /** Amostra de onde uma queda bateu na agua, tres coordenadas por ponto. */
+  impacts: number[];
   activeBricks: number;
   bricks: number;
   /** Duracao do passo, em ms. */
@@ -76,6 +80,9 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
       case 'remove':
         for (let i = 0; i < data.at.length; i += 3) sim.remove(data.at[i], data.at[i + 1], data.at[i + 2]);
         break;
+      case 'pour':
+        for (let i = 0; i < data.at.length; i += 3) sim.pour(data.at[i], data.at[i + 1], data.at[i + 2], data.on);
+        break;
       case 'clear':
         sim.clear();
         epoch = data.epoch;
@@ -106,7 +113,7 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
     inFlight++;
     post({
       epoch, seq, changes, need, dropped,
-      reactions: sim.takeReactions(),
+      reactions: sim.takeReactions(), impacts: sim.takeImpacts(),
       activeBricks: sim.activeCount, bricks: sim.brickCount, stepMs
     }, [
       need.buffer as ArrayBuffer, dropped.buffer as ArrayBuffer,

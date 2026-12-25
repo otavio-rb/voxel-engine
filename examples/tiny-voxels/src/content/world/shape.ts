@@ -1,5 +1,6 @@
 import type { ChunkContext } from '@voxel/engine/chunk-worker';
-import { CellCache, Dice, eachCell, hash2, lerp, smoothstep, value2 } from './noise';
+import { FALL_REACH, FLOW_RUN, FLOW_SOURCE, inFall, shapeFall, traceOutlet, type Fall } from './falls';
+import { CellCache, Dice, clamp, eachCell, hash2, lerp, smoothstep, value2 } from './noise';
 
 type Simplex = ChunkContext['simplex'];
 
@@ -39,6 +40,12 @@ export interface Column {
   ground: number;
   /** Altura da agua, ou -Infinity. */
   water: number;
+  /** Numa queda, o nivel em que ela bate: a agua acima dele esta caindo. Senao, -Infinity. */
+  drop: number;
+  /** Para onde a agua corre; 0 e parada. Ver `FLOW_RUN` em falls.ts. */
+  flow: number;
+  /** Pedra molhada pela cachoeira, de 0 a 1. */
+  wet: number;
   /** Distancia normalizada ao lago mais proximo: menor que 1 e dentro. */
   shore: number;
   /** 0 a 1. */
@@ -55,6 +62,9 @@ const PAD_CELL = 2.5;
 const POND_CELL = 34;
 const CASTLE_CELL = 130;
 const RUIN_CELL = 46;
+/** Uma cachoeira por celula, no maximo: quatro celulas de lago de lado. */
+const FALL_PONDS = 4;
+export const FALL_SEAL = 2.6;
 export const CAVE_CELL = 38;
 
 /** Rocha que fica fechada embaixo de cada coisa, em metros, para a agua e os alicerces nao furarem. */
@@ -63,7 +73,7 @@ export const POND_SEAL = 2.4, STREAM_SEAL = 1.6, SITE_SEAL = 4.5;
 const TUNNEL_CLEAR = 2.9;
 
 /** O que pode alterar o chao numa area; juntado uma vez por chunk em vez de por coluna. */
-export interface Nearby { ponds: Pond[]; streams: Reach[]; pads: Pad[]; sites: Site[]; hills: { x: number; z: number; r: number }[] }
+export interface Nearby { ponds: Pond[]; streams: Reach[]; pads: Pad[]; sites: Site[]; falls: Fall[]; hills: { x: number; z: number; r: number }[] }
 
 /**
  * A forma do mundo, em METROS: altura do chao, lagos, trilhas, degraus e onde fica cada coisa
@@ -71,7 +81,12 @@ export interface Nearby { ponds: Pond[]; streams: Reach[]; pads: Pad[]; sites: S
  * diferentes, concordam sem trocar nada.
  */
 export class WorldShape {
-  private readonly ponds = new CellCache<Pond | null>((cx, cz) => this.makePond(cx, cz));
+  /** Lagos antes de as cachoeiras tomarem o lugar de alguns. */
+  private readonly rawPonds = new CellCache<Pond | null>((cx, cz) => this.makePond(cx, cz));
+  private readonly ponds = new CellCache<Pond | null>((cx, cz) => this.keepPond(cx, cz));
+  private readonly rawFalls = new CellCache<Fall | null>((cx, cz) => this.makeFall(cx, cz));
+  private readonly falls = new CellCache<Fall | null>((cx, cz) => this.keepFall(cx, cz));
+  private home: Fall | null | undefined;
   private readonly pads = new CellCache<Pad | null>((cx, cz) => this.makePad(cx, cz), 16384);
   private readonly castles = new CellCache<Site | null>((cx, cz) => this.makeCastle(cx, cz));
   private readonly ruins = new CellCache<Site | null>((cx, cz) => this.makeRuin(cx, cz));
@@ -125,6 +140,7 @@ export class WorldShape {
     const x = (cx + d.range(0.25, 0.75)) * RUIN_CELL, z = (cz + d.range(0.25, 0.75)) * RUIN_CELL;
     if (this.nearCastle(x, z, 10)) return null;
     if (this.pondsNear(x, z, x, z, 16).some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.9 + 5)) return null;
+    if (this.inFall(x, z, 8)) return null;
     const kind = d.chance(0.5) ? 'tower' : 'wall';
     return { kind, x, z, r: kind === 'tower' ? 4 : 6, level: this.hills(x, z) + 0.15, turn: Math.floor(d.next() * 4), salt: this.seed + cx * 13 + cz * 37 };
   }
@@ -176,6 +192,87 @@ export class WorldShape {
     return found;
   }
 
+  // ─── Cachoeiras ────────────────────────────────────────────────────────────
+
+  private keepPond(cx: number, cz: number): Pond | null {
+    const p = this.rawPonds.get(cx, cz);
+    if (!p) return null;
+    return this.fallsNear(p.x, p.z, p.x, p.z).some(f => f.pond !== p && inFall(f, p.x, p.z, p.r * 1.75)) ? null : p;
+  }
+
+  /** Quanto um lago serve para a primeira vista do mundo. */
+  public pondAppeal(p: Pond): number {
+    return this.biome(p.x, p.z).garden + p.r / 25 - Math.hypot(p.x, p.z) / 400;
+  }
+
+  /** A cachoeira do lago onde se nasce: existe sempre que algum lago de perto tenha encosta para ela. */
+  public homeFall(): Fall | null {
+    if (this.home !== undefined) return this.home;
+    const ponds: Pond[] = [];
+    eachCell(-90, -90, 90, 90, POND_CELL, 0, (cx, cz) => {
+      const p = this.rawPonds.get(cx, cz);
+      if (p && Math.abs(p.x) < 90 && Math.abs(p.z) < 90) ponds.push(p);
+    });
+    ponds.sort((a, b) => this.pondAppeal(b) - this.pondAppeal(a));
+    this.home = null;
+    for (const p of ponds) if ((this.home = this.fallInto(p))) break;
+    return this.home;
+  }
+
+  private makeFall(cx: number, cz: number): Fall | null {
+    const d = new Dice(cx, cz, this.seed + 1212);
+    if (!d.chance(0.6)) return null;
+    // Um lago do meio da celula: duas cachoeiras vizinhas nunca encostam.
+    const p = this.rawPonds.get(cx * FALL_PONDS + 1 + Math.floor(d.next() * 2), cz * FALL_PONDS + 1 + Math.floor(d.next() * 2));
+    return p && this.fallInto(p);
+  }
+
+  private keepFall(cx: number, cz: number): Fall | null {
+    const f = this.rawFalls.get(cx, cz), home = this.homeFall();
+    if (!f || (home && Math.hypot(home.pond.x - f.pond.x, home.pond.z - f.pond.z) < 80)) return null;
+    for (let ox = -1; ox <= 1; ox++) for (let oz = -1; oz <= 1; oz++) {
+      if (!ox && !oz) continue;
+      const o = this.rawFalls.get(cx + ox, cz + oz);
+      // Perto demais uma da outra: fica a de sorteio maior, e as duas concordam sobre qual e.
+      if (o && Math.hypot(o.pond.x - f.pond.x, o.pond.z - f.pond.z) < 80 && hash2(cx + ox, cz + oz, this.seed + 1213) > hash2(cx, cz, this.seed + 1213)) return null;
+    }
+    return f;
+  }
+
+  /** Encaixa uma cachoeira que desagua no lago, do lado em que o terreno mais sobe. */
+  private fallInto(p: Pond): Fall | null {
+    const d = new Dice(Math.round(p.x * 11), Math.round(p.z * 11), this.seed + 1214);
+    const far = p.r * 1.3 + 3.4 + d.range(5, 6.5);
+    let best: { x: number; z: number; fx: number; fz: number; rise: number } | null = null;
+    for (const [fx, fz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      const x = p.x - fx * far, z = p.z - fz * far;
+      if (this.nearCastle(x - fx * 8, z - fz * 8, 22)) continue;
+      const rise = this.hills(x - fx * 7, z - fz * 7) - p.level, foot = this.hills(x + fx, z + fz) - p.level;
+      // Um pe de serra alto demais viraria um canion ate o lago.
+      if (foot > 3.2 || foot < -0.6) continue;
+      if (!best || rise > best.rise) best = { x, z, fx, fz, rise };
+    }
+    if (!best) return null;
+    const low = p.level + clamp(this.hills(best.x + best.fx, best.z + best.fz) - 0.3 - p.level, 0.36, 0.75);
+    const f = {
+      x: best.x, z: best.z, fx: best.fx, fz: best.fz, low, end: p.level, high: low + d.range(5.4, 7.6),
+      half: d.range(0.85, 1.2), pond: p, salt: p.salt + 77
+    };
+    return { ...f, ...traceOutlet(f, d) };
+  }
+
+  public fallsNear(x0: number, z0: number, x1: number, z1: number, reach = 0): Fall[] {
+    const found: Fall[] = [], size = FALL_PONDS * POND_CELL, r = FALL_REACH + reach + 4;
+    const add = (f: Fall | null) => { if (f && f.x > x0 - r && f.x < x1 + r && f.z > z0 - r && f.z < z1 + r) found.push(f); };
+    add(this.homeFall());
+    eachCell(x0, z0, x1, z1, size, r, (cx, cz) => add(this.falls.get(cx, cz)));
+    return found;
+  }
+
+  private inFall(x: number, z: number, margin: number): boolean {
+    return this.fallsNear(x, z, x, z, margin).some(f => inFall(f, x, z, margin));
+  }
+
   private shoreOf(p: Pond, x: number, z: number): number {
     const d = Math.hypot(x - p.x, z - p.z) / p.r;
     return d + (value2(x / 2.6, z / 2.6, p.salt) - 0.5) * 0.55 * Math.min(1, d * 2);
@@ -201,6 +298,7 @@ export class WorldShape {
     });
     for (let i = 0; i <= n; i += 2) {
       const { x, z } = pts[i];
+      if (this.inFall(x, z, 2.5)) return [];
       if (this.sitesNear(x, z, x, z, 4).some(s => Math.hypot(s.x - x, s.z - z) < s.r + 4)) return [];
       for (const c of this.cavesNear(x, z, x, z)) {
         if (!c.entrance) continue;
@@ -274,8 +372,10 @@ export class WorldShape {
       const hill = { x: chamber.x + Math.cos(a) * (length - 5), z: chamber.z + Math.sin(a) * (length - 5), r: d.range(4, 5) };
       const clear = this.pondsNear(x, z, x, z, 18).every(p =>
         this.shoreOf(p, x, z) > 1.9 && this.shoreOf(p, hill.x, hill.z) > 2.1);
-      if (!clear || this.sitesNear(x, z, x, z, 9).length > 0) continue;
+      if (!clear || this.inFall(x, z, 3) || this.inFall(hill.x, hill.z, 6)) continue;
+      if (this.sitesNear(x, z, x, z, 9).length > 0) continue;
       const path = this.tunnel({ x, y: this.hills(x, z), z, r: 1.15 }, chamber, 1.4, d);
+      if (path.some(q => this.inFall(q.x, q.z, 1.5))) continue;
       // Debaixo de lago e de construcao a rocha fica fechada (ver `sealOf`): o tunel nao pode passar ali raso.
       const blocked = path.some(q =>
         this.pondsNear(q.x, q.z, q.x, q.z, 17).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r * 2 + 0.8 && q.y + TUNNEL_CLEAR > p.level - POND_SEAL) ||
@@ -343,7 +443,7 @@ export class WorldShape {
     });
     const hills = this.cavesNear(x0, z0, x1, z1).flatMap(c => c.entrance ? [c.entrance.hill] : [])
       .filter(h => h.x > x0 - 6 && h.x < x1 + 6 && h.z > z0 - 6 && h.z < z1 + 6);
-    return { ponds: this.pondsNear(x0, z0, x1, z1, 17), streams: this.streamsNear(x0, z0, x1, z1, 3), pads, sites: this.sitesNear(x0, z0, x1, z1, 9), hills };
+    return { ponds: this.pondsNear(x0, z0, x1, z1, 17), streams: this.streamsNear(x0, z0, x1, z1, 3), pads, sites: this.sitesNear(x0, z0, x1, z1, 9), falls: this.fallsNear(x0, z0, x1, z1), hills };
   }
 
   public column(x: number, z: number, near: Nearby = this.nearby(x, z, x, z)): Column {
@@ -398,6 +498,7 @@ export class WorldShape {
       const e = this.shoreOf(p, x, z);
       if (e >= 1 && e < 1.9) ground = Math.max(ground, p.level + 0.1 - Math.max(0, e - 1.3) * p.r * 0.5);
     }
+    let drop = -Infinity, flow = 0;
     let water = inside && ground < pond!.level ? pond!.level : -Infinity;
 
     if (!inside && near.streams.length > 0) {
@@ -413,6 +514,9 @@ export class WorldShape {
         const length = Math.hypot(best.bx - best.ax, best.bz - best.az);
         const fall = best.from > best.level && along * length < 0.09, lip = best.drops && (1 - along) * length < 0.3;
         water = fall ? best.from : best.level;
+        drop = fall ? best.level : -Infinity;
+        // Quem alimenta o riacho e o lago de cima; encostado num lago, a agua dele basta.
+        flow = shore < 1.14 ? FLOW_SOURCE : FLOW_RUN + (((Math.round(Math.atan2(best.bz - best.az, best.bx - best.ax) / (Math.PI / 4)) % 8) + 8) % 8);
         ground = lip ? best.level - 0.05 : best.level - 0.12 - 0.26 * (1 - bestE * bestE);
         shore = 0.62 + 0.38 * bestE;
         rock = 0;
@@ -422,7 +526,9 @@ export class WorldShape {
         shore = Math.min(shore, bestE);
       }
     }
-    return { ground, water, shore, path, rock, site, biome };
+    const c: Column = { ground, water, drop, flow, wet: 0, shore, path, rock, site, biome };
+    for (const f of near.falls) shapeFall(f, x, z, c);
+    return c;
   }
 
   public ground(x: number, z: number): number { return this.column(x, z).ground; }

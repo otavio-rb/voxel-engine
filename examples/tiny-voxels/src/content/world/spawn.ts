@@ -17,13 +17,16 @@ export interface Spawn { x: number; y: number; z: number; yaw: number; pitch: nu
  */
 export function findSpawn(seed: number, s: number): Spawn {
   const shape = new WorldShape(new SimplexNoise(new RNG(seed)), seed);
+  // O lago da cachoeira vem primeiro, e nele a margem de onde ela aparece do outro lado.
+  const fall = shape.homeFall();
   const ponds = shape.pondsNear(-90, -90, 90, 90, 0)
-    .map(p => ({ p, score: shape.biome(p.x, p.z).garden + p.r / 25 - Math.hypot(p.x, p.z) / 400 }))
+    .map(p => ({ p, score: shape.pondAppeal(p) + (p === fall?.pond ? 3 : 0) }))
     .sort((a, b) => b.score - a.score).slice(0, 5);
 
   let best: (Spawn & { score: number }) | null = null;
   for (const { p, score } of ponds) {
     const plans = plansAround(shape, s, p);
+    const look = p === fall?.pond ? fall : p;
     for (let i = 0; i < 24; i++) {
       const a = (i / 24) * Math.PI * 2, r = p.r * 1.45, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       const c = shape.column(x, z);
@@ -40,10 +43,11 @@ export function findSpawn(seed: number, s: number): Spawn {
       if (!clear) continue;
       const far = plans.filter(q => (q.maxY - q.minY) / s > 4 && ((q.minX + q.maxX) / 2 / s - p.x) * Math.cos(a) + ((q.minZ + q.maxZ) / 2 / s - p.z) * Math.sin(a) < -p.r * 0.4).length;
       // Sol de leste para oeste: de lado e onde a luz desenha o volume das copas.
-      const total = score + Math.min(6, far) * 0.12 + Math.abs(Math.sin(a)) * 0.35 - (bridgeOver(p) ? 0 : 0.1);
+      const total = score + Math.min(6, far) * 0.12 + Math.abs(Math.sin(a)) * 0.35 - (bridgeOver(p) ? 0 : 0.1) +
+        (p === fall?.pond ? (Math.cos(a) * fall.fx + Math.sin(a) * fall.fz) * 1.2 : 0);
       if (best && best.score >= total) continue;
       const [vx, vz] = bareVoxel(shape, s, x, z);
-      best = { score: total, x: vx, y: Math.round((c.ground + 3) * s), z: vz, yaw: Math.atan2(x - p.x, z - p.z), pitch: -0.1 };
+      best = { score: total, x: vx, y: Math.round((c.ground + 3) * s), z: vz, yaw: Math.atan2(x - look.x, z - look.z), pitch: -0.1 };
     }
   }
   return best ?? { x: 0, y: Math.round((shape.ground(0, 0) + 3) * s), z: 0, yaw: 0, pitch: 0 };

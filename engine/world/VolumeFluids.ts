@@ -9,6 +9,8 @@ import type { ChunkStore, LoadedChunk } from './ChunkStore';
 const APPLY_BUDGET_MS = 1;
 /** Particulas de vapor por passo: uma frente de lava reage em centenas de celulas de uma vez. */
 const MAX_PARTICLES = 24;
+/** Ate esta distancia do observador, em metros, as quedas soltam agua. Mais longe, dormem. */
+const POUR_RANGE = 24;
 
 /** Celula do mundo num numero exato: 20 bits em x e z, 13 em y. */
 function cellKey(x: number, y: number, z: number): number {
@@ -47,6 +49,10 @@ export class VolumeFluids {
   private loadWake: number[] = [];
   private readonly loading = new Set<number>();
 
+  /** Bricks com borda que solta agua, por chunk, e se estao soltando. */
+  private readonly pours = new Map<string, { x: number; y: number; z: number; bricks: number[]; on: boolean }>();
+  private updates = 0;
+
   public particles: VoxelParticles | null = null;
   /** Do ultimo passo: bricks se mexendo, bricks na memoria do worker e duracao em ms. */
   public readonly stats = { activeBricks: 0, bricks: 0, stepMs: 0 };
@@ -54,7 +60,9 @@ export class VolumeFluids {
   constructor(
     private readonly store: ChunkStore,
     private readonly renderer: ChunkRenderer,
-    createWorker: () => Worker
+    createWorker: () => Worker,
+    /** Voxels por metro: o alcance das quedas e o tamanho dos respingos sao em metros. */
+    private readonly voxelsPerBlock = 1
   ) {
     this.worker = createWorker();
     this.worker.onmessage = ({ data }: MessageEvent<FluidStepMessage>) => {
@@ -68,8 +76,9 @@ export class VolumeFluids {
   }
 
   /** Uma vez por tick: aplica o que chegou, dentro do orcamento, e envia o que mudou. */
-  public update(): void {
+  public update(viewer?: { x: number; y: number; z: number }): void {
     const start = performance.now();
+    if (viewer && this.pours.size > 0 && this.updates++ % 8 === 0) this.updatePours(viewer);
     while (this.inbox.length > 0) {
       if (!this.applyStep(this.inbox[0], start)) break;
       this.inbox.shift();
@@ -97,6 +106,7 @@ export class VolumeFluids {
     this.loadAt = [];
     this.loadWake = [];
     this.loading.clear();
+    this.pours.clear();
     this.post({ type: 'clear', epoch: this.epoch });
   }
 
@@ -119,11 +129,37 @@ export class VolumeFluids {
     const { startX, startY, startZ } = chunk.data;
     for (const i of springs) {
       const x = startX + (i % s), y = startY + ((i / (s * s)) | 0), z = startZ + (((i / s) | 0) % s);
-      this.queueLoad(x >> 3, y >> 3, z >> 3, true);
+      if (blockRegistry.isSpring(chunk.data.blocks[i])) { this.queueLoad(x >> 3, y >> 3, z >> 3, true); continue; }
+      let pour = this.pours.get(chunk.key);
+      if (!pour) this.pours.set(chunk.key, pour = { x: startX + s / 2, y: startY + s / 2, z: startZ + s / 2, bricks: [], on: false });
+      const b = pour.bricks;
+      let known = false;
+      for (let k = 0; k < b.length && !known; k += 3) known = b[k] === x >> 3 && b[k + 1] === y >> 3 && b[k + 2] === z >> 3;
+      if (!known) b.push(x >> 3, y >> 3, z >> 3);
+    }
+  }
+
+  /**
+   * Acorda as quedas de perto e adormece as de longe, com folga entre as duas distancias. A que
+   * dorme so deixa de soltar agua: o miolo dela continua cheio, entao volta sem se encher de novo.
+   */
+  private updatePours(viewer: { x: number; y: number; z: number }): void {
+    for (const pour of this.pours.values()) {
+      const far = Math.hypot(pour.x - viewer.x, pour.y - viewer.y, pour.z - viewer.z);
+      const on = far < POUR_RANGE * this.voxelsPerBlock * (pour.on ? 1.15 : 1);
+      if (on === pour.on) continue;
+      pour.on = on;
+      const held: number[] = [], b = pour.bricks;
+      for (let k = 0; k < b.length; k += 3) {
+        if (this.held.has(brickKey(b[k], b[k + 1], b[k + 2]))) held.push(b[k], b[k + 1], b[k + 2]);
+        else if (on) this.queueLoad(b[k], b[k + 1], b[k + 2], true);
+      }
+      if (held.length > 0) this.post({ type: 'pour', at: Int32Array.from(held), on });
     }
   }
 
   public chunkRemoved(chunk: LoadedChunk): void {
+    this.pours.delete(chunk.key);
     const { startX, startY, startZ } = chunk.data;
     const n = this.store.chunkSize / FLUID_BRICK;
     const gone: number[] = [];
@@ -298,6 +334,7 @@ export class VolumeFluids {
       this.queueLoad(step.need[i], step.need[i + 1], step.need[i + 2], false);
     }
     this.emitReactions(step);
+    this.emitSplashes(step.impacts);
     this.stats.activeBricks = step.activeBricks;
     this.stats.bricks = step.bricks;
     this.stats.stepMs = step.stepMs;
@@ -344,6 +381,23 @@ export class VolumeFluids {
       changed = true;
     }
     if (changed) this.renderer.rebuild(chunk);
+  }
+
+  /** Gotas que pulam de onde a queda bate, e uma poeira fina que sobe devagar. */
+  private emitSplashes(at: readonly number[]): void {
+    if (!this.particles) return;
+    const m = this.voxelsPerBlock, spread = () => Math.random() - 0.5;
+    for (let i = 0; i < at.length; i += 3) {
+      const position = { x: at[i] + 0.5, y: at[i + 1] + 1, z: at[i + 2] + 0.5 };
+      const mist = i === 0;
+      this.particles.emit({
+        position, color: mist ? 0xF4FAFF : 0xDCEEFA, collide: false,
+        velocity: mist
+          ? { x: spread() * 0.05 * m, y: (0.015 + Math.random() * 0.03) * m, z: spread() * 0.05 * m }
+          : { x: spread() * 0.09 * m, y: (0.05 + Math.random() * 0.07) * m, z: spread() * 0.09 * m },
+        size: (mist ? 0.022 : 0.03) * m, lifetime: mist ? 34 : 11, gravity: (mist ? 0.0004 : 0.0123 * 0.9) * m, drag: mist ? 0.95 : 0.99
+      });
+    }
   }
 
   private emitReactions({ reactions }: FluidStepMessage): void {

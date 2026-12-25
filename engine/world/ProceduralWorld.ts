@@ -371,7 +371,7 @@ export default class ProceduralWorld extends Group {
       this.renderer = this.meshes;
     }
     if (this.raymarch && config.createFluidWorker) {
-      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker);
+      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker, this.voxelsPerBlock);
     }
     if (this.fluidMode === 'volume' && !this.volumeFluids) {
       console.warn(
@@ -791,7 +791,7 @@ export default class ProceduralWorld extends Group {
 
   private updateVolumeFluids(): void {
     const start = performance.now();
-    this.volumeFluids?.update();
+    this.volumeFluids?.update(this.camera.position);
     this.profiler?.add('fluido:aplicar', performance.now() - start);
   }
 

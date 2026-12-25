@@ -7,6 +7,8 @@ import { Plan, type Canvas } from './plan';
 import { TREE_CELL, TREE_REACH, growTree, treeChance } from './trees';
 import { PROP_CELL, PROP_REACH, SPROUT_CELL, growProp, growSprout, sproutReach, type Speck } from './props';
 import { bridgeOver, buildingAt, raise, type Building } from './buildings';
+import { FLOW_CHURN, FLOW_RUN, FLOW_SOURCE, dressFall, inFallView, wetTone, type Fall } from './falls';
+import { CHURN, FALL, LIP, RUN, SOURCE, isWater } from '../currents';
 import { carveCaves, gatherCaves, sealOf, type CaveArea } from './caves';
 
 const WATER = TinyBlockType.ClearWater;
@@ -31,8 +33,8 @@ interface Tile {
   high: number;
 }
 
-const FIELDS = 10;
-const shared: Column = { ground: 0, water: 0, shore: 0, path: 0, rock: 0, site: 0, biome: { garden: 0, forest: 0, meadow: 0, rocky: 0 } };
+const FIELDS = 13;
+const shared: Column = { ground: 0, water: 0, drop: 0, flow: 0, wet: 0, shore: 0, path: 0, rock: 0, site: 0, biome: { garden: 0, forest: 0, meadow: 0, rocky: 0 } };
 
 /**
  * Uma coluna guardada. Devolve sempre o MESMO objeto: vale ate a proxima leitura.
@@ -43,6 +45,7 @@ function readColumn(tile: Tile, i: number): Column {
   const v = tile.columns, k = i * FIELDS, b = shared.biome;
   shared.ground = v[k]; shared.water = v[k + 1]; shared.shore = v[k + 2]; shared.path = v[k + 3]; shared.rock = v[k + 4]; shared.site = v[k + 5];
   b.garden = v[k + 6]; b.forest = v[k + 7]; b.meadow = v[k + 8]; b.rocky = v[k + 9];
+  shared.drop = v[k + 10]; shared.flow = v[k + 11]; shared.wet = v[k + 12];
   return shared;
 }
 
@@ -64,6 +67,7 @@ export class TinyWorldGenerator implements WorldGenerator {
   private s = 0;
   private trees!: CellCache<Plan | null>;
   private props!: CellCache<Plan | null>;
+  private readonly dressings = new Map<Fall, Plan[]>();
   private readonly tiles = new Map<string, Tile>();
 
   public generate(ctx: ChunkContext): void {
@@ -81,7 +85,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     this.plant(canvas, tile);
 
     const { blocks, waterLevels } = ctx;
-    for (let i = 0; i < blocks.length; i++) if (blocks[i] === WATER) waterLevels[i] = 255;
+    for (let i = 0; i < blocks.length; i++) if (isWater(blocks[i])) waterLevels[i] = 255;
   }
 
   private reset(ctx: ChunkContext): void {
@@ -89,6 +93,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     const s = this.s = ctx.voxelsPerBlock, seed = ctx.worldParams.seed;
     const shape = this.shape = new WorldShape(ctx.simplex, seed);
     this.tiles.clear();
+    this.dressings.clear();
     this.trees = new CellCache((cx, cz) => treeIn(shape, s, cx, cz), 256);
     this.props = new CellCache((cx, cz) => propIn(shape, s, cx, cz), 1024);
   }
@@ -119,7 +124,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       high = Math.max(high, top[z * n + x], water[z * n + x]);
       if (x > 0 && z > 0 && x <= size && z <= size) {
         const b = c.biome;
-        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, b.garden, b.forest, b.meadow, b.rocky], ((z - 1) * size + x - 1) * FIELDS);
+        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, b.garden, b.forest, b.meadow, b.rocky, c.drop, c.flow, c.wet], ((z - 1) * size + x - 1) * FIELDS);
         seal[(z - 1) * size + x - 1] = sealOf(near, c.shore, px, pz);
       }
     }
@@ -134,6 +139,12 @@ export class TinyWorldGenerator implements WorldGenerator {
     };
     eachCell(mx0, mz0, mx1, mz1, TREE_CELL, TREE_REACH, (cx, cz) => add(this.trees.get(cx, cz)));
     eachCell(mx0, mz0, mx1, mz1, PROP_CELL, PROP_REACH, (cx, cz) => add(this.props.get(cx, cz)));
+
+    for (const f of near.falls) {
+      let plans = this.dressings.get(f);
+      if (!plans) this.dressings.set(f, plans = dressFall(f, s, (x, z) => shape.column(x, z)));
+      plans.forEach(add);
+    }
 
     const buildings = [...near.sites.map(buildingAt), ...near.ponds.map(bridgeOver).filter((b): b is Building => b !== null)]
       .filter(b => b.x + b.half > mx0 && b.x - b.half < mx1 && b.z + b.half > mz0 && b.z - b.half < mz1);
@@ -168,7 +179,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       const from = Math.min(size - 1, Math.max(h, w) - y0);
       for (let y = from; y >= 0; y--) {
         const wy = y + y0, i = (y * size + z) * size + x;
-        if (wy > h) { blocks[i] = WATER; continue; }
+        if (wy > h) { blocks[i] = col.flow ? current(col, s, wy, w) : WATER; continue; }
         const d = h - wy;
         blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, salt)
           : (wy >> 3) >= ((h - soilDepth) >> 3) && col.rock < 0.5 ? T.soilMid : T.stoneMid;
@@ -203,6 +214,15 @@ export class TinyWorldGenerator implements WorldGenerator {
   }
 }
 
+/** Id da agua corrente numa coluna: caindo, acima do nivel em que bate; senao, para onde corre. */
+function current(c: Column, s: number, wy: number, surface: number): number {
+  if (c.drop > -Infinity && wy > Math.floor(c.drop * s)) {
+    // A fileira de cima da lamina e de onde a agua se solta. Os degraus dos riachos sao baixos demais para isso.
+    return wy < surface || c.water - c.drop < 2 ? FALL : LIP;
+  }
+  return c.flow === FLOW_SOURCE ? SOURCE : c.flow >= FLOW_CHURN ? CHURN + c.flow - FLOW_CHURN : RUN + c.flow - FLOW_RUN;
+}
+
 function put(blocks: Int16Array, i: number, id: number): void {
   if (blocks[i] === -1) blocks[i] = id;
 }
@@ -230,6 +250,10 @@ function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Co
   const stone = () => mix < 0.2 ? T.stoneDark : mix < 0.45 ? T.stoneMid : mix < 0.72 ? T.stoneGrey : T.stonePale;
 
   if (c.rock > 0.5) {
+    if (c.wet > 0.05) {
+      const tone = wetTone(x, wy / s, z, mix, c.wet, salt);
+      if (tone !== null) return tone;
+    }
     if (depth < 0.1 && value2(x / 1.1, z / 1.1, salt + 30) > 0.52) return speck < 0.5 ? T.stoneMoss : T.grassDeep;
     return stone();
   }
@@ -262,6 +286,7 @@ export function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Pl
   if (roll > treeChance(c.biome) || c.path > 0.15 || c.shore < 1.12 || c.rock > 0.6) return null;
   if (shape.sitesNear(x, z, x, z, 2.5).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) return null;
   if (shape.mouthDistance(x, z, 5) < 3.5 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 2)) return null;
+  if (shape.fallsNear(x, z, x, z).some(f => inFallView(f, x, z))) return null;
   return growTree(s, d, c.biome, x, c.ground, z);
 }
 
@@ -270,6 +295,7 @@ export function propIn(shape: WorldShape, s: number, cx: number, cz: number): Pl
   const x = (cx + d.range(0.15, 0.85)) * PROP_CELL, z = (cz + d.range(0.15, 0.85)) * PROP_CELL, c = shape.column(x, z);
   if (c.path > 0.1 || c.shore < 1.02 || c.site > 0.4) return null;
   if (shape.mouthDistance(x, z, 4) < 2.6 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 1.2)) return null;
+  if (c.shore < 1.6 && shape.fallsNear(x, z, x, z).some(f => inFallView(f, x, z))) return null;
   return growProp(s, d, c, x, z, (a, b) => shape.ground(a, b));
 }
 

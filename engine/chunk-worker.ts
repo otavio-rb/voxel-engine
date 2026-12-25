@@ -10,6 +10,7 @@ export {
   type BlockConfig,
   type BlockSurfaceType,
   type FluidBlockConfig,
+  type FluidCurrent,
   type FluidReactionRule,
   type MicrovoxelBuilderContext,
   type MicrovoxelMeshBuilder
