@@ -73,6 +73,7 @@ export class VoxelSculpt {
 const HALF = 512, SPAN = 1024;
 
 function keyOf(x: number, y: number, z: number): number {
+  if (!Number.isInteger(x) || !Number.isInteger(y) || !Number.isInteger(z)) throw new Error(`voxel de modelo em coordenada quebrada: ${x}, ${y}, ${z}`);
   if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) >= HALF) throw new Error(`voxel de modelo fora do limite: ${x}, ${y}, ${z}`);
   return ((x + HALF) * SPAN + (y + HALF)) * SPAN + (z + HALF);
 }

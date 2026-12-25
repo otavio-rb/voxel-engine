@@ -47,6 +47,7 @@ test('modelos, bichos e folhas', async (t) => {
     s.paint((x) => (x === 2 ? 0x112233 : undefined));
     s.each((x, _y, _z, color, glow) => { if (x === 2) assert.deepEqual([color, glow], [0x112233, 1]); });
     assert.throws(() => s.set(600, 0, 0, 0));
+    assert.throws(() => s.set(0, 1.5, 0, 0), /quebrada/);
   });
 
   await t.test('a malha so tem as faces expostas, viradas para fora', () => {
@@ -96,6 +97,11 @@ test('modelos, bichos e folhas', async (t) => {
     assert.equal(instance.phase, 1);
     instance.play('roda'); instance.advance(1.25);
     near(instance.phase, 0.25);
+  });
+
+  await t.test('bicho de medidas quebradas continua inteiro', () => {
+    const doe = e.quadruped('corca', { coat: 1, belly: 2, leg: 3, ears: 4, muzzle: 5, voxelSize: 0.032, legs: 12, girth: 3.6, length: 18, neck: 7, tail: 'short', tailTip: 6, spots: 7 });
+    assert.ok(doe.max[2] - doe.min[2] < 1, `${doe.max[2] - doe.min[2]} m de comprimento`);
   });
 
   await t.test('todos os bichos tem as animacoes e ficam com os pes no chao', () => {
@@ -207,6 +213,10 @@ test('modelos, bichos e folhas', async (t) => {
     spin(30);
     assert.equal(spawner.census().bicho, 7);
     assert.ok(before.every((old) => !world.entities.has(old)));
+    spawner.clear();
+    spawner.share = 0.4;
+    spin(30);
+    assert.equal(spawner.census().bicho, 3, 'share encolhe a populacao');
     spawner.enabled = false;
     spawner.clear();
     spin(5);

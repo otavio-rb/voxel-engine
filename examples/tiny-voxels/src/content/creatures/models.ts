@@ -121,11 +121,11 @@ export interface QuadrupedLook {
 
 /** Cervo, raposa e parentes: o mesmo esqueleto de quatro pernas com medidas diferentes. */
 export function quadruped(id: string, q: QuadrupedLook): VoxelModel {
-  const L = q.legs, g = q.girth, half = q.length / 2, back = L + g * 2 - 1, chest = Math.round(half * 0.72), side = Math.max(1, Math.round(g * 0.62));
+  const L = q.legs, g = q.girth, half = q.length / 2, back = Math.round(L + g * 2 - 1), chest = Math.round(half * 0.72), side = Math.max(1, Math.round(g * 0.62));
   const body = sculpt().ellipsoid(0, L + g - 0.4, 0, g, g, half + 0.6, q.coat).ellipsoid(0, L + g, chest * 0.8, g, g * 1.05, half * 0.4, q.coat)
     .paint((x, y, z) => y <= L && Math.abs(x) < g * 0.6 ? q.belly : q.spots !== undefined && y >= back - 3 && Math.abs(x) >= 1 && (z * 5 + y * 3 + x * 7) % 11 === 0 ? q.spots : undefined);
 
-  const hy = L + g + q.neck, hz = chest + Math.round(q.neck * 0.55) + 1;
+  const hy = Math.round(L + g + q.neck), hz = chest + Math.round(q.neck * 0.55) + 1;
   const neck = sculpt();
   for (let i = 0; i <= 10; i++) {
     const t = i / 10;
