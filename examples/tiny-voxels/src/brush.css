@@ -42,3 +42,6 @@
 @media (max-width: 960px) {
   #interface > .brush { left: 50%; bottom: 78px; transform: translateX(-50%); }
 }
+
+/* Botao de jogar, enquanto o codigo carrega. */
+.mc-btn:disabled { opacity: 0.6; cursor: default; }

@@ -115,7 +115,10 @@ class TinyGame {
       byId('shaders-text').innerText = this.effects ? 'Ativado' : 'Desativado';
       this.engine.toggleShaders(this.effects);
     });
-    byId('btn-resume').addEventListener('click', () => this.play());
+    const start = byId<HTMLButtonElement>('btn-resume');
+    start.addEventListener('click', () => this.play());
+    start.innerText = 'Jogar';
+    start.disabled = false;
     byId('btn-spawn').addEventListener('click', () => {
       this.engine.sendCommand('/spawn', ['--silent']);
       this.play();
