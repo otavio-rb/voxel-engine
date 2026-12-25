@@ -1,5 +1,6 @@
 import type { ChunkContext, WorldGenerator } from '@voxel/engine/chunk-worker';
 import { TinyBlockType } from '../blocks';
+import { SETTINGS } from '../../settings';
 import { TONE as T } from './palette';
 import { CellCache, Dice, eachCell, hash2, hash3, smoothstep, value2 } from './noise';
 import { WorldShape, type Column, type Pond } from './shape';
@@ -13,6 +14,7 @@ import { carveCaves, gatherCaves, sealOf, type CaveArea } from './caves';
 
 const WATER = TinyBlockType.ClearWater;
 const NONE = -1e9;
+const BLADES = SETTINGS.grass === 'blades';
 
 interface Sprout { x: number; y: number; z: number; specks: Speck[] }
 
@@ -195,7 +197,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       if (h >= y0 + size || h + s < y0 || tile.water[k] >= h) continue;
       const wx = x + x0, wz = z + z0, col = readColumn(tile, z * size + x);
       if (col.site > 0.985 || col.rock > 0.5) continue;
-      const blade = bladeAt(wx, wz, s, col, salt);
+      const blade = (BLADES ? bladeAt : cubeGrassAt)(wx, wz, s, col, salt);
       if (blade === 0) continue;
       const base = h - y0;
       // So brota de chao de terra: nem sobre pedra, nem na boca de uma caverna.
@@ -203,6 +205,11 @@ export class TinyWorldGenerator implements WorldGenerator {
       if (blade < 0) { if (base >= 0) put(blocks, (base * size + z) * size + x, -blade); continue; }
       const gold = hash2(wx >> 4, wz >> 4, salt + 21) < col.biome.garden * 0.45;
       for (let y = Math.max(0, base); y < Math.min(size, base + blade); y++) {
+        if (!BLADES) {
+          const t = (y - base) / blade;
+          put(blocks, (y * size + z) * size + x, t < 0.35 ? T.bladeDark : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
+          continue;
+        }
         // A raiz e sempre `bladeDark`, e a ponta da o tom do feixe: ver `findBlades` na engine.
         put(blocks, (y * size + z) * size + x, y === base ? T.bladeDark : y < base + blade - 1 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
       }
@@ -246,6 +253,18 @@ export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: numb
   const thin = (s / 25) ** 2;
   if (tall > 0) return v < 0.75 / Math.sqrt(thin) ? Math.max(1, Math.round(tall * (0.78 + 0.3 * hash2(wx, wz, salt + 25)) * s)) : 0;
   return v < Math.min(0.8, (0.3 * lush) / thin) ? Math.max(1, Math.round(0.055 * (0.6 + v * 3) * s)) : 0;
+}
+
+/** O mesmo para a grama simples, em que cada coluna de voxels e uma haste. */
+function cubeGrassAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
+  if (c.path > 0.35 || c.water > -Infinity) return 0;
+  const x = wx / s, z = wz / s, b = c.biome, v = hash2(wx, wz, salt + 20);
+  if (v > 1 - 0.05 * b.garden - 0.012 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
+  const field = value2(x / 3.2, z / 3.2, salt + 23), tuft = value2(x / 0.2, z / 0.2, salt + 24);
+  const lush = (b.garden * 0.8 + b.forest * 0.55 + b.meadow + b.rocky * 0.3) * (0.25 + 1.2 * field) * (1 - c.path);
+  if (v > 0.42 * lush * (tuft > 0.45 ? 1 : 0.12)) return 0;
+  const tall = 0.05 + 0.75 * Math.max(0, field - 0.2) * tuft * (0.15 + hash2(wx, wz, salt + 25) ** 2);
+  return Math.max(1, Math.round(tall * s * 1.25));
 }
 
 const TUFT_CELL = 0.24;

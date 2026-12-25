@@ -1,4 +1,5 @@
 import { blockRegistry } from '@voxel/engine/chunk-worker';
+import { SETTINGS } from '../../settings';
 
 /**
  * Tons do mundo gerado. Um voxel de 4 cm nao tem textura: o que faz grama parecer grama e haver
@@ -66,7 +67,7 @@ export function registerWorldPalette(): void {
       blockRegistry.register({
         id, name: `world:${name}`, color, luminance, solid, opaque: solid,
         // O vento mexe a copa; o capim deixa de ser cubo e vira lamina. Ver `sway` no registro.
-        sway: name.startsWith('blade') ? 'blades' : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
+        sway: name.startsWith('blade') ? (SETTINGS.grass === 'blades' ? 'blades' : undefined) : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
         bladeRoot: name === 'bladeDark',
         surfaceType: FOLIAGE.test(name) ? 'foliage' : EARTH.test(name) ? 'default' : 'stone'
       });

@@ -84,6 +84,132 @@ const VERTEX_SHADER = /* glsl */ `
   }
 `;
 
+/**
+ * Anda pelo mundo ate o primeiro voxel solido, um vazio de cada vez.
+ *
+ * A cada passo acha a maior caixa vazia alinhada que contem o voxel atual -- 32, 8, 4 ou 1 de
+ * lado -- e vai direto para a saida dela. E um laco so, em vez de um DDA dentro do outro: numa
+ * GPU os pixels de um grupo esperam pelo mais lento, e com lacos aninhados esperavam duas vezes.
+ *
+ * A posicao nunca acumula erro: 't' sai sempre dos planos da caixa, o eixo atravessado recebe a
+ * coordenada inteira exata, e os outros dois ficam presos a caixa de onde o raio saiu.
+ *
+ * 'axis' e o eixo da face de entrada, ou -1 quando o raio ja nasce dentro de um solido.
+ *
+ * Num brick de folhas o vento desloca o RAIO, nao os voxels: dali ate sair do brick ele anda numa
+ * copia do mundo empurrada por 'leafSway', em que so folha existe. 'v' continua sendo o voxel
+ * guardado, e por isso cor, grao e AO acompanham a folha.
+ *
+ * So o raio da camera ('sways') ve o vento. Luz e reflexo andam no mundo parado, sem nem carregar o
+ * teste: a folha leva a propria luz com ela, e a sombra no chao nao pisca. Com o teste em todos os
+ * raios, ate quadro sem arvore ficava um terco mais caro.
+ */
+const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
+  bool ${name}(vec3 ro, vec3 rd, float tMax, int maxSteps,
+             out float t, out ivec3 v, out int axis, out uint cell, out int steps) {
+    vec3 inv = safeInverse(rd);
+    ivec3 ahead = ivec3(greaterThan(inv, vec3(0.0)));
+
+    t = 0.0;
+    v = ivec3(floor(ro));
+    axis = -1;
+    cell = 0u;
+    steps = 0;
+
+    ivec3 region = ivec3(0x7FFFFFFF);
+    uvec2 bricks = uvec2(0u);
+    ivec3 corner = ivec3(0x7FFFFFFF);
+    uvec2 voxels = uvec2(0u);
+    bool wet = false;
+
+    ${sways ? `vec3 o = ro;
+    bool swaying = false;
+    float tLeave = 0.0;
+    ivec3 vLeave = ivec3(0);
+    int axisLeave = 0;
+    gSwayed = vec3(0.0);` : ''}
+
+    for (int i = 0; i < 512; i++) {
+      if (i >= maxSteps) return false;
+      steps = i;
+
+      ivec3 r = v >> 5;
+      if (${sways ? '!swaying && ' : ''}r != region) {
+        region = r;
+        if (outside(r)) return false;
+        uvec4 mask = regionMask(r);
+        bricks = mask.xy;
+        wet = (mask.z | mask.w) != 0u;
+        if (wet && gWet < 0.0) { gWet = t; gWetVoxel = v; gWetAxis = axis; }
+      }
+
+      int size = 5;
+      if (${sways ? 'swaying || ' : ''}(bricks.x | bricks.y) != 0u) {
+        ivec3 b = v >> 3;
+        size = 3;
+        if (${sways ? 'swaying || ' : ''}bitAt(bricks, b & 3)) {
+          ivec3 c = v >> 2;
+          if (c != corner) {
+            corner = c;
+            cell = brickCell(b);
+            ${sways ? `if (swaying) {
+              voxels = (cell & TAG_SWAY) != 0u ? cellMask(cell, v) : uvec2(0u);
+            } else if ((cell & TAG_SWAY) != 0u && uSway.x > 0.0) {
+              ivec3 lo = b << 3;
+              ivec3 exit_ = lo + (ahead << 3);
+              vec3 planes = (vec3(exit_) - ro) * inv;
+              tLeave = min(planes.x, min(planes.y, planes.z));
+              vLeave = clamp(ivec3(floor(ro + rd * tLeave)), lo, lo + 7);
+              if (planes.x == tLeave)      { axisLeave = 0; vLeave.x = exit_.x - 1 + ahead.x; }
+              else if (planes.y == tLeave) { axisLeave = 1; vLeave.y = exit_.y - 1 + ahead.y; }
+              else                         { axisLeave = 2; vLeave.z = exit_.z - 1 + ahead.z; }
+              swaying = true;
+              gSwayed = leafSway(b);
+              o = ro - gSwayed;
+              v = ivec3(floor(o + rd * t));
+              corner = v >> 2;
+              cell = brickCell(corner >> 1);
+              voxels = (cell & TAG_SWAY) != 0u ? cellMask(cell, v) : uvec2(0u);
+            } else {
+              voxels = cellMask(cell, v);
+            }` : 'voxels = cellMask(cell, v);'}
+          }
+          size = 2;
+          if ((voxels.x | voxels.y) != 0u) {
+            if (bitAt(voxels, v & 3)) { if (wet) gWetEnd = t; return true; }
+            size = 0;
+          }
+        }
+      }
+
+      ivec3 lo = (v >> size) << size;
+      ivec3 exit_ = lo + (ahead << size);
+      vec3 planes = (vec3(exit_) - ${sways ? 'o' : 'ro'}) * inv;
+      t = min(planes.x, min(planes.y, planes.z));
+      ${sways ? `if (swaying && t >= tLeave) {
+        t = tLeave;
+        if (wet) gWetEnd = min(t, tMax);
+        if (t > tMax) return false;
+        v = vLeave;
+        axis = axisLeave;
+        swaying = false;
+        o = ro;
+        gSwayed = vec3(0.0);
+        corner = ivec3(0x7FFFFFFF);
+        continue;
+      }` : ''}
+      if (wet) gWetEnd = min(t, tMax);
+      if (t > tMax) return false;
+
+      ivec3 next = clamp(ivec3(floor(${sways ? 'o' : 'ro'} + rd * t)), lo, lo + ((1 << size) - 1));
+      if (planes.x == t)      { axis = 0; next.x = exit_.x - 1 + ahead.x; }
+      else if (planes.y == t) { axis = 1; next.y = exit_.y - 1 + ahead.y; }
+      else                    { axis = 2; next.z = exit_.z - 1 + ahead.z; }
+      v = next;
+    }
+    return false;
+  }`;
+
 /** O mundo e os raios nele, para qualquer shader que use os uniforms deste passe. */
 export const WORLD_GLSL = /* glsl */ `
   precision highp float;
@@ -257,126 +383,8 @@ export const WORLD_GLSL = /* glsl */ `
     return vec3(w * uSway.x + swing * speed * uSway.y, 0.0).xzy;
   }
 
-  /**
-   * Anda pelo mundo ate o primeiro voxel solido, um vazio de cada vez.
-   *
-   * A cada passo acha a maior caixa vazia alinhada que contem o voxel atual -- 32, 8, 4 ou 1 de
-   * lado -- e vai direto para a saida dela. E um laco so, em vez de um DDA dentro do outro: numa
-   * GPU os pixels de um grupo esperam pelo mais lento, e com lacos aninhados esperavam duas vezes.
-   *
-   * A posicao nunca acumula erro: 't' sai sempre dos planos da caixa, o eixo atravessado recebe a
-   * coordenada inteira exata, e os outros dois ficam presos a caixa de onde o raio saiu.
-   *
-   * 'axis' e o eixo da face de entrada, ou -1 quando o raio ja nasce dentro de um solido.
-   *
-   * Num brick de folhas o vento desloca o RAIO, nao os voxels: dali ate sair do brick ele anda numa
-   * copia do mundo empurrada por 'leafSway', em que so folha existe. 'v' continua sendo o voxel
-   * guardado, e por isso cor, grao e AO acompanham a folha.
-   */
-  bool trace(vec3 ro, vec3 rd, float tMax, int maxSteps,
-             out float t, out ivec3 v, out int axis, out uint cell, out int steps) {
-    vec3 inv = safeInverse(rd);
-    ivec3 ahead = ivec3(greaterThan(inv, vec3(0.0)));
-
-    t = 0.0;
-    v = ivec3(floor(ro));
-    axis = -1;
-    cell = 0u;
-    steps = 0;
-
-    ivec3 region = ivec3(0x7FFFFFFF);
-    uvec2 bricks = uvec2(0u);
-    ivec3 corner = ivec3(0x7FFFFFFF);
-    uvec2 voxels = uvec2(0u);
-    bool wet = false;
-
-    vec3 o = ro;
-    bool swaying = false;
-    float tLeave = 0.0;
-    ivec3 vLeave = ivec3(0);
-    int axisLeave = 0;
-    gSwayed = vec3(0.0);
-
-    for (int i = 0; i < 512; i++) {
-      if (i >= maxSteps) return false;
-      steps = i;
-
-      ivec3 r = v >> 5;
-      if (!swaying && r != region) {
-        region = r;
-        if (outside(r)) return false;
-        uvec4 mask = regionMask(r);
-        bricks = mask.xy;
-        wet = (mask.z | mask.w) != 0u;
-        if (wet && gWet < 0.0) { gWet = t; gWetVoxel = v; gWetAxis = axis; }
-      }
-
-      int size = 5;
-      if (swaying || (bricks.x | bricks.y) != 0u) {
-        ivec3 b = v >> 3;
-        size = 3;
-        if (swaying || bitAt(bricks, b & 3)) {
-          ivec3 c = v >> 2;
-          if (c != corner) {
-            corner = c;
-            cell = brickCell(b);
-            if (swaying) {
-              voxels = (cell & TAG_SWAY) != 0u ? cellMask(cell, v) : uvec2(0u);
-            } else if ((cell & TAG_SWAY) != 0u && uSway.x > 0.0) {
-              ivec3 lo = b << 3;
-              ivec3 exit_ = lo + (ahead << 3);
-              vec3 planes = (vec3(exit_) - ro) * inv;
-              tLeave = min(planes.x, min(planes.y, planes.z));
-              vLeave = clamp(ivec3(floor(ro + rd * tLeave)), lo, lo + 7);
-              if (planes.x == tLeave)      { axisLeave = 0; vLeave.x = exit_.x - 1 + ahead.x; }
-              else if (planes.y == tLeave) { axisLeave = 1; vLeave.y = exit_.y - 1 + ahead.y; }
-              else                         { axisLeave = 2; vLeave.z = exit_.z - 1 + ahead.z; }
-              swaying = true;
-              gSwayed = leafSway(b);
-              o = ro - gSwayed;
-              v = ivec3(floor(o + rd * t));
-              corner = v >> 2;
-              cell = brickCell(corner >> 1);
-              voxels = (cell & TAG_SWAY) != 0u ? cellMask(cell, v) : uvec2(0u);
-            } else {
-              voxels = cellMask(cell, v);
-            }
-          }
-          size = 2;
-          if ((voxels.x | voxels.y) != 0u) {
-            if (bitAt(voxels, v & 3)) { if (wet) gWetEnd = t; return true; }
-            size = 0;
-          }
-        }
-      }
-
-      ivec3 lo = (v >> size) << size;
-      ivec3 exit_ = lo + (ahead << size);
-      vec3 planes = (vec3(exit_) - o) * inv;
-      t = min(planes.x, min(planes.y, planes.z));
-      if (swaying && t >= tLeave) {
-        t = tLeave;
-        if (wet) gWetEnd = min(t, tMax);
-        if (t > tMax) return false;
-        v = vLeave;
-        axis = axisLeave;
-        swaying = false;
-        o = ro;
-        gSwayed = vec3(0.0);
-        corner = ivec3(0x7FFFFFFF);
-        continue;
-      }
-      if (wet) gWetEnd = min(t, tMax);
-      if (t > tMax) return false;
-
-      ivec3 next = clamp(ivec3(floor(o + rd * t)), lo, lo + ((1 << size) - 1));
-      if (planes.x == t)      { axis = 0; next.x = exit_.x - 1 + ahead.x; }
-      else if (planes.y == t) { axis = 1; next.y = exit_.y - 1 + ahead.y; }
-      else                    { axis = 2; next.z = exit_.z - 1 + ahead.z; }
-      v = next;
-    }
-    return false;
-  }
+  ${traceGlsl('trace', false)}
+  ${traceGlsl('traceSwaying', true)}
 
   /**
    * Agua entre o primeiro brick molhado e 'tEnd': onde comeca, em que face, e quantos voxels de
@@ -685,7 +693,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     float range = uFogToSky > 0.5 ? uFogFar : uFogFar * 1.25;
 
     float t; ivec3 voxel; int axis; uint cell; int steps;
-    bool hit = trace(ro, rd, range, uMaxSteps, t, voxel, axis, cell, steps);
+    bool hit = traceSwaying(ro, rd, range, uMaxSteps, t, voxel, axis, cell, steps);
     vec3 swayed = gSwayed;
 
     float tSurface = -1.0, waterDepth = 0.0; int waterFace = -1; uint waterId = 0u;
@@ -744,7 +752,8 @@ const FRAGMENT_SHADER = /* glsl */ `
     }
 
     // Origem das secundarias, deslocada da face para nao bater no proprio voxel.
-    vec3 shadowOrigin = worldHit + n * 0.03;
+    // No mundo parado: numa folha, de volta ao lugar dela.
+    vec3 shadowOrigin = worldHit - swayed + n * 0.03;
 
     vec3 lighting = vec3(0.0);
     // Pedra atras de agua que cai: os fios tapam quase tudo, e ela nao gasta raio de sol nem de ceu.

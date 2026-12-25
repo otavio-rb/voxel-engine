@@ -182,7 +182,11 @@ const FRAGMENT_SHADER = /* glsl */ `
   }
 `;
 
-interface ChunkBlades { x: number; y: number; z: number; pages: number[] }
+/** `low` e `high`: a faixa de altura, em voxels do chunk, onde ha capim. */
+interface ChunkBlades { x: number; y: number; z: number; low: number; high: number; pages: number[] }
+
+/** Folga em volta da caixa: a lamina mais alta, deitada para qualquer lado. */
+const REACH = 16;
 
 export interface BladeFieldOptions {
   chunkSize: number;
@@ -227,6 +231,7 @@ export class BladeField {
   private readonly seenRows = new Set<number>();
   private readonly rows: number[] = new Array(LIT_ROWS).fill(0);
   private turn = 0;
+  private readonly planes = new Float64Array(12);
   private readonly geometry = new InstancedBufferGeometry();
   private readonly uniforms: ShaderMaterial['uniforms'];
 
@@ -310,7 +315,13 @@ export class BladeField {
       pages.push(page);
     }
     if (pages.length === 0) { this.chunks.delete(key); return; }
-    this.chunks.set(key, { x, y, z, pages });
+    let low = 31, high = 0;
+    for (const root of blades!) {
+      const h = (root >> 10) & 31;
+      if (h < low) low = h;
+      if (h > high) high = h;
+    }
+    this.chunks.set(key, { x, y, z, low, high, pages });
     this.roots.bindForWrites();
     pages.forEach((page, i) => {
       this.page.fill(0);
@@ -343,19 +354,23 @@ export class BladeField {
     const height = target ? target.height : renderer.getDrawingBufferSize(this.target).y;
     u.uBlade.value[2] = 2 / (camera.projectionMatrix.elements[5] * Math.max(1, height));
 
-    // Uma esfera por chunk contra os quatro lados da vista: w +- x e w +- y, em clip space.
-    const planes = [0, 1].flatMap((row) => [1, -1].map((sign) => {
-      const p = [0, 4, 8].map((c) => m[c + 3] + sign * m[c + row]), l = Math.hypot(p[0], p[1], p[2]);
-      return p.map((v) => v / l);
-    }));
-    const half = size / 2, radius = half * 1.75 + 8;
+    // A caixa do capim de cada chunk contra os quatro lados da vista: w +- x e w +- y, em clip space.
+    const p = this.planes, half = size / 2 + REACH;
+    for (let i = 0; i < 4; i++) {
+      const row = i >> 1, sign = i & 1 ? -1 : 1;
+      for (let c = 0; c < 3; c++) p[i * 3 + c] = m[c * 4 + 3] + sign * m[c * 4 + row];
+    }
     let n = 0;
     this.seenRows.clear();
-    for (const chunk of this.chunks.values()) {
+    each: for (const chunk of this.chunks.values()) {
       const x = chunk.x - base.x, y = chunk.y - base.y, z = chunk.z - base.z;
-      const cx = x + half - eye.x, cy = y + half - eye.y, cz = z + half - eye.z;
+      const cx = x + size / 2 - eye.x, cz = z + size / 2 - eye.z;
+      const cy = y + (chunk.low + chunk.high + 1) / 2 - eye.y, tall = (chunk.high - chunk.low + 1) / 2 + REACH;
       if (cx * cx + cy * cy + cz * cz > far * far) continue;
-      if (planes.some((p) => p[0] * cx + p[1] * cy + p[2] * cz < -radius)) continue;
+      for (let i = 0; i < 12; i += 3) {
+        const out = p[i] * cx + p[i + 1] * cy + p[i + 2] * cz;
+        if (out < -(Math.abs(p[i]) * half + Math.abs(p[i + 1]) * tall + Math.abs(p[i + 2]) * half)) continue each;
+      }
       for (const page of chunk.pages) {
         this.seenRows.add((page / PAGES_PER_ROW) | 0);
         this.listed[n * 4] = page;

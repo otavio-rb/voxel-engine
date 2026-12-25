@@ -12,6 +12,8 @@ export type Effects = 'low' | 'medium' | 'high';
 export type Animals = 'off' | 'few' | 'many';
 export type SoundVolume = 'off' | 'low' | 'medium' | 'high';
 export type WindChoice = 'off' | 'breeze' | 'strong';
+/** `blades`: laminas finas que o vento dobra. `simple`: capim de voxel, parado e mais leve. */
+export type Grass = 'blades' | 'simple';
 
 export interface Settings {
   /** Perfil de celular: mundo menor, menos raios por pixel e menos workers. */
@@ -35,6 +37,7 @@ export interface Settings {
   /** Folhas que se soltam das copas. */
   leaves: boolean;
   wind: WindChoice;
+  grass: Grass;
 }
 
 export const DEFAULT_PLAYER_HEIGHT = 1.1;
@@ -56,7 +59,7 @@ function fromBuild(): number | null {
 const DEFAULTS: Settings = {
   phone: false, voxels: DESKTOP_VOXELS, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
   sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
-  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze'
+  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze', grass: 'blades'
 };
 
 const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
@@ -73,7 +76,8 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   sound: ['off', 'low', 'medium', 'high'],
   animals: ['many', 'few', 'off'],
   leaves: [true, false],
-  wind: ['breeze', 'strong', 'off']
+  wind: ['breeze', 'strong', 'off'],
+  grass: ['blades', 'simple']
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
