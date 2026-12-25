@@ -790,10 +790,19 @@ export default class ProceduralWorld extends Group {
     }
   }
 
-  private updateVolumeFluids(delta: number): void {
+  private updateVolumeFluids(): void {
     const start = performance.now();
-    this.volumeFluids?.update(this.camera.position, this.camera.getWorldDirection(this.lookDirection), delta);
+    this.volumeFluids?.update(this.camera.position, this.camera.getWorldDirection(this.lookDirection), 0);
     this.profiler?.add('fluido:aplicar', performance.now() - start);
+  }
+
+  /** Por quadro desenhado: a parte da agua que cabe a ele. */
+  public renderFluids(frameMs: number): void {
+    if (!this.volumeFluids || this.isTimePaused || this.fluidMode !== 'volume') return;
+    const start = performance.now();
+    this.volumeFluids.flow(frameMs);
+    this.profiler?.add('fluido:aplicar', performance.now() - start);
+    this.raymarch?.sendEdits(this.profiler);
   }
 
   tick(delta: number = 16.6667): void {
@@ -885,7 +894,7 @@ export default class ProceduralWorld extends Group {
 
         // 4. Update Water Physics (Cellular Automata or Scalar Field)
         if (this.fluidMode === 'volume') {
-          this.updateVolumeFluids(delta);
+          this.updateVolumeFluids();
         } else if (this.fluidMode === 'cellular_automata') {
           this.fluidCA.update(delta);
         } else if (this.fluidMode === 'scalar') {

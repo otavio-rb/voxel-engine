@@ -122,11 +122,17 @@ export class RaymarchChunks implements ChunkRenderer {
     this.queuePublish(chunk);
   }
 
+  /** Leva as edicoes as texturas. Tambem roda por quadro, com a agua que anda. */
+  public sendEdits(profiler: FrameProfiler | null): void {
+    if (this.editedChunks.size === 0) return;
+    const start = performance.now();
+    this.drainEdits(EDIT_BUDGET_MS);
+    profiler?.add('chunk:editar', performance.now() - start);
+  }
+
   /** Edicoes primeiro, que o jogador esta olhando; depois o que chegou dos workers. */
   public tickArrivals(profiler: FrameProfiler | null): void {
-    const editStart = performance.now();
-    this.drainEdits(EDIT_BUDGET_MS);
-    profiler?.add('chunk:editar', performance.now() - editStart);
+    this.sendEdits(profiler);
 
     const publishStart = performance.now();
     if (this.host.canPublish()) this.drainPublishQueue(PUBLISH_BUDGET_MS);

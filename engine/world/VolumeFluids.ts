@@ -8,7 +8,7 @@ import type { ChunkStore, LoadedChunk } from './ChunkStore';
 /** Teto por tick para aplicar no mundo o que a simulacao mudou. */
 const APPLY_BUDGET_MS = 1;
 /** Um passo se espalha pelos quadros deste intervalo, em ms, em vez de cair inteiro num so. Menor que um passo. */
-const SPREAD_MS = 30;
+const SPREAD_MS = 34;
 /** Bricks por tick, no minimo: abaixo disso espalhar nao compra nada. */
 const MIN_BRICKS = 16;
 /** Com as quedas todas fora da vista, a simulacao anda a um passo destes. */
@@ -96,18 +96,28 @@ export class VolumeFluids {
       if (this.pours.size > 0) this.updatePours(viewer);
       this.updatePace(viewer, look, start);
     }
-    let waiting = -this.cursor;
-    for (const { changes } of this.inbox) waiting += changes?.count ?? 0;
-    this.allowance = Math.max(MIN_BRICKS, Math.ceil((this.inbox[0]?.changes?.count ?? 0) * deltaMs / SPREAD_MS));
-    // Atrasou um passo inteiro: alcanca, ainda dentro do orcamento de tempo.
-    if (this.inbox.length > 1) this.allowance = Math.max(this.allowance, Math.ceil(waiting / 2));
+    if (deltaMs > 0) this.flow(deltaMs);
+    this.sendEdits();
+    this.sendLoads();
+  }
+
+  /**
+   * Leva ao mundo a parte deste quadro do que a simulacao mudou. Quem desenha acima da taxa do
+   * mundo chama isto a cada quadro, e `update` com `deltaMs` 0: pelo tique, a 180 quadros por
+   * segundo, a agua de tres quadros cairia num so.
+   */
+  public flow(deltaMs: number): void {
+    if (this.inbox.length === 0) return;
+    const start = performance.now();
+    // Dois passos na fila andam no dobro do ritmo, sem despejar o atraso num quadro.
+    let count = 0;
+    for (const { changes } of this.inbox) count += changes?.count ?? 0;
+    this.allowance = Math.max(MIN_BRICKS, Math.ceil(count * deltaMs / SPREAD_MS));
     while (this.inbox.length > 0) {
       if (!this.applyStep(this.inbox[0], start)) break;
       this.inbox.shift();
       this.cursor = 0;
     }
-    this.sendEdits();
-    this.sendLoads();
   }
 
   /** O relogio do mundo parou ou voltou. */
