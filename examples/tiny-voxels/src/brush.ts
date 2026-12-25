@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type Quaternion } from 'three';
 import { VOXELS_PER_BLOCK } from './config';
 
 export type BrushAction = 'carve' | 'build';
@@ -19,6 +19,15 @@ export const brushLabel = (index: number): string => `${Math.round(BRUSH_RADII[i
 export interface BrushHit { point: Vector3; blockPos: Vector3; faceNormal: Vector3 }
 /** A caixa do jogador, em voxels: pes no centro da base. */
 export interface PlayerBox { x: number; feet: number; z: number; width: number; height: number }
+
+/** Olhando reto para baixo nao ha "frente": vale para onde o corpo esta virado. */
+export function keepForward(look: Vector3, camera: { quaternion: Quaternion }): void {
+  if (Math.hypot(look.x, look.z) < 0.05) look.set(0, 1, 0).applyQuaternion(camera.quaternion);
+}
+
+export const playerBox = ({ position: p, eyeHeight, dimensions }: {
+  position: Vector3; eyeHeight: number; dimensions: { width: number; height: number };
+}): PlayerBox => ({ x: p.x, feet: p.y - eyeHeight, z: p.z, width: dimensions.width, height: dimensions.height });
 
 /**
  * Centro da esfera, em voxels, para um clique em `hit`. Usado pelo clique e pelo contorno da mira.

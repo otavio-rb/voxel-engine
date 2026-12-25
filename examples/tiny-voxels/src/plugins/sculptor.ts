@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, blockRegistry, raycastVoxel } from '@voxel/engine/worker';
-import { BRUSH_RADII, DEFAULT_BRUSH, brushCenter, type BrushAction, type BrushSizes } from '../brush';
+import { BRUSH_RADII, DEFAULT_BRUSH, brushCenter, keepForward, playerBox, type BrushAction, type BrushSizes } from '../brush';
 import type { SetBrushMessage } from '../types';
 import { applyBody } from './body';
 
@@ -59,12 +59,10 @@ export class SculptorPlugin implements EnginePlugin {
     };
     type Hit = NonNullable<ReturnType<typeof aim>>;
     const place = (hit: Hit, action: BrushAction) => {
-      // Olhando reto para baixo nao ha "frente": vale para onde o corpo esta virado.
-      if (Math.hypot(this.look.x, this.look.z) < 0.05) this.look.set(0, 1, 0).applyQuaternion(ctx.camera.quaternion);
-      const { position: p, eyeHeight, dimensions } = player.body;
+      keepForward(this.look, ctx.camera);
       const solid = blockRegistry.isSolid(interaction.getSelectedBlockType());
       return brushCenter(this.center, hit, this.sizes[action] * ctx.voxelsPerBlock, action, this.look,
-        solid ? { x: p.x, feet: p.y - eyeHeight, z: p.z, width: dimensions.width, height: dimensions.height } : undefined);
+        solid ? playerBox(player.body) : undefined);
     };
 
     // Substitui a interacao de 1 voxel da engine por edicao de volume.

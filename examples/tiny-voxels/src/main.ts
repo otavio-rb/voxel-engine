@@ -50,8 +50,6 @@ class TinyGame {
         rows: [
           ['Voxel', `${(100 / VOXELS_PER_BLOCK).toFixed(1)} cm (${VOXELS_PER_BLOCK} por metro)`],
           ['Modo', this.mode === 'normal' ? 'Sobrevivência' : 'Criativo (voo)'],
-          ['Quebrar', brushLabel(this.brush.carve)],
-          ['Construir', brushLabel(this.brush.build)],
           ['Mira', this.aim]
         ]
       })

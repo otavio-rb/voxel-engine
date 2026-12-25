@@ -1,46 +1,56 @@
 import { Vector3 } from 'three';
-import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
+import { blockRegistry, type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
+import { BRUSH_RADII, brushCenter, keepForward, playerBox } from '../brush';
 import { TinyBlockType } from '../content/blocks';
 
+const MAX_RADIUS = BRUSH_RADII[BRUSH_RADII.length - 1];
+
+const POURS = [
+  { names: ['/water', '/agua'], type: TinyBlockType.ClearWater, radius: 0.5, icon: '💧', what: 'de água' },
+  { names: ['/lava', '/magma'], type: TinyBlockType.LavaCore, radius: 0.5, icon: '🔥', what: 'de lava' },
+  { names: ['/spring', '/fonte'], type: TinyBlockType.WaterSpring, radius: 0.3, icon: '🌊', what: 'de nascente' }
+];
+
+/** Raio pedido no chat, em metros, dentro do que se edita sem travar. `null` se nao for um raio. */
+export function pourRadius(arg: string | undefined, standard: number): number | null {
+  if (arg === undefined) return standard;
+  const radius = Number(arg.replace(',', '.'));
+  return radius > 0 ? Math.min(radius, MAX_RADIUS) : null;
+}
+
+/** `/water`, `/lava` e `/spring`: uma esfera de fluido na mira. So ocupa espaco vazio. */
 export class FluidPlugin implements EnginePlugin {
   public readonly name = 'tiny-fluid';
 
   public setup(ctx: EngineContext): void {
-    const { interaction } = ctx;
+    const { interaction, player } = ctx;
     if (!interaction) return;
-    const lookDir = new Vector3();
-    const rayOrigin = new Vector3();
+    const look = new Vector3();
+    const center = new Vector3();
 
-    const spawnFluidSphere = (blockType: number, radiusBlocks: number = 0.5) => {
-      ctx.camera.getWorldDirection(lookDir);
-      rayOrigin.copy(ctx.camera.position);
+    for (const { names, type, radius: standard, icon, what } of POURS) {
+      ctx.commands.register(names, ([arg]) => {
+        const say = (text: string) => ctx.emitToMain('chat:message', { text });
+        const metres = pourRadius(arg, standard);
+        if (metres === null) {
+          say(`Uso: ${names[0]} [raio em metros, até ${MAX_RADIUS}]. Exemplo: ${names[0]} ${standard}`);
+          return;
+        }
+        const radius = metres * ctx.voxelsPerBlock;
+        ctx.camera.getWorldDirection(look);
+        const hit = raycastVoxel(ctx.world, ctx.camera.position, look, interaction.reach * 2);
+        // A nascente e solida: como qualquer bloco, nao pode nascer em cima do jogador.
+        const avoid = player && blockRegistry.isSolid(type) ? playerBox(player.body) : undefined;
+        if (hit?.hit) {
+          keepForward(look, ctx.camera);
+          brushCenter(center, hit, radius, 'build', look, avoid);
+        } else center.copy(ctx.camera.position).addScaledVector(look, 4 * ctx.voxelsPerBlock);
 
-      const hit = raycastVoxel(ctx.world, rayOrigin, lookDir, interaction.reach * 2);
-      const targetPos = hit?.hit
-        ? hit.point.clone().addScaledVector(hit.faceNormal, radiusBlocks * ctx.voxelsPerBlock * 0.7)
-        : rayOrigin.clone().addScaledVector(lookDir, 4 * ctx.voxelsPerBlock);
-
-      const radius = radiusBlocks * ctx.voxelsPerBlock;
-      const changed = ctx.world.editSphere(targetPos, radius, 'fill', blockType);
-      return changed.length;
-    };
-
-    ctx.commands.register(['/water', '/agua'], (args) => {
-      const r = args[0] ? parseFloat(args[0]) : 0.5;
-      const count = spawnFluidSphere(TinyBlockType.ClearWater, isNaN(r) ? 0.5 : r);
-      ctx.emitToMain('chat:message', { text: `💧 Água celular gerada: ${count} minivoxels fluidos derramados!` });
-    });
-
-    ctx.commands.register(['/lava', '/magma'], (args) => {
-      const r = args[0] ? parseFloat(args[0]) : 0.5;
-      const count = spawnFluidSphere(TinyBlockType.LavaCore, isNaN(r) ? 0.5 : r);
-      ctx.emitToMain('chat:message', { text: `🔥 Lava celular gerada: ${count} minivoxels magmáticos derramados!` });
-    });
-
-    ctx.commands.register(['/spring', '/fonte'], (args) => {
-      const r = args[0] ? parseFloat(args[0]) : 0.3;
-      const count = spawnFluidSphere(TinyBlockType.WaterSpring, isNaN(r) ? 0.3 : r);
-      ctx.emitToMain('chat:message', { text: `🌊 Nascente natural criada: ${count} blocos de nascente colocados! Cachoeira viva ativa.` });
-    });
+        const count = ctx.world.editSphere(center, radius, 'fill', type).length;
+        say(count > 0
+          ? `${icon} ${count.toLocaleString('pt-BR')} voxels ${what} em ${Math.round(metres * 200)} cm de largura.`
+          : `${icon} Nada foi colocado: ali não há espaço vazio, já tem água, lava ou bloco. Mire em outro lugar.`);
+      }, { usage: '[raio em metros]', description: `Coloca uma esfera ${what} na mira.` });
+    }
   }
 }
