@@ -35,7 +35,7 @@ const POUR_AIR = 260;
 /** Agua de queda que pode empocar fora do leito, em celulas cheias. O que passar disso respinga e some. */
 const POUR_POOL = 2500;
 /** Pontos de impacto entregues por passo, para quem desenha os respingos. */
-const MAX_IMPACTS = 4;
+const MAX_IMPACTS = 8;
 
 const DIRECTIONS: ReadonlyArray<readonly [number, number]> = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 

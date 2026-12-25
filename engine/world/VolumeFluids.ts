@@ -389,13 +389,13 @@ export class VolumeFluids {
     const m = this.voxelsPerBlock, spread = () => Math.random() - 0.5;
     for (let i = 0; i < at.length; i += 3) {
       const position = { x: at[i] + 0.5, y: at[i + 1] + 1, z: at[i + 2] + 0.5 };
-      const mist = i === 0;
+      const mist = i < 6;
       this.particles.emit({
-        position, color: mist ? 0xF4FAFF : 0xDCEEFA, collide: false,
+        position, color: 0xFFFFFF, collide: false,
         velocity: mist
           ? { x: spread() * 0.05 * m, y: (0.015 + Math.random() * 0.03) * m, z: spread() * 0.05 * m }
-          : { x: spread() * 0.09 * m, y: (0.05 + Math.random() * 0.07) * m, z: spread() * 0.09 * m },
-        size: (mist ? 0.022 : 0.03) * m, lifetime: mist ? 34 : 11, gravity: (mist ? 0.0004 : 0.0123 * 0.9) * m, drag: mist ? 0.95 : 0.99
+          : { x: spread() * 0.09 * m, y: (0.06 + Math.random() * 0.09) * m, z: spread() * 0.09 * m },
+        size: (mist ? 0.024 : 0.04) * m, lifetime: mist ? 34 : 14, gravity: (mist ? 0.0004 : 0.0123 * 0.9) * m, drag: mist ? 0.95 : 0.99
       });
     }
   }

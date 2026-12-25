@@ -472,11 +472,11 @@ const FRAGMENT_SHADER = /* glsl */ `
    * volta e misturado entre eles.
    */
   vec3 flowAt(vec3 at, vec4 here) {
-    const float TILE = 5.0;
+    float TILE = max(5.0, floor(uVoxelsPerBlock * 0.32));
     vec3 world = at + vec3(uBase);
     vec2 g = world.xz / TILE - 0.5, corner = floor(g), f = g - corner;
     f = f * f * (3.0 - 2.0 * f);
-    vec3 sum = vec3(0.0);
+    vec4 sum = vec4(0.0);
     vec2 self = here.xy * 2.0 - 1.0;
     int y = int(floor(at.y));
     for (int i = 0; i < 4; i++) {
@@ -497,11 +497,14 @@ const FRAGMENT_SHADER = /* glsl */ `
       dir = normalize(dir);
       vec3 s = streaks(world.xz, dir);
       float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
-      // Espuma alta cobre quase tudo; baixa, so os fios mais fortes.
-      sum.x += w * smoothstep(0.80 - 0.62 * there.b, 0.95 - 0.40 * there.b, s.x) * (0.35 + 0.65 * there.b);
+      sum.x += w * s.x;
       sum.yz += w * (dir * s.y + vec2(-dir.y, dir.x) * s.z);
+      sum.w += w * there.b;
     }
-    return sum;
+    // Espuma alta cobre quase tudo; baixa, so os fios mais fortes. O corte vem depois da mistura: a
+    // beira da espuma sai rasgada pelo proprio ruido, e nao em degrade nem em linha reta.
+    float foam = smoothstep(0.80 - 0.50 * sum.w, 0.95 - 0.27 * sum.w, sum.x) * (0.35 + 0.6 * sum.w);
+    return vec3(foam, sum.yz);
   }
 
   /** Espuma de uma face que cai: fios verticais descendo a 4 voxels por passo do automato, 25 passos por segundo. */
