@@ -1,6 +1,7 @@
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, blockRegistry, raycastVoxel } from '@voxel/engine/worker';
 import { BRUSH_RADII, DEFAULT_BRUSH, brushCenter, keepForward, playerBox, type BrushAction, type BrushSizes } from '../brush';
+import { PLAYER_BODY } from '../config';
 import type { SetBrushMessage } from '../types';
 import { applyBody } from './body';
 
@@ -44,12 +45,12 @@ export class SculptorPlugin implements EnginePlugin {
     ctx.commands.register(['/scale', '/escala'], (args, cmdCtx) => {
       if (!cmdCtx.player) return;
       const val = parseFloat(args[0]);
-      if (!Number.isFinite(val) || val <= 0.05 || val > 3.0) {
-        ctx.emitToMain('tiny:notice', { text: 'Uso: /scale <0.1 a 3.0> (ex: /scale 0.35 para miniatura, 1.0 para normal)' });
+      if (!Number.isFinite(val) || val < 0.3 || val > 2.5) {
+        ctx.emitToMain('tiny:notice', { text: `Uso: /scale <0.3 a 2.5>, em que 1 é um personagem de ${PLAYER_BODY.height} m.` });
         return;
       }
-      applyBody(cmdCtx.player, val);
-      ctx.emitToMain('tiny:notice', { text: `Escala do personagem ajustada para ${val}x.` });
+      const fits = applyBody(cmdCtx.player, val * PLAYER_BODY.height);
+      ctx.emitToMain('tiny:notice', { text: fits ? `Escala do personagem ajustada para ${val}x.` : 'Não há espaço para crescer aqui.' });
     });
 
     const aim = () => {

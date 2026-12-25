@@ -3,6 +3,7 @@ import { PerspectiveCamera, Quaternion, Vector3 } from 'three';
 import ProceduralWorld from '../world/ProceduralWorld';
 import { AABB, KinematicBody } from '../physics/AABBPhysics';
 import { blockRegistry } from '../blocks/BlockRegistry';
+import { approach, type Gait } from './Gait';
 
 export type PlayerMode = 'normal' | 'debug';
 
@@ -179,7 +180,7 @@ export default class Player {
   private sprintRequested = false;
 
   // ── Camera feel ──────────────────────────────────────────────────────────
-  private readonly baseFov: number;
+  private baseFov: number;
   private fovMultiplier = 1;
   private eyeDrop = 0;
   /** Distancia vertical dos olhos ate o lugar deles no corpo, e a velocidade dela por segundo. */
@@ -197,6 +198,12 @@ export default class Player {
   private readonly basePosition = new Vector3();
   private readonly baseQuaternion = new Quaternion();
   private viewEffectsApplied = false;
+
+  /** Ver `setGait`. */
+  private gait: Gait | null = null;
+  /** Quanto do balanco de corrida esta ligado, de 0 a 1. */
+  private runAmount = 0;
+  private readonly wish = new Vector3();
 
   constructor({
     camera,
@@ -250,6 +257,7 @@ export default class Player {
     if (!Number.isFinite(scale) || scale <= 0.05) return;
     this.playerScale = scale;
     this.mv = scaleMovement(this.voxelsPerBlock, scale);
+    if (this.gait) this.mv.TICK_MS = EXTERNAL_STEP_MS;
     this.flySpeed = this.mv.FLY_SPEED;
     const factor = this.voxelsPerBlock * scale;
     this.setDimensions({
@@ -260,7 +268,26 @@ export default class Player {
     this.body.stepHeight = 0.6 * factor;
   }
 
-  /** Current motion in blocks per tick (20 TPS). */
+  /**
+   * Troca a fisica de ticks do mundo de blocos por uma em metros e segundos (ver `Gait`), ou volta
+   * a ela com `null`. Corpo, passo automatico e `followGround` continuam os de sempre.
+   */
+  public setGait(gait: Gait | null): void {
+    const changed = (gait === null) !== (this.gait === null);
+    this.gait = gait;
+    if (!changed) return;
+    this.mv.TICK_MS = gait ? EXTERNAL_STEP_MS : MOVEMENT.TICK_MS;
+    this.tickAccumulator = 0;
+    this.body.velocity.set(0, 0, 0);
+    this.bobAmount = this.prevBobAmount = this.fallTilt = this.prevFallTilt = 0;
+    this.prevPosition.copy(this.body.position);
+  }
+
+  public getGait(): Readonly<Gait> | null {
+    return this.gait;
+  }
+
+  /** Current motion in world units per tick (20 per second; 60 with a `Gait`). */
   public get velocity(): Vector3 {
     return this.body.velocity;
   }
@@ -289,7 +316,13 @@ export default class Player {
     return this.mode;
   }
 
-  public setDimensions(dims: Partial<PlayerDimensions>): void {
+  /** Com `keepFeet`, uma nova altura dos olhos sobe ou desce a camera em vez de afundar os pes. */
+  public setDimensions(dims: Partial<PlayerDimensions>, keepFeet = false): void {
+    if (keepFeet && dims.eyeHeight !== undefined) {
+      const rise = dims.eyeHeight - this.dimensions.eyeHeight;
+      this.body.position.y += rise;
+      this.prevPosition.y += rise;
+    }
     if (dims.width !== undefined) {
       this.dimensions.width = dims.width;
       this.body.dimensions.width = dims.width;
@@ -334,6 +367,14 @@ export default class Player {
     }
   }
 
+  /** Campo de visao vertical em repouso, em graus; correr o abre um pouco a partir dele. */
+  public setFov(degrees: number): void {
+    if (degrees === this.baseFov) return;
+    this.baseFov = degrees;
+    this.camera.fov = degrees * this.fovMultiplier;
+    this.camera.updateProjectionMatrix();
+  }
+
   /** Gravity in engine units (0.008 = 1 G, as used by dimensions). */
   public setGravity(value: number): void {
     this.body.gravity = value;
@@ -358,17 +399,16 @@ export default class Player {
 
     // Duplo toque em W inicia o sprint
     if (k === 'w' && !isRepeat) {
-      if (this.tickCount - this.lastForwardTapTick <= this.mv.DOUBLE_TAP_TICKS) {
-        this.sprintRequested = true;
-      }
+      if (this.tappedForward()) this.sprintRequested = true;
       this.lastForwardTapTick = this.tickCount;
     }
 
-    if (k === ' ' && !isRepeat) {
-      if (this.tickCount - this.lastForwardTapTick <= this.mv.DOUBLE_TAP_TICKS) {
-        this.sprintRequested = true;
-      }
-    }
+    if (k === ' ' && !isRepeat && this.tappedForward()) this.sprintRequested = true;
+  }
+
+  private tappedForward(): boolean {
+    const ticks = this.mv.DOUBLE_TAP_TICKS * MOVEMENT.TICK_MS / this.mv.TICK_MS;
+    return this.tickCount - this.lastForwardTapTick <= ticks;
   }
 
   public onKeyUp(key: string): void {
@@ -435,7 +475,7 @@ export default class Player {
     this.camera.position.y += this.easeStep(frameDeltaMs / 1000);
     if (this.stepOffset > 0) this.keepEyesBelowCeiling();
 
-    const targetFov = this.sprinting ? this.mv.SPRINT_FOV_MULTIPLIER : 1;
+    const targetFov = this.sprinting ? this.gait?.runFov ?? this.mv.SPRINT_FOV_MULTIPLIER : 1;
     const nextFov = this.fovMultiplier + (targetFov - this.fovMultiplier) * smoothing;
     if (Math.abs(nextFov - this.fovMultiplier) > 1e-4) {
       this.fovMultiplier = nextFov;
@@ -454,10 +494,11 @@ export default class Player {
    */
   private easeStep(seconds: number): number {
     if (this.stepOffset === 0 && this.stepOffsetSpeed === 0) return 0;
-    const pull = (this.stepOffsetSpeed + STEP_EASE * this.stepOffset) * seconds;
-    const decay = Math.exp(-STEP_EASE * seconds);
+    const ease = this.gait?.eyeEase ?? STEP_EASE;
+    const pull = (this.stepOffsetSpeed + ease * this.stepOffset) * seconds;
+    const decay = Math.exp(-ease * seconds);
     this.stepOffset = (this.stepOffset + pull) * decay;
-    this.stepOffsetSpeed = (this.stepOffsetSpeed - STEP_EASE * pull) * decay;
+    this.stepOffsetSpeed = (this.stepOffsetSpeed - ease * pull) * decay;
     if (Math.abs(this.stepOffset) < 1e-4 && Math.abs(this.stepOffsetSpeed) < 1e-3) {
       this.stepOffset = this.stepOffsetSpeed = 0;
     }
@@ -481,7 +522,7 @@ export default class Player {
    * camera interpola sobe junto e os olhos descontam o mesmo tanto, entao este quadro nao pula.
    */
   private absorbStep(dy: number): void {
-    const limit = STEP_EASE_MAX * this.voxelsPerBlock * this.playerScale;
+    const limit = this.gait ? this.gait.eyeLag * this.voxelsPerBlock : STEP_EASE_MAX * this.voxelsPerBlock * this.playerScale;
     const offset = Math.max(-limit, Math.min(limit, this.stepOffset - dy));
     // So o que coube no limite: o resto a camera percorre ao longo do tick, como sempre.
     this.prevPosition.y += this.stepOffset - offset;
@@ -498,7 +539,14 @@ export default class Player {
     this.baseQuaternion.copy(this.camera.quaternion);
     this.viewEffectsApplied = true;
 
-    if (this.viewBobbing) {
+    if (this.viewBobbing && this.gait) {
+      const t = this.renderT, s = this.voxelsPerBlock;
+      const phase = (this.prevDistanceWalked + (this.distanceWalked - this.prevDistanceWalked) * t) * Math.PI;
+      const bob = this.prevBobAmount + (this.bobAmount - this.prevBobAmount) * t;
+      // Uma onda inteira por passo para cima, uma a cada dois passos para o lado, sem bicos.
+      this.camera.translateX(Math.sin(phase) * bob * this.gait.bobSide * s);
+      this.camera.position.y -= Math.cos(phase * 2) * bob * this.gait.bobUp * s;
+    } else if (this.viewBobbing) {
       const t = this.renderT;
       const stride = this.distanceWalked - this.prevDistanceWalked;
       const phase = -(this.distanceWalked + stride * t) * Math.PI;
@@ -557,6 +605,7 @@ export default class Player {
 
   /** Free noclip flight used by creative/debug mode. */
   private tickFlying(): void {
+    if (this.gait) return this.tickGaitFlying(this.gait);
     const { forward, right } = this.horizontalAxes();
     const dir = new Vector3()
       .addScaledVector(forward, this.moveForward())
@@ -574,6 +623,7 @@ export default class Player {
 
   /** One tick of Minecraft 1.8 walking physics (EntityLivingBase.moveEntityWithHeading). */
   private tickWalking(): void {
+    if (this.gait) return this.tickGait(this.gait);
     const m = this.body.velocity;
     const gravityScale = this.body.gravity / GRAVITY_UNIT;
 
@@ -660,6 +710,93 @@ export default class Player {
     this.updateBobbing();
   }
 
+  // ─── Movimento em metros e segundos (Gait) ───────────────────────────────
+
+  /** Para onde o jogador quer ir, no plano, com tamanho de 0 a 1. */
+  private wishDirection(): Vector3 {
+    const { forward, right } = this.horizontalAxes();
+    this.wish.set(0, 0, 0).addScaledVector(forward, this.moveForward()).addScaledVector(right, this.moveRight());
+    if (this.wish.lengthSq() > 1) this.wish.normalize();
+    return this.wish;
+  }
+
+  private tickGaitFlying(gait: Gait): void {
+    const dt = this.mv.TICK_MS / 1000, m = this.body.velocity, wish = this.wishDirection();
+    wish.y = (this.keys[' '] ? 1 : 0) - (this.keys['shift'] || this.keys['control'] ? 1 : 0);
+    const speed = gait.fly * this.voxelsPerBlock * dt;
+    m.lerp(wish.multiplyScalar(speed), approach(dt, wish.lengthSq() > 0 ? gait.start : gait.stop));
+    this.body.position.add(m).add(this.pendingExternal);
+    this.sprinting = this.sneaking = false;
+    this.gaitStride(gait, 0, dt);
+  }
+
+  private tickGait(gait: Gait): void {
+    const s = this.voxelsPerBlock, dt = this.mv.TICK_MS / 1000, m = this.body.velocity;
+    const gravity = gait.gravity * (this.body.gravity / GRAVITY_UNIT) * s * dt * dt;
+    this.sneaking = !!this.keys['shift'];
+    const wantsRun = this.sprintRequested || !!this.keys['control'];
+    this.sprintRequested = false;
+    const canRun = !this.sneaking && this.moveForward() >= this.mv.SPRINT_MIN_FORWARD;
+    // Raspar num tronco nao corta a corrida; parar de frente para uma parede, sim.
+    const stuck = this.collidedHorizontally && Math.hypot(m.x, m.z) < 0.3 * gait.walk * s * dt;
+    this.sprinting = canRun && !stuck && (this.sprinting || wantsRun);
+
+    const wish = this.wishDirection();
+    const inWater = this.isInFluid((id) => blockRegistry.isSwimmable(id));
+    const inLava = !inWater && this.isInFluid((id) => blockRegistry.isFluid(id) && !blockRegistry.isSwimmable(id));
+    if (this.jumpTicks > 0) this.jumpTicks--;
+    m.y += this.pendingExternal.y * 3;
+    if (inWater || inLava) return this.tickGaitSwim(gait, dt, inLava ? 0.5 : 1);
+
+    const grounded = this.body.isGrounded, moving = wish.lengthSq() > 1e-4;
+    if (!this.keys[' ']) this.jumpTicks = 0;
+    else if (grounded && this.jumpTicks === 0) {
+      // Meio passo de gravidade a menos: a soma passo a passo chega na altura pedida.
+      m.y = Math.sqrt(2 * gravity * gait.jump * s) - gravity / 2;
+      this.jumpTicks = Math.round(0.25 / dt);
+    }
+
+    // Com os olhos ainda alcancando o corpo, a ladeira e ingreme: anda-se mais devagar nela.
+    const slope = this.stepOffset / (gait.eyeLag * s);
+    const speed = (this.sneaking ? gait.crouch : this.sprinting ? gait.run : gait.walk) / (1 + 6 * slope * slope);
+    if (grounded || moving) {
+      const k = approach(dt, !grounded ? gait.air : moving ? gait.start : gait.stop);
+      m.x += (wish.x * speed * s * dt - m.x) * k;
+      m.z += (wish.z * speed * s * dt - m.z) * k;
+    }
+    const fall = m.y;
+    this.move();
+    // Os joelhos dobram um pouco ao cair.
+    if (!grounded && this.body.isGrounded && fall < 0) this.stepOffsetSpeed += Math.max(fall / dt, -6 * s) * 0.3;
+    m.y -= gravity;
+    this.gaitStride(gait, this.body.isGrounded ? Math.hypot(m.x, m.z) / (s * dt) : 0, dt);
+  }
+
+  private tickGaitSwim(gait: Gait, dt: number, ease: number): void {
+    const m = this.body.velocity, eye = this.body.position, unit = this.voxelsPerBlock * dt;
+    const deep = blockRegistry.isFluid(this.world.getBlock(Math.floor(eye.x), Math.floor(eye.y), Math.floor(eye.z)));
+    const up = this.keys[' '] ? (deep ? 1 : 0.25) : this.sneaking ? -1 : -0.25;
+    const speed = gait.swim * ease * unit, k = approach(dt, 0.2), startY = eye.y;
+    m.x += (this.wish.x * speed - m.x) * k;
+    m.z += (this.wish.z * speed - m.z) * k;
+    m.y += (up * speed - m.y) * k;
+    this.move();
+    // Empurrando a margem com espaco livre logo acima, sobe nela.
+    const climb = m.y + 1.5 * this.body.stepHeight - (eye.y - startY);
+    if (this.collidedHorizontally && this.wish.lengthSq() > 0.01 && this.isOffsetFree(this.wish.x, climb, this.wish.z)) {
+      m.y = Math.sqrt(2 * gait.gravity * gait.jump) * 0.8 * unit;
+    }
+    this.gaitStride(gait, 0, dt);
+  }
+
+  /** O balanco entra e sai aos poucos, e o passo segue a distancia andada. `speed` em m/s. */
+  private gaitStride(gait: Gait, speed: number, dt: number): void {
+    this.distanceWalked += speed * dt / (gait.step + gait.stepPerSpeed * speed);
+    this.runAmount += ((this.sprinting ? 1 : 0) - this.runAmount) * approach(dt, 0.25);
+    const target = Math.min(1, speed / gait.walk) * (1 + (gait.runBob - 1) * this.runAmount);
+    this.bobAmount += (target - this.bobAmount) * approach(dt, 0.18);
+  }
+
   /** EntityPlayer.onLivingUpdate: bob follows ground speed, tilt follows vertical speed in the air. */
   private updateBobbing(): void {
     const m = this.body.velocity;
@@ -697,7 +834,7 @@ export default class Player {
       this.sneaking
     );
     if (this.body.followGround && wasGrounded && this.body.isGrounded && result.y !== 0) this.absorbStep(result.y);
-    this.distanceWalked += Math.hypot(result.x, result.z) * this.mv.BOB_STRIDE;
+    if (!this.gait) this.distanceWalked += Math.hypot(result.x, result.z) * this.mv.BOB_STRIDE;
     if (result.collidedX) m.x = 0;
     if (result.collidedY) m.y = 0;
     if (result.collidedZ) m.z = 0;
@@ -713,10 +850,10 @@ export default class Player {
   /** Fluid check with Minecraft's box: shrunk 0.4 vertically and 0.001 on every side. */
   private isInFluid(match: (id: number) => boolean): boolean {
     const box = this.body.getBounds();
-    const s = this.voxelsPerBlock;
+    const s = this.voxelsPerBlock, trim = this.gait ? 0.3 * this.dimensions.height : 0.4 * s;
     return this.anyBlock({
-      minX: box.minX + 0.001 * s, minY: box.minY + 0.4 * s, minZ: box.minZ + 0.001 * s,
-      maxX: box.maxX - 0.001 * s, maxY: box.maxY - 0.4 * s, maxZ: box.maxZ - 0.001 * s
+      minX: box.minX + 0.001 * s, minY: box.minY + trim, minZ: box.minZ + 0.001 * s,
+      maxX: box.maxX - 0.001 * s, maxY: box.maxY - trim, maxZ: box.maxZ - 0.001 * s
     }, match);
   }
 

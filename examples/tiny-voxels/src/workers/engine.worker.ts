@@ -1,7 +1,7 @@
 import { runEngineWorker } from '@voxel/engine/worker';
 import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
-import { CHUNK_RENDERER, DEFAULT_HOTBAR, DEFAULT_PLAYER_SCALE, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
+import { CHUNK_RENDERER, DEFAULT_HOTBAR, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 import { PHONE_WORLD, SETTINGS, workerName } from '../settings';
 
 /** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
@@ -130,7 +130,6 @@ runEngineWorker({
   },
   // So age em GPU que nao sustenta 7 ms por quadro; `/resolution off` desliga.
   dynamicResolution: { targetMs: 7, minScale: 0.6 },
-  playerScale: DEFAULT_PLAYER_SCALE,
   // Logo acima da planicie, nao 30 m acima dela: com 20 m de visao, cair de alto e
   // atravessar nevoa sem ver nada ate aterrissar. `settleSpawn` ajusta o resto.
   spawnPoint: { x: 0, y: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK, z: 0 },

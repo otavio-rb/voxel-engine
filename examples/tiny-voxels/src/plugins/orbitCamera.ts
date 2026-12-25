@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
-import { RAYMARCH_DEBUG_STEPS } from '../config';
+import { FOV, RAYMARCH_DEBUG_STEPS } from '../config';
+import { SETTINGS } from '../settings';
 import type { Action } from '../input/actions';
 import { findSpawn } from '../content/world/spawn';
 import { applyBody } from './body';
@@ -32,13 +33,16 @@ export class OrbitCameraPlugin implements EnginePlugin {
 
     /**
      * 2. TAMANHO DO PERSONAGEM & STEP ASSIST NATIVO DA ENGINE
-     * As medidas ficam em config.ts (PLAYER_BODY): portas, escadas e tuneis do mundo servem nele.
-     * Passo e pulo ficam nos valores da engine, os mesmos do jogo de blocos.
-     * - Step-assist: sobe degraus de até 0,4 m automaticamente, e desce colado ao chao.
+     * Corpo e movimento saem da altura, em config.ts (`playerBody`); a pausa troca a altura.
      */
-    applyBody(player);
-    player.body.followGround = true;
-    player.flySpeed = 0.35 * s;
+    applyBody(player, SETTINGS.playerHeight);
+    // Crescer debaixo de um teto baixo deixaria a cabeca dentro dele: espera haver espaco.
+    let wanted = 0;
+    ctx.onMessage<number>('tiny:height', (height) => { if (height >= 0.3 && height <= 3) wanted = height; });
+    ctx.on('fixedUpdate', () => {
+      if (wanted && applyBody(player, wanted)) wanted = 0;
+      player.setFov(ctx.camera.aspect < 1 ? FOV.tall : FOV.wide);
+    });
 
     // Nasce na margem de um lago, em chao livre, olhando para a agua.
     Object.assign(ctx.spawnPoint, findSpawn(ctx.world.params.seed, s), { exact: true });

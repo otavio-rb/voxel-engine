@@ -312,6 +312,7 @@ class TinyGame implements ActionTarget {
         this.engine.setMaxPixelRatio(PHONE_RESOLUTION[SETTINGS.resolution].pixelRatio);
         this.engine.send('tiny:resolution', SETTINGS.resolution);
       }
+      if (key === 'playerHeight') this.engine.send('tiny:height', SETTINGS.playerHeight);
       if (key === 'effects') this.engine.send('tiny:effects', SETTINGS.effects);
     });
 

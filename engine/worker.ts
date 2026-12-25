@@ -69,6 +69,7 @@ export {
   scaleMovement,
   type MovementTable
 } from './player/Player';
+export type { Gait } from './player/Gait';
 
 export {
   VoxelParticles,

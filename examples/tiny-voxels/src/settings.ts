@@ -25,11 +25,16 @@ export interface Settings {
   /** Tocar na tela constroi, segurar quebra. */
   gestures: boolean;
   deadzone: number;
+  /** Altura do personagem, em metros. */
+  playerHeight: number;
 }
+
+export const DEFAULT_PLAYER_HEIGHT = 1.1;
 
 const DEFAULTS: Settings = {
   phone: false, voxels: 0, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
-  sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15
+  sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
+  playerHeight: DEFAULT_PLAYER_HEIGHT
 };
 /** Voxel de 8,3 cm: com 4 cm o mesmo alcance em metros custa oito vezes mais memoria. */
 export const PHONE_VOXELS = 12;
@@ -43,7 +48,8 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   sensitivity: [1, 2, 3, 4, 5],
   invertY: [false, true],
   gestures: [true, false],
-  deadzone: [0.08, 0.15, 0.25]
+  deadzone: [0.08, 0.15, 0.25],
+  playerHeight: [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.55]
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
