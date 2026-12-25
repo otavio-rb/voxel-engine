@@ -19,10 +19,6 @@ export interface ChunkContext {
    * qualquer resolucao, e as frequencias de ruido nao precisam ser redescobertas na mao.
    */
   readonly voxelsPerBlock: number;
-  /**
-   * Quantos voxels de MUNDO cada celula deste chunk representa. 1 = resolucao cheia.
-   */
-  readonly stride: number;
 
   setBlock(x: number, y: number, z: number, type: number): void;
   getBlock(x: number, y: number, z: number): number;

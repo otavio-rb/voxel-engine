@@ -39,6 +39,7 @@ export interface SsaoPassOptions {
  * profundidade) limpa o ruido das amostras sem vazar sombra por cima das silhuetas.
  */
 export class SsaoPass implements ScreenPass {
+  public readonly label = 'ssao';
   public enabled = true;
   public readonly order = 10;
   public readonly needsDepth = true;

@@ -80,13 +80,13 @@ class DocsTerrain implements WorldGenerator {
     const s = ctx.voxelsPerBlock;
     const sea = SEA_LEVEL * s;
 
-    for (let x = ctx.startX; x < ctx.endX; x += ctx.stride) {
-      for (let z = ctx.startZ; z < ctx.endZ; z += ctx.stride) {
+    for (let x = ctx.startX; x < ctx.endX; x++) {
+      for (let z = ctx.startZ; z < ctx.endZ; z++) {
         const base = ctx.octaveBaseNoise(x / s, z / s, 1, 4);
         const detalhe = ctx.octaveBaseNoise(x / s, z / s, 0.25, 2);
         const altura = Math.floor((SEA_LEVEL + base * 14 + detalhe * 3) * s);
 
-        for (let y = ctx.startY; y < ctx.endY && y <= Math.max(altura, sea); y += ctx.stride) {
+        for (let y = ctx.startY; y < ctx.endY && y <= Math.max(altura, sea); y++) {
           if (y > altura) {
             ctx.setBlock(x, y, z, DOCS_BLOCKS.water);
             continue;
@@ -112,7 +112,7 @@ class DocsTerrain implements WorldGenerator {
         }
 
         // lava no fundo do mundo: dá o que ver nas cavernas e alimenta a demo de fluidos
-        for (let y = ctx.startY; y < ctx.endY && y < 4 * s; y += ctx.stride) {
+        for (let y = ctx.startY; y < ctx.endY && y < 4 * s; y++) {
           if (ctx.getBlock(x, y, z) < 0) ctx.setBlock(x, y, z, DOCS_BLOCKS.lava);
         }
       }
@@ -126,9 +126,9 @@ class DocsArcos implements WorldGenerator {
 
   generate(ctx: ChunkContext): void {
     const s = ctx.voxelsPerBlock;
-    for (let x = ctx.startX; x < ctx.endX; x += ctx.stride) {
-      for (let z = ctx.startZ; z < ctx.endZ; z += ctx.stride) {
-        for (let y = ctx.startY; y < ctx.endY; y += ctx.stride) {
+    for (let x = ctx.startX; x < ctx.endX; x++) {
+      for (let z = ctx.startZ; z < ctx.endZ; z++) {
+        for (let y = ctx.startY; y < ctx.endY; y++) {
           const n = ctx.simplex.noise3d((x / s) / 16, (y / s) / 11, (z / s) / 16);
           const teto = 1 - (y / s) / 48;
           if (n + teto * 0.75 > 0.78) {
@@ -147,9 +147,9 @@ class DocsPlano implements WorldGenerator {
   generate(ctx: ChunkContext): void {
     const s = ctx.voxelsPerBlock;
     const topo = 24 * s;
-    for (let x = ctx.startX; x < ctx.endX; x += ctx.stride) {
-      for (let z = ctx.startZ; z < ctx.endZ; z += ctx.stride) {
-        for (let y = ctx.startY; y < ctx.endY && y <= topo; y += ctx.stride) {
+    for (let x = ctx.startX; x < ctx.endX; x++) {
+      for (let z = ctx.startZ; z < ctx.endZ; z++) {
+        for (let y = ctx.startY; y < ctx.endY && y <= topo; y++) {
           if (y === topo) {
             const quadriculado = (Math.floor(x / s / 4) + Math.floor(z / s / 4)) % 2 === 0;
             ctx.setBlock(x, y, z, quadriculado ? DOCS_BLOCKS.grass : DOCS_BLOCKS.sand);

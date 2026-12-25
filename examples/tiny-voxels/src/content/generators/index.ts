@@ -1,8 +1,8 @@
 import { worldGeneratorRegistry } from '@voxel/engine/chunk-worker';
-import { MicroTerrainGenerator } from './MicroTerrainGenerator';
+import { TinyWorldGenerator } from '../world/TinyWorldGenerator';
 
 export function registerGenerators(): void {
-  worldGeneratorRegistry.register(new MicroTerrainGenerator());
+  worldGeneratorRegistry.register(new TinyWorldGenerator());
 }
 
-export { MicroTerrainGenerator };
+export { TinyWorldGenerator };

@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
 import type { SculptConfig, SculptMode } from '../types';
 import { TinyBlockType } from '../content/blocks';
+import { applyBody } from './body';
 
 /**
  * Raios de pincel, em BLOCOS.
@@ -46,7 +47,7 @@ export class SculptorPlugin implements EnginePlugin {
 
     ctx.onMessage<{ scale: number }>('tiny:set_player_scale', (data) => {
       if (typeof data?.scale === 'number') {
-        player.setScale(data.scale);
+        applyBody(player, data.scale);
         ctx.emitToMain('tiny:notice', { text: `Escala do personagem ajustada para ${data.scale}x.` });
       }
     });
@@ -58,7 +59,7 @@ export class SculptorPlugin implements EnginePlugin {
         ctx.emitToMain('tiny:notice', { text: 'Uso: /scale <0.1 a 3.0> (ex: /scale 0.35 para miniatura, 1.0 para normal)' });
         return;
       }
-      cmdCtx.player.setScale(val);
+      applyBody(cmdCtx.player, val);
       ctx.emitToMain('tiny:notice', { text: `Escala do personagem ajustada para ${val}x.` });
     });
 

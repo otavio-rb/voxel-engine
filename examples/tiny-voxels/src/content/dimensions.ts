@@ -1,4 +1,5 @@
 import { dimensionRegistry } from '@voxel/engine/worker';
+import { SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 
 export function registerDimensions(): void {
   dimensionRegistry.register({
@@ -7,8 +8,7 @@ export function registerDimensions(): void {
     description: 'Mundo procedural em alta resolução com micro-detalhes, terraços geológicos e vegetação densa.',
     generatorId: 'micro_terrain',
     coordinateScale: 1.0,
-    // Em voxels: 24 blocos acima da origem, com 16 voxels por bloco.
-    defaultSpawnY: 94 * 25,
+    defaultSpawnY: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK,
     accentColor: 0x00f0ff,
     physics: {
       gravity: 0.008,
@@ -17,26 +17,24 @@ export function registerDimensions(): void {
     },
     atmosphere: {
       skyType: 'skybox',
-      daySkyColor: 0x88ccff,
+      daySkyColor: 0x86c5ff,
       nightSkyColor: 0x0a0c16,
       horizonColor: 0xe0e8f5,
-      ambientDayColor: 0xa0d0ff,
+      ambientDayColor: 0xb4d6ff,
       ambientNightColor: 0x14182b,
-      // Em METROS, e dimensionada pelo ANEL DISTANTE, nao pelo fino.
-      //
-      // Estava em 11/19, acompanhando os 20 m de resolucao cheia. Com o anel de LOD indo a
-      // 200 m isso seria duas vezes errado: a nevoa apagaria todo o campo distante, e como
-      // `uFogFar` tambem limita ate onde o raio marcha, o anel nem chegaria a ser tracado.
-      fogNear: 70.0,
-      fogFar: 190.0,
+      // No raymarch a engine fecha a nevoa antes da borda carregada, qualquer que seja a
+      // faixa pedida aqui (ver ProceduralWorld.raymarchReach).
       hasDayNightCycle: true,
       hasClouds: true,
       cloudColor: 0xffffff,
       sunScale: 1.2,
       hasSun: true,
       hasMoon: true,
-      starsVisible: 0.3,
-      ambientIntensity: 0.85
+      starsVisible: 0,
+      ambientIntensity: 0.95,
+      minLight: 0.04,
+      sunColor: 0xffe6b8,
+      sunHorizonColor: 0xffa64a
     }
   });
 }

@@ -3,7 +3,7 @@ import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
 import { CHUNK_RENDERER, DEFAULT_HOTBAR, DEFAULT_PLAYER_SCALE, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 
-/** Lado do chunk em voxels. A 8 voxels por metro, um chunk cobre 4 x 4 x 4 metros. */
+/** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
 const CHUNK = 32;
 /** Quantos chunks cabem num metro, para escrever as distancias em metros. */
 const CHUNKS_PER_METER = VOXELS_PER_BLOCK / CHUNK;
@@ -11,38 +11,28 @@ const CHUNKS_PER_METER = VOXELS_PER_BLOCK / CHUNK;
 /**
  * Distancias de carregamento, em METROS.
  *
- * O orcamento e o atlas de bricks: cada coluna gasta um slot por brick MISTO que atravessa
- * (a casca da superficie e as paredes de caverna). Medido com a rocha enterrada ja coerente
- * por brick -- ver MicroTerrainGenerator.material --, uma coluna de chunk custa ~10 slots.
+ * Quem limita e a memoria, nao a GPU: o raio pula vazio de 32 em 32 voxels e custa quase o mesmo
+ * nos tres. Medido numa RX 9060 XT a 1920x1080, mesma semente (RAM do processo parado / andando):
  *
- * Medido, pior caso entre jogador na superficie e fundo na caverna:
+ *   20 m   18.000 chunks    796 / 1349 MB    VRAM do mundo 173 MB
+ *   30 m   38.000 chunks   1167 / 1867 MB    VRAM do mundo 402 MB   <- escolhido
+ *   40 m   69.000 chunks   1780 / 2180 MB    VRAM do mundo 687 MB
  *
- *   24 m de raio, 20 abaixo  ->  418.000 slots  204 MB
- *   22 m de raio, 18 abaixo  ->  299.000 slots  146 MB
- *   20 m de raio, 18 abaixo  ->  255.000 slots  125 MB   <- escolhido
- *   18 m de raio, 16 abaixo  ->  178.000 slots   87 MB
- *
- * contra os 300.000 de `brickAtlasSlots`, que deixa 18% de folga. Se estourar,
- * `brickMapStats().allocFailures` para de ser zero e aparecem manchas de pedra uniforme.
- *
- * O pior caso e DENTRO de caverna, nao na superficie: a 4 cm por voxel a parede de um tunel
- * tem tres vezes mais bricks mistos que a casca do terreno aberto.
- *
- * A troca que tornou isto possivel foi cair de 32 para 8 voxels por metro (ver config.ts):
- * o mesmo numero de chunks passou a cobrir quatro vezes mais mundo em metros.
+ * O atlas guarda um slot por brick MISTO (casca da superficie e parede de caverna). Se estourar,
+ * `brickMapStats().allocFailures` deixa de ser zero e aparecem manchas de pedra uniforme.
  */
-const VIEW_METERS = 20;
-/** Para cima: quase so ceu, que nao custa desenhar mas custa carregar. */
-const VIEW_METERS_UP = 10;
+const VIEW_METERS = 30 * (25 / VOXELS_PER_BLOCK);
+/** Para cima: as arvores vao a 12 m e as torres do castelo a 10. */
+const VIEW_METERS_UP = 14;
 /** Para baixo: o que se quer enxergar de uma boca de caverna. */
 const VIEW_METERS_DOWN = 18;
 
-/** Extremos do mundo em METROS, acompanhando o gerador (MicroTerrainGenerator). */
+/** Extremos do mundo em METROS, acompanhando content/world/shape.ts. */
 const BEDROCK_METERS = 0;
-/** Topo possivel do relevo, em metros (MicroTerrainGenerator.MAX_HEIGHT). */
-const MAX_TERRAIN_METERS = 158;
-/** Teto do mundo, com folga acima do pico mais alto. */
-const SKY_TOP_METERS = MAX_TERRAIN_METERS + 12;
+/** Topo possivel do relevo, em metros. */
+const MAX_TERRAIN_METERS = 82;
+/** Teto do mundo: a arvore ou torre mais alta em cima do morro mais alto. */
+const SKY_TOP_METERS = MAX_TERRAIN_METERS + 18;
 
 const chunksFor = (meters: number) => Math.max(1, Math.round(meters * CHUNKS_PER_METER));
 /** Converte uma altitude em metros para indice de chunk, para a faixa nao desalinhar. */
@@ -51,6 +41,7 @@ const chunkYOf = (meters: number) => Math.floor((meters * VOXELS_PER_BLOCK) / CH
 runEngineWorker({
   setup: registerGameContent,
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
+  createFluidWorker: () => new Worker(new URL('./fluid.worker.ts', import.meta.url), { type: 'module' }),
   plugins: tinyPlugins,
   world: {
     voxelsPerBlock: VOXELS_PER_BLOCK,
@@ -83,11 +74,6 @@ runEngineWorker({
     verticalRenderDistance: chunksFor(VIEW_METERS_UP),
     verticalRenderDistanceDown: chunksFor(VIEW_METERS_DOWN),
 
-    // LOD so dentro da nevoa: a resolucao cheia vai ate 24 blocos e os ultimos 8 caem para
-    // metade. Reduzir antes disso e autodestrutivo num mundo de minivoxels, porque faz o
-    // voxel renderizado ficar 2x maior justamente onde o olho ainda o resolve.
-    lodRings: [chunksFor(16), chunksFor(VIEW_METERS)],
-
     // Derivada das alturas em blocos: escrita a mao, ela desalinha sempre que CHUNK muda.
     chunkYRange: [chunkYOf(BEDROCK_METERS), chunkYOf(SKY_TOP_METERS) + 1],
     // A fixacao de superficie do mundo classico multiplicaria os chunks vivos.
@@ -98,7 +84,7 @@ runEngineWorker({
      * e tratado como ceu aberto a partir daqui; mais baixo que isso ele comeca escuro e
      * espera a luz real chegar. Com o default 0, todo o subsolo nasceria iluminado.
      */
-    openSkyMinY: (MAX_TERRAIN_METERS + 4) * VOXELS_PER_BLOCK,
+    openSkyMinY: (SKY_TOP_METERS + 1) * VOXELS_PER_BLOCK,
 
     // A superficie lisa e o que mais faz um minivoxel parecer um bloco grande: o greedy
     // meshing funde a parede num quad unico e a AO e por vertice. O grao por voxel e o
@@ -115,34 +101,30 @@ runEngineWorker({
     chunkRenderer: CHUNK_RENDERER,
     greedyMeshing: GREEDY_MESHING,
 
-    // 200.000 bricks de 8^3 = ~102 MB de VRAM para os voxels do mundo inteiro, contra os
-    // 167.000 que a visao acima pede no pior caso. Para comparar: a versao por chunk pedia
-    // mais de 1 GB em texturas de 34^3 para cobrir menos mundo.
-    brickAtlasSlots: 300_000,
+    // A 20 m o pior caso medido, dentro de caverna, pediu 255.000 slots; a area cresce com o
+    // quadrado do raio, entao 30 m pedem ate ~575.000.
+    brickAtlasSlots: 700_000,
     // Cada unidade e um DDA de sombra a mais por pixel. 3 cobre o caso da cena de referencia
     // (lanterna + dois aglomerados de cristal visiveis ao mesmo tempo) sem passar disso.
-    lightShadowBudget: 3,
+    lightShadowBudget: 4,
 
-    /**
-     * Anel de LOD: terreno grosso alem dos 20 m finos, so para ser visto.
-     *
-     * `stride: 8` quer dizer que cada celula vale 8 voxels de mundo (32 cm), e um chunk de
-     * 64 celulas cobre 512 voxels = 20,5 m. O anel inteiro ate 200 m cabe em algumas
-     * centenas de chunks, contra os ~1.600.000 que 200 m em resolucao cheia pediriam.
-     *
-     * O detalhe perdido e invisivel: a 20 m de distancia, 32 cm projetam menos de um pixel
-     * de diferenca contra 4 cm.
-     */
-    farField: {
-      stride: 8,
-      chunkCells: 64,
-      outerRadius: 200 * VOXELS_PER_BLOCK,
-      verticalRadius: 90 * VOXELS_PER_BLOCK,
-      atlasSlots: 120_000
+    raymarchLook: {
+      // Uma arvore de 10 m com o sol a 50 graus joga sombra a 13 m.
+      sunShadowBlocks: 15,
+      softSky: true,
+      waterReflectionBlocks: 26,
+      // Lago raso: o fundo aparece na margem e some no meio.
+      waterDensity: 0.55,
+      lightGain: 4.5
     },
+
+    // Volume conservado, simulado fora da thread que desenha. `/fluid ca` volta ao automato antigo.
+    fluidSimulation: 'volume',
 
     initialDimension: 'micro_world'
   },
+  // So age em GPU que nao sustenta 7 ms por quadro; `/resolution off` desliga.
+  dynamicResolution: { targetMs: 7, minScale: 0.6 },
   playerScale: DEFAULT_PLAYER_SCALE,
   // Logo acima da planicie, nao 30 m acima dela: com 20 m de visao, cair de alto e
   // atravessar nevoa sem ver nada ate aterrissar. `settleSpawn` ajusta o resto.

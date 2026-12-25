@@ -1,18 +1,14 @@
-import { Color, DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3 } from 'three';
-import { blockRegistry } from '../../blocks/BlockRegistry';
-import { BRICK } from './GlobalBrickMap';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3 } from 'three';
+import { BRICK, LIGHT_RADIUS_BLOCKS, clusterLights, type ClusterLight } from './brickFormat';
 
 /** Quantas luzes o shader considera por quadro. Cada uma custa um raio de sombra por pixel. */
 export const MAX_ACTIVE_LIGHTS = 48;
 
-interface ClusterLight {
-  x: number; y: number; z: number;
-  r: number; g: number; b: number;
-  /** Raio de alcance, em voxels. */
-  radius: number;
-  /** Brilho no centro. */
-  power: number;
-}
+/** Ate onde uma luz disputa vaga, em alcances maximos de luz. */
+const VISIBLE_REACH = 3.5;
+
+/** Lado da regiao que divide uma vaga por cor, em alcances maximos de luz. */
+const REGION = 0.4;
 
 /**
  * As luzes do mundo, agrupadas por brick e enviadas ao shader como lista.
@@ -42,6 +38,8 @@ interface ClusterLight {
 export class EmissiveLightField {
   /** Luzes por chunk, para poder removê-las junto com ele. */
   private readonly byChunk = new Map<string, ClusterLight[]>();
+  /** As mesmas luzes, juntas por chunk e cor: o que concorre as `MAX_ACTIVE_LIGHTS` vagas. */
+  private readonly merged = new Map<string, ClusterLight[]>();
 
   /** `uLights`: 2 texels por luz (posicao+raio, cor+potencia). */
   public readonly texture: DataTexture;
@@ -52,6 +50,8 @@ export class EmissiveLightField {
 
   /** Buffer de ordenacao reusado, para nao alocar por quadro. */
   private readonly scratch: ClusterLight[] = [];
+  /** Vaga de cada regiao e cor neste quadro. */
+  private readonly spots = new Map<string, number>();
 
   /**
    * Alcance maximo de uma luz, em voxels. Escrito em voxels e nao em blocos porque o shader
@@ -69,7 +69,7 @@ export class EmissiveLightField {
    * luz nenhuma -- o oposto de uma caverna. A queda de luz e o efeito; o alcance e o que a
    * produz.
    */
-  constructor(voxelsPerBlock: number, maxRadiusBlocks = 4) {
+  constructor(voxelsPerBlock: number, maxRadiusBlocks = LIGHT_RADIUS_BLOCKS) {
     this.maxRadius = maxRadiusBlocks * voxelsPerBlock;
     this.data = new Float32Array(MAX_ACTIVE_LIGHTS * 2 * 4);
     this.texture = new DataTexture(
@@ -84,115 +84,58 @@ export class EmissiveLightField {
   /**
    * Varre um chunk e substitui as luzes dele.
    *
-   * Chamado no mesmo ponto que `GlobalBrickMap.uploadChunk`, com os mesmos dados ja quentes
-   * em cache.
+   * E o caminho da edicao. Na carga quem varre e o worker, e o resultado entra por `setChunk`.
    */
   public scanChunk(
     key: string,
     startX: number, startY: number, startZ: number,
-    blocks: Int16Array,
+    blocks: ArrayLike<number>,
     chunkSize: number
   ): void {
+    this.setChunk(key, clusterLights(blocks, chunkSize, startX, startY, startZ, this.maxRadius));
+  }
+
+  /** Troca as luzes de um chunk pelas que o worker ja agrupou. */
+  public setChunk(key: string, lights: ClusterLight[] | null | undefined): void {
+    if (lights && lights.length > 0) {
+      this.byChunk.set(key, lights);
+      this.merged.set(key, mergeByColor(lights));
+    } else {
+      this.removeChunk(key);
+    }
+  }
+
+  /**
+   * Refaz so as luzes que a edicao destes bricks pode ter mudado. Os vizinhos de face entram
+   * porque abrir ou tapar um voxel expoe ou esconde o emissivo do brick ao lado.
+   */
+  public updateBricks(
+    key: string,
+    startX: number, startY: number, startZ: number,
+    blocks: ArrayLike<number>,
+    chunkSize: number,
+    bricks: Iterable<number>
+  ): void {
     const cb = chunkSize / BRICK;
-    const brickCount = cb * cb * cb;
-
-    // Acumuladores por brick: contagem, centroide e cor ponderada pela emissao.
-    const count = new Float32Array(brickCount);
-    const sx = new Float32Array(brickCount);
-    const sy = new Float32Array(brickCount);
-    const sz = new Float32Array(brickCount);
-    const sr = new Float32Array(brickCount);
-    const sg = new Float32Array(brickCount);
-    const sb = new Float32Array(brickCount);
-    const peak = new Float32Array(brickCount);
-
-    const color = new Color();
-    let any = false;
-
-    const s = chunkSize;
-    const last = s - 1;
-
-    for (let y = 0; y < s; y++) {
-      const yBase = y * s * s;
-      const by = (y / BRICK) | 0;
-      for (let z = 0; z < s; z++) {
-        const zBase = yBase + z * s;
-        const bz = (z / BRICK) | 0;
-        for (let x = 0; x < s; x++) {
-          const at = zBase + x;
-          const id = blocks[at];
-          if (id < 0) continue;
-          const emission = blockRegistry.getLightEmission(id);
-          if (emission === 0) continue;
-
-          // Cristal enterrado nao ilumina nada -- e nao pode custar nada.
-          //
-          // O gerador semeia veios de gema por dentro da rocha macica, e a esmagadora
-          // maioria deles nunca encosta em ar nenhum. Registrados como luz, eram dezenas
-          // de milhares de pontos disputando um orcamento de 48 para iluminar o interior
-          // de uma pedra. Medido numa fatia de 19 chunks: 906 voxels emissivos, zero
-          // visiveis. O teste de exposicao e o que torna a lista de luzes viavel.
-          //
-          // Vizinho fora do chunk conta como solido: perder a luz de um cristal que so
-          // aflora na costura e barato, e o contrario (assumir ar) encheria a lista de
-          // luzes fantasmas em toda face de chunk.
-          const exposed =
-            (x > 0    && blocks[at - 1] < 0) ||
-            (x < last && blocks[at + 1] < 0) ||
-            (z > 0    && blocks[at - s] < 0) ||
-            (z < last && blocks[at + s] < 0) ||
-            (y > 0    && blocks[at - s * s] < 0) ||
-            (y < last && blocks[at + s * s] < 0);
-          if (!exposed) continue;
-
-          const bi = (bz * cb + by) * cb + ((x / BRICK) | 0);
-          const w = emission / 15;
-          color.setHex(blockRegistry.getColor(id));
-
-          count[bi] += w;
-          sx[bi] += x * w;
-          sy[bi] += y * w;
-          sz[bi] += z * w;
-          sr[bi] += color.r * w;
-          sg[bi] += color.g * w;
-          sb[bi] += color.b * w;
-          if (w > peak[bi]) peak[bi] = w;
-          any = true;
-        }
-      }
+    const affected = new Set<number>();
+    for (const brick of bricks) {
+      const x = brick % cb, y = ((brick / cb) | 0) % cb, z = (brick / (cb * cb)) | 0;
+      affected.add(brick);
+      if (x > 0) affected.add(brick - 1);
+      if (x < cb - 1) affected.add(brick + 1);
+      if (y > 0) affected.add(brick - cb);
+      if (y < cb - 1) affected.add(brick + cb);
+      if (z > 0) affected.add(brick - cb * cb);
+      if (z < cb - 1) affected.add(brick + cb * cb);
     }
-
-    if (!any) {
-      this.byChunk.delete(key);
-      return;
-    }
-
-    const lights: ClusterLight[] = [];
-    for (let bi = 0; bi < brickCount; bi++) {
-      const c = count[bi];
-      if (c === 0) continue;
-
-      // A potencia cresce com o aglomerado, mas em raiz: 400 voxels de cristal nao sao 400
-      // vezes mais brilhantes que um, sao uma mancha de luz um pouco maior e mais forte.
-      const bulk = Math.sqrt(c);
-      lights.push({
-        x: startX + sx[bi] / c,
-        y: startY + sy[bi] / c,
-        z: startZ + sz[bi] / c,
-        r: sr[bi] / c,
-        g: sg[bi] / c,
-        b: sb[bi] / c,
-        radius: this.maxRadius * peak[bi] * Math.min(1.3, 0.5 + bulk * 0.04),
-        power: peak[bi] * Math.min(1.3, 0.3 + bulk * 0.05)
-      });
-    }
-
-    if (lights.length === 0) this.byChunk.delete(key);
-    else this.byChunk.set(key, lights);
+    const fresh = clusterLights(blocks, chunkSize, startX, startY, startZ, this.maxRadius, affected);
+    const kept = (this.byChunk.get(key) ?? []).filter((light) => !affected.has(light.brick));
+    this.setChunk(key, fresh ? kept.concat(fresh) : kept);
   }
 
   public removeChunk(key: string): void {
     this.byChunk.delete(key);
+    this.merged.delete(key);
   }
 
   /**
@@ -205,19 +148,30 @@ export class EmissiveLightField {
   public refresh(cameraPosition: Vector3): void {
     const picks = this.scratch;
     picks.length = 0;
+    this.spots.clear();
+    const region = this.maxRadius * REGION;
 
-    for (const lights of this.byChunk.values()) {
+    for (const lights of this.merged.values()) {
       for (const light of lights) {
         const dx = light.x - cameraPosition.x;
         const dy = light.y - cameraPosition.y;
         const dz = light.z - cameraPosition.z;
         const dist2 = dx * dx + dy * dy + dz * dz;
 
-        // Fora do alcance, a luz nao ilumina pixel nenhum: nao gasta orcamento.
-        const reach = light.radius * 1.35;
+        // O que importa e a luz alcancar o que se VE, nao a camera: um cristal no fundo do tunel
+        // ilumina a parede de la. Longe demais, a mancha que ela faz ja e pequena na tela.
+        const reach = this.maxRadius * VISIBLE_REACH + light.radius;
         if (dist2 > reach * reach) continue;
 
-        picks.push(light);
+        // Uma vaga por cor em cada regiao: uma camara de cristal nao apaga os lampioes do tunel.
+        const spot = `${Math.floor(light.x / region)},${Math.floor(light.y / region)},${Math.floor(light.z / region)},${hueOf(light)}`;
+        const taken = this.spots.get(spot);
+        if (taken === undefined) {
+          this.spots.set(spot, picks.length);
+          picks.push(light);
+        } else if (light.power > picks[taken].power) {
+          picks[taken] = light;
+        }
       }
     }
 
@@ -250,7 +204,43 @@ export class EmissiveLightField {
   public dispose(): void {
     this.texture.dispose();
     this.byChunk.clear();
+    this.merged.clear();
   }
+}
+
+/**
+ * Uma luz por cor dominante em cada chunk.
+ *
+ * Uma parede de cristal tem centenas de bricks acesos. Um por um, os 48 mais perto da camera
+ * levavam todas as vagas e o resto da camara ficava preto.
+ */
+function mergeByColor(lights: ClusterLight[]): ClusterLight[] {
+  if (lights.length === 1) return lights;
+  const groups = new Map<number, ClusterLight & { sum: number; energy: number }>();
+  for (const l of lights) {
+    const hue = hueOf(l);
+    const w = l.power;
+    const g = groups.get(hue);
+    if (!g) {
+      groups.set(hue, { ...l, r: l.r * w, g: l.g * w, b: l.b * w, sum: w, energy: w * w });
+      continue;
+    }
+    // Fica onde esta a mais forte: a media de dois pontos da parede cairia dentro da rocha.
+    if (w > g.power) { g.x = l.x; g.y = l.y; g.z = l.z; g.power = w; }
+    g.r += l.r * w; g.g += l.g * w; g.b += l.b * w;
+    g.sum += w; g.energy += w * w;
+    if (l.radius > g.radius) g.radius = l.radius;
+  }
+  return [...groups.values()].map(({ sum, energy, ...g }) => ({
+    ...g, r: g.r / sum, g: g.g / sum, b: g.b / sum,
+    power: Math.min(2, Math.sqrt(energy))
+  }));
+}
+
+/** Quais canais dominam a cor: separa cristal, musgo e lampiao. */
+function hueOf(l: ClusterLight): number {
+  const top = Math.max(l.r, l.g, l.b) * 0.7;
+  return (l.r > top ? 4 : 0) | (l.g > top ? 2 : 0) | (l.b > top ? 1 : 0);
 }
 
 function weight(light: ClusterLight, cx: number, cy: number, cz: number): number {

@@ -59,6 +59,13 @@ export class KinematicBody {
   public stepHeight: number;
   public readonly unitScale: number;
   public isGrounded = false;
+  /**
+   * Para chao de voxels muito menores que o corpo. Default false: a fisica classica de blocos.
+   *
+   * Descer um desnivel de ate `stepHeight` mantem o corpo no chao em vez de virar uma queda por
+   * tick, e agachado ele tambem sobe degraus e so para em beirada mais funda que `stepHeight`.
+   */
+  public followGround = false;
 
   constructor(options: KinematicBodyOptions) {
     this.dimensions = options.dimensions;
@@ -153,6 +160,26 @@ export class KinematicBody {
     sneakEdge = false
   ): MoveResult {
     const wasGrounded = this.isGrounded;
+    const result = this.moveAndStep(world, dx, dy, dz, sneakEdge);
+    if (!this.followGround || !wasGrounded || this.isGrounded || dy > 0) return result;
+
+    // Saiu do chao sem pular: se ha chao logo abaixo, era so um desnivel.
+    const { x, y, z } = this.position;
+    const down = this.sweepAxes(world, 0, -this.stepHeight, 0, false);
+    if (down.onGround) return { ...result, y: result.y + down.y, collidedY: true, onGround: true };
+    this.position.set(x, y, z);
+    this.isGrounded = false;
+    return result;
+  }
+
+  private moveAndStep(
+    world: VoxelColliderWorld,
+    dx: number,
+    dy: number,
+    dz: number,
+    sneakEdge: boolean
+  ): MoveResult {
+    const wasGrounded = this.isGrounded;
     const startX = this.position.x;
     const startY = this.position.y;
     const startZ = this.position.z;
@@ -162,7 +189,7 @@ export class KinematicBody {
     if (
       this.stepHeight > 0 &&
       wasGrounded &&
-      !sneakEdge &&
+      (!sneakEdge || this.followGround) &&
       (flatResult.collidedX || flatResult.collidedZ) &&
       (dx !== 0 || dz !== 0)
     ) {
@@ -217,8 +244,9 @@ export class KinematicBody {
 
     if (sneakEdge && this.isGrounded) {
       const step = 0.05 * this.unitScale;
+      const depth = this.followGround ? Math.max(1, this.stepHeight) : 1;
       const hasGround = (ox: number, oz: number) =>
-        KinematicBody.intersectsSolid(world, offset(box, ox, -1, oz));
+        KinematicBody.intersectsSolid(world, offset(box, ox, -depth, oz));
       while (dx !== 0 && !hasGround(dx, 0)) {
         dx = Math.abs(dx) < step ? 0 : dx - Math.sign(dx) * step;
       }

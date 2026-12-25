@@ -84,7 +84,22 @@ const CATEGORIES: Record<string, Set<number>> = {
   special: new Set([6, 13, 12, 7, 8, 16, 21, 22, 23, 24, 25, 26, 31, 68])
 };
 
+/** O que muda de um exemplo para outro. Sem nada, e a interface do jogo de blocos. */
+export interface UIOptions {
+  blockNames?: Record<number, string>;
+  /** Blocos de cada aba do inventario, pela chave `data-cat` do botao. */
+  categories?: Record<string, Set<number>>;
+  /** Os 9 blocos iniciais da barra. */
+  hotbar?: number[];
+  /** So estes blocos aparecem no inventario. Sem a lista, todos os registrados. */
+  catalog?: Set<number>;
+  /** Uma secao a mais no painel F3, montada a cada atualizacao. */
+  extraStats?: () => { title: string; rows: Array<[label: string, value: string]> };
+}
+
 export default class UI {
+  private readonly blockNames: Record<number, string>;
+  private readonly categories: Record<string, Set<number>>;
   private readonly statsEl: HTMLElement | null;
   private readonly chatEl: HTMLElement;
   private readonly inputContainerEl: HTMLElement | null;
@@ -130,7 +145,10 @@ export default class UI {
   private measuredProcessMemoryBytes = 0;
   private lastMeasureTime = 0;
 
-  constructor() {
+  constructor(private readonly options: UIOptions = {}) {
+    this.blockNames = options.blockNames ?? BLOCK_NAMES;
+    this.categories = options.categories ?? CATEGORIES;
+    if (options.hotbar) this.hotbarSlots = [...options.hotbar];
     this.statsEl   = document.querySelector<HTMLElement>('#stats');
     this.initPerformanceHUD();
     this.chatEl    = document.querySelector<HTMLElement>('.chat')!;
@@ -417,16 +435,17 @@ export default class UI {
     // Filtra blocos que devem ser visíveis no inventário criativo
     const visibleBlocks = allBlocks.filter((b) => {
       if (b.id < 0 || b.air) return false;
+      if (this.options.catalog && !this.options.catalog.has(b.id)) return false;
 
       // Filtro de categoria
       if (this.currentCategory !== 'all') {
-        const catSet = CATEGORIES[this.currentCategory];
+        const catSet = this.categories[this.currentCategory];
         if (!catSet || !catSet.has(b.id)) return false;
       }
 
       // Filtro de busca por nome ou ID
       if (query !== '') {
-        const ptName = (BLOCK_NAMES[b.id] || '').toLowerCase();
+        const ptName = (this.blockNames[b.id] || '').toLowerCase();
         const enName = b.name.toLowerCase();
         const idStr = b.id.toString();
         return ptName.includes(query) || enName.includes(query) || idStr === query;
@@ -501,7 +520,7 @@ export default class UI {
   }
 
   public getBlockDisplayName(blockId: number): string {
-    if (BLOCK_NAMES[blockId]) return BLOCK_NAMES[blockId];
+    if (this.blockNames[blockId]) return this.blockNames[blockId];
     const b = blockRegistry.get(blockId);
     if (b) {
       return b.name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -885,6 +904,13 @@ export default class UI {
     const renderCalls = `${stats.calls} chamadas / ${stats.triangles.toLocaleString('pt-BR')} triângulos`;
     const memory = `${stats.geometries} geometrias / ${stats.textures} texturas`;
 
+    const extra = this.options.extraStats?.();
+    const extraSection = extra ? `
+      <div class="stat-section">
+        <div class="stat-section-title">${extra.title}</div>
+        ${extra.rows.map(([label, value]) => `<div class="stat-row"><span class="stat-label">${label}</span> <span class="stat-value">${value}</span></div>`).join('')}
+      </div>` : '';
+
     this.statsEl.innerHTML = `
       <div class="stat-section">
         <div class="stat-section-title">DESEMPENHO (F3)</div>
@@ -914,7 +940,7 @@ export default class UI {
         <div class="stat-row"><span class="stat-label">Dimensão</span> <span class="stat-value">${dimension} (${chunks})</span></div>
         <div class="stat-row"><span class="stat-label">Cena</span> <span class="stat-value">${renderCalls}</span></div>
         <div class="stat-row"><span class="stat-label">Buffers</span> <span class="stat-value">${memory}</span></div>
-      </div>
+      </div>${extraSection}
     `;
   }
 }

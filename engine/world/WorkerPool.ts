@@ -60,6 +60,11 @@ export default class WorkerPool {
     if (idx !== -1) this.queue.splice(idx, 1);
   }
 
+  /** Esquece todos os jobs que nenhum worker comecou. */
+  clear(): void {
+    this.queue.length = 0;
+  }
+
   private run(worker: Worker, job: Job): void {
     worker.onmessage = (e: MessageEvent<WorkerResponse>) => {
       job.callback(e.data);

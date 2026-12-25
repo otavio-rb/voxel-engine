@@ -8,6 +8,8 @@ import { EventEmitter } from '../core/EventEmitter';
 import { BlockPosition } from '../types';
 import { CommandRegistry } from './CommandRegistry';
 import { registerCoreCommands } from './coreCommands';
+import { DynamicResolution, type DynamicResolutionOptions } from '../render/DynamicResolution';
+import { GpuTimer } from '../render/GpuTimer';
 import { PostProcessor } from '../render/PostProcessor';
 import { CinematicPass } from '../render/CinematicPass';
 import { ShaderPipeline, type ShaderQuality } from '../render/ShaderPipeline';
@@ -25,6 +27,8 @@ export interface EnginePlugin {
 export interface EngineWorkerOptions {
   /** Spawns a chunk worker; its entry must call `runChunkWorker`. */
   createChunkWorker: () => Worker;
+  /** Cria o worker de fluido (a entrada chama `runFluidWorker`), para `fluidSimulation: 'volume'`. */
+  createFluidWorker?: () => Worker;
   /** Runs before the world is created. Register blocks, dimensions and entities here. */
   setup?: () => void;
   plugins?: EnginePlugin[];
@@ -33,7 +37,12 @@ export interface EngineWorkerOptions {
    * fornece (camera e a fabrica de chunk workers), para que opcoes novas da engine cheguem
    * ao jogo sem precisar de mais uma lista de campos aqui.
    */
-  world?: Partial<Omit<ProceduralWorldOptions, 'camera' | 'createChunkWorker'>>;
+  world?: Partial<Omit<ProceduralWorldOptions, 'camera' | 'createChunkWorker' | 'createFluidWorker'>>;
+  /**
+   * Baixa a resolucao interna quando a GPU passa do tempo alvo. Desligada por padrao; muda em
+   * jogo com `/resolution`.
+   */
+  dynamicResolution?: boolean | DynamicResolutionOptions;
   /** Block IDs bound to the number keys / mouse wheel. */
   hotbar?: number[];
   spawnPoint?: BlockPosition;
@@ -120,6 +129,7 @@ export class EngineContext extends EventEmitter {
     if (this.world.fluidCA) {
       this.world.fluidCA.particles = this.particles;
     }
+    if (this.world.volumeFluids) this.world.volumeFluids.particles = this.particles;
   }
 
   /** Sends an event to the main thread, where `VoxelEngine` re-emits it under the same name. */
@@ -190,7 +200,15 @@ export class EngineContext extends EventEmitter {
    */
   public settleSpawn(): void {
     if (this.spawnSettleTicks <= 0 || !this.player) return;
-    this.spawnSettleTicks--;
+
+    // Spawn exato (`spawnPoint.exact`): o jogador espera nele ate a coluna carregar, em vez de
+    // cair no vazio e parar na primeira vizinha que chegar. O prazo so corre com ela carregada;
+    // se nele nao aparecer chao seco, vale a busca em volta.
+    const target = (this.world.activeDimension?.spawnPoint ?? this.spawnPoint) as BlockPosition & { exact?: boolean };
+    const loaded = !target.exact || this.world.isColumnLoaded(Math.round(target.x), Math.round(target.y), Math.round(target.z));
+    if (target.exact) this.player.teleport(target.x + 0.5, target.y, target.z + 0.5);
+    if (loaded) this.spawnSettleTicks--;
+    const rings = target.exact && this.spawnSettleTicks > 0 ? 0 : 10;
 
     const scale = this.player.voxelsPerBlock;
     // O teto da busca acompanha a faixa VERTICAL carregada em volta do jogador, nao um
@@ -200,7 +218,7 @@ export class EngineContext extends EventEmitter {
     const bottomY = Math.round(this.player.body.position.y - 80 * scale);
     const step = Math.max(1, Math.round(3 * scale));
 
-    for (let ring = 0; ring <= 10; ring++) {
+    for (let ring = 0; ring <= rings; ring++) {
       for (let dx = -ring; dx <= ring; dx++) {
         for (let dz = -ring; dz <= ring; dz++) {
           // So a casca do anel: o interior ja foi visto nos aneis anteriores.
@@ -383,6 +401,9 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   let rollingFps = 60;
   let lastProfileFps = 60;
   let lastWorstFrameMs = 16.6;
+  let memoryStatsAt = -Infinity;
+  let worldGpuBytes = 0;
+  let worldVoxelBytes = 0;
 
   const scene = new Scene();
 
@@ -408,7 +429,8 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
     verticalRenderDistance: 6,
     ...options.world,
     camera,
-    createChunkWorker: options.createChunkWorker
+    createChunkWorker: options.createChunkWorker,
+    createFluidWorker: options.createFluidWorker
   });
   scene.add(world);
   // O brickmap global so pode alocar as suas texturas 3D depois que existe contexto WebGL.
@@ -478,6 +500,15 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
    */
   const profiler = new FrameProfiler();
   world.profiler = profiler;
+
+  const gpuTimer = new GpuTimer(renderer);
+  gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
+  ctx.postProcessor.gpuTimer = gpuTimer;
+  if (options.dynamicResolution) {
+    ctx.postProcessor.dynamicResolution = new DynamicResolution(
+      options.dynamicResolution === true ? {} : options.dynamicResolution);
+  }
+  world.setGpuTimer(gpuTimer);
 
   // Reutilizados a cada quadro: o estado do ceu vai para os passes de tela sem alocar.
   const sunDirection = new Vector3();
@@ -560,14 +591,21 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
         const chunkY = Math.floor(camera.position.y / cs);
         const chunkZ = Math.floor(camera.position.z / cs);
 
-        const worldGpuBytes = world.getEstimatedGpuMemoryBytes();
+        // As duas contas percorrem todos os chunks carregados: uma vez por segundo basta para o
+        // painel, e por quadro elas chegavam a 16% da thread da engine.
+        const statsNow = performance.now();
+        if (statsNow - memoryStatsAt >= 1000) {
+          memoryStatsAt = statsNow;
+          worldGpuBytes = world.getEstimatedGpuMemoryBytes();
+          worldVoxelBytes = world.getVoxelRamBytes();
+        }
         const canvasBufferBytes = init.width * init.height * 8 * 2;
         const postProcessorBytes = ctx.postProcessor.enabled ? (init.width * init.height * 8 * 2) : 0;
         const textureCount = renderer.info.memory.textures;
         const textureBytes = Math.max(textureCount * 4 * 1024 * 1024, 24 * 1024 * 1024);
         const totalGpuBytes = worldGpuBytes + canvasBufferBytes + postProcessorBytes + textureBytes;
         const gpuMemoryMB = Math.round((totalGpuBytes / (1024 * 1024)) * 10) / 10;
-        const voxelRamMB = Math.round((world.getVoxelRamBytes() / (1024 * 1024)) * 10) / 10;
+        const voxelRamMB = Math.round((worldVoxelBytes / (1024 * 1024)) * 10) / 10;
 
         let workerMemory: { usedMB: number; totalMB: number; limitMB: number } | undefined;
         const wMem = (self.performance as any)?.memory;

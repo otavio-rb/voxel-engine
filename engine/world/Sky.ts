@@ -1,6 +1,25 @@
 import { DirectionalLight, AmbientLight, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, Color, PerspectiveCamera, DoubleSide, SphereGeometry, BackSide, AdditiveBlending, BufferGeometry, BufferAttribute, PointsMaterial, Points } from 'three';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 
+/**
+ * Cor do domo numa direcao, sem estrelas. Compartilhada com o raymarch, cuja nevoa precisa
+ * terminar exatamente na cor do ceu que esta atras: com outra cor, a borda carregada vira um
+ * recorte contra o horizonte.
+ */
+export const SKY_GRADIENT_GLSL = /* glsl */ `
+  vec3 skyGradient(vec3 viewDir, vec3 dayColor, vec3 nightColor, vec3 horizonColor, float sunHeight) {
+    float height = max(0.0, viewDir.y);
+    vec3 baseSky = mix(nightColor, dayColor, max(0.0, sunHeight));
+    float horizonFactor = pow(1.0 - abs(viewDir.y), 4.0);
+    float sunHorizonEffect = pow(max(0.0, 1.0 - abs(sunHeight)), 2.0);
+    vec3 color = mix(baseSky, horizonColor, horizonFactor * sunHorizonEffect * 0.8);
+    return mix(color, color * 0.8, height);
+  }
+`;
+
+/** Raio do domo, em unidades de mundo. */
+export const SKY_DOME_RADIUS = 2000;
+
 export default class Sky extends Group {
   private sunMaterial!: ShaderMaterial;
   public sunMesh!: Mesh;
@@ -15,7 +34,8 @@ export default class Sky extends Group {
   public dayTime = Math.PI / 2; // Start at Midday
   private readonly cycleSpeed = 0.02;
 
-  constructor() {
+  /** `unitsPerBlock`: a camada de nuvens e escrita em blocos, e o mundo pode ser de minivoxels. */
+  constructor(private readonly unitsPerBlock = 1) {
     super();
 
     this.directional = new DirectionalLight(0xfff4e0, 1.2);
@@ -28,12 +48,17 @@ export default class Sky extends Group {
     this.tick(new PerspectiveCamera(), 0);
   }
 
+  /** Uniforms do domo, para quem precisa reproduzir a cor do ceu (ver SKY_GRADIENT_GLSL). */
+  public get domeUniforms(): ShaderMaterial['uniforms'] {
+    return this.skyMaterial.uniforms;
+  }
+
   public setDimension(dim: DimensionDefinition): void {
     this.activeDimension = dim;
   }
 
   private initSkyDome(): void {
-    const skyGeom = new SphereGeometry(2000, 32, 32);
+    const skyGeom = new SphereGeometry(SKY_DOME_RADIUS, 32, 32);
     this.skyMaterial = new ShaderMaterial({
       uniforms: {
         uSunHeight: { value: 1.0 },
@@ -59,6 +84,7 @@ export default class Sky extends Group {
         uniform float uTime;
         uniform float uIsSpace;
         varying vec3 vWorldPosition;
+        ${SKY_GRADIENT_GLSL}
 
         float hash(vec3 p) {
             p = fract(p * 0.3183099 + .1);
@@ -68,12 +94,7 @@ export default class Sky extends Group {
 
         void main() {
           vec3 viewDir = normalize(vWorldPosition);
-          float height = max(0.0, viewDir.y);
-          vec3 baseSky = mix(uNightColor, uDayColor, max(0.0, uSunHeight));
-          float horizonFactor = pow(1.0 - abs(viewDir.y), 4.0);
-          float sunHorizonEffect = pow(max(0.0, 1.0 - abs(uSunHeight)), 2.0);
-          vec3 finalColor = mix(baseSky, uHorizonColor, horizonFactor * sunHorizonEffect * 0.8);
-          finalColor = mix(finalColor, finalColor * 0.8, height);
+          vec3 finalColor = skyGradient(viewDir, uDayColor, uNightColor, uHorizonColor, uSunHeight);
 
           // Starfield (Procedural)
           float h = hash(floor(viewDir * 250.0));
@@ -192,6 +213,7 @@ export default class Sky extends Group {
         uAmbientColor: { value: new Color(0x87ceeb) },
         uCloudBaseColor: { value: new Color(0xffffff) },
         uDensity: { value: 0.0 },
+        uUnits: { value: this.unitsPerBlock },
         uFlash: { value: 0.0 },
         uSunHeight: { value: 1.0 }
       },
@@ -211,6 +233,7 @@ export default class Sky extends Group {
         uniform vec3 uAmbientColor;
         uniform vec3 uCloudBaseColor;
         uniform float uDensity;
+        uniform float uUnits;
         uniform float uFlash;
         uniform float uSunHeight;
         varying vec3 vWorldPos;
@@ -285,6 +308,7 @@ export default class Sky extends Group {
 
         void main() {
           vec3 rayDir = normalize(vWorldPos - cameraPosition);
+          vec3 eye = cameraPosition / uUnits;
 
           // Atmospheric horizon extinction fade: eliminates any hard cutting or seams!
           float horizonFade = smoothstep(-0.01, 0.10, rayDir.y);
@@ -296,7 +320,7 @@ export default class Sky extends Group {
           float CLOUD_BOTTOM = 160.0;
           float CLOUD_TOP = 340.0;
           
-          float camY = max(0.0, cameraPosition.y);
+          float camY = max(0.0, eye.y);
           float Cy = R_EARTH + camY;
           float R0 = R_EARTH + CLOUD_BOTTOM;
           float R1 = R_EARTH + CLOUD_TOP;
@@ -333,7 +357,7 @@ export default class Sky extends Group {
           float transmittance = 1.0;
 
           for (int i = 0; i < STEPS; i++) {
-            vec3 p = cameraPosition + rayDir * t;
+            vec3 p = eye + rayDir * t;
             float h = clamp((p.y - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM), 0.0, 1.0);
 
             float density = getCloudDensity(p, wind, h);

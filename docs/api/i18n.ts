@@ -157,11 +157,6 @@ export const MODULE_TRANSLATIONS_EN: Record<string, ModuleI18n> = {
     summaryPlain: 'Atmosphere, sun, moon, stars, and clouds for the active dimension.',
     exampleTitle: 'Day/night cycle sweeping across a voxel volume'
   },
-  'far-field-streamer': {
-    summary: 'Horizon-scale low-detail voxel streaming system providing distant silhouettes without high-resolution memory overhead.',
-    summaryPlain: 'Distant horizon in LOD: distant silhouette without full-resolution cost.',
-    exampleTitle: 'Distant horizon rendered with concentric LOD rings'
-  },
   'kinematic-body': {
     summary: 'Continuous axis-by-axis AABB collision resolution against voxel grids with automatic step-height handling and slope traversal.',
     summaryPlain: 'Axis-by-axis AABB collision against the voxel grid, with step height.',
@@ -369,7 +364,7 @@ const DESC_MAP_EN: Record<string, string> = {
   "<code>meshType: 'microvoxel' | 'cross'</code> troca o cubo por um modelo 3D (plantas, vinhas).": "<code>meshType: 'microvoxel' | 'cross'</code> swaps the cube for a 3D model (plants, vines).",
   'O construtor já chama o gerador de <code>worldParams.worldType</code>.': 'The constructor already calls the generator for <code>worldParams.worldType</code>.',
   'Coordenadas de mundo; fora do chunk vira no-op / <code>-1</code>.': 'World coordinates; outside the chunk becomes a no-op / <code>-1</code>.',
-  'Índice da célula, ou <code>-1</code>. É aqui que a divisão por <code>stride</code> acontece.': "The cell's index, or <code>-1</code>. This is where the division by <code>stride</code> happens.",
+  'Índice da célula, ou <code>-1</code> fora do chunk.': "The cell's index, or <code>-1</code> outside the chunk.",
   'Ruído fractal normalizado, pela seed do mundo.': "Normalized fractal noise, seeded by the world's seed.",
   'Layout <code>(y * size + z) * size + x</code>; água de 0 a 255.': 'Layout <code>(y * size + z) * size + x</code>; water levels range from 0 to 255.',
   'O payload transferível que vai ao mesher.': 'The transferable payload that goes to the mesher.',
@@ -385,7 +380,9 @@ const DESC_MAP_EN: Record<string, string> = {
   'Geometria de face usada pelo mesher e pelos micro-voxels.': 'Face geometry used by the mesher and by micro-voxels.',
   'Casa com <code>worldParams.worldType</code> e com <code>DimensionDefinition.generatorId</code>.': 'Matches <code>worldParams.worldType</code> and <code>DimensionDefinition.generatorId</code>.',
   'Escreve no volume com <code>ctx.setBlock</code>.': 'Writes into the volume with <code>ctx.setBlock</code>.',
-  '<code>stride &gt; 1</code> é um chunk de LOD: avance os laços de <code>stride</code> em <code>stride</code>.': '<code>stride &gt; 1</code> means an LOD chunk: advance the loops by <code>stride</code> at a time.',
+  'Limites do chunk em coordenadas de mundo; o fim é exclusivo.': 'Chunk bounds in world coordinates; the end is exclusive.',
+  'Lado do chunk, em voxels.': 'Chunk side, in voxels.',
+  'Voxels por bloco deste mundo.': 'Voxels per block in this world.',
   'Ruído determinístico pela seed do mundo.': "Deterministic noise, seeded by the world's seed.",
   'Singleton por thread; IDs comparados em minúsculas.': 'Singleton per thread; IDs are compared in lowercase.',
   '<code>lodRings: [8, 14, 20]</code> = resolução cheia até 8 chunks, metade até 14, um quarto até 20. Cada passo precisa dividir <code>chunkSize</code>.': '<code>lodRings: [8, 14, 20]</code> = full resolution up to 8 chunks, half up to 14, a quarter up to 20. Each step must evenly divide <code>chunkSize</code>.',
@@ -407,7 +404,6 @@ const DESC_MAP_EN: Record<string, string> = {
   '<code>daylight</code> vai de 0 (noite) a 1 (meio-dia).': '<code>daylight</code> ranges from 0 (night) to 1 (midday).',
   'O que a volumétrica, a sombra e a névoa consomem.': 'What the volumetrics, shadow, and fog consume.',
   'Distâncias em chunks: cheia até o 1º, metade até o 2º, um quarto até o 3º, um oitavo além. Cada passo precisa dividir <code>chunkSize</code>.': 'Distances in chunks: full up to the 1st ring, half up to the 2nd, a quarter up to the 3rd, an eighth beyond. Each step must evenly divide <code>chunkSize</code>.',
-  'Como o LOD chega ao gerador: ele só avança os laços de <code>stride</code> em <code>stride</code>.': 'How LOD reaches the generator: it only advances its loops by <code>stride</code> at a time.',
   'Chamado pelo mundo a cada quadro; descarta o que saiu de alcance.': 'Called by the world every frame; discards whatever fell out of range.',
   'Padrões: <code>gravity 0.008</code>, <code>friction 0.9</code>, <code>stepHeight 0.6 * unitScale</code>.': 'Defaults: <code>gravity 0.008</code>, <code>friction 0.9</code>, <code>stepHeight 0.6 * unitScale</code>.',
   'Estado do corpo, em unidades de mundo.': "The body's state, in world units.",
@@ -502,7 +498,7 @@ const DESC_MAP_EN: Record<string, string> = {
   '<code>height</code> é a amplitude em blocos (padrão 12) de uma ondulação independente, somada em cima do que veio antes.': '<code>height</code> is the amplitude in blocks (default 12) of an independent ripple, added on top of whatever came before.',
   'Substitui a altura recebida por um valor fixo — o uso típico é dentro de um <code>region()</code>.': 'Replaces the incoming height with a fixed value — the typical use is inside a <code>region()</code>.',
   'Caixa em XZ (Y é ignorado): dentro dela, <code>terrain</code> substitui a pilha do mundo inteiro.': 'An XZ box (Y is ignored): inside it, <code>terrain</code> replaces the whole world\'s stack.',
-  'Chamado uma vez por voxel do chunk (respeitando <code>ctx.stride</code>). Devolver <code>null</code> deixa o voxel como estava (ar).': 'Called once per voxel in the chunk (respecting <code>ctx.stride</code>). Returning <code>null</code> leaves the voxel as it was (air).',
+  'Chamado uma vez por voxel do chunk. Devolver <code>null</code> deixa o voxel como estava (ar).': 'Called once per voxel in the chunk. Returning <code>null</code> leaves the voxel as it was (air).',
   '<code>material</code> pode ser o id numérico direto, ou uma chave resolvida via <code>materials</code>.': '<code>material</code> can be the numeric id directly, or a key resolved through <code>materials</code>.',
   'Deixa <code>sample</code> devolver <code>material: "alien-rock"</code> em vez de memorizar id numérico — resolvido aqui, não por nome adivinhado na engine.': 'Lets <code>sample</code> return <code>material: "alien-rock"</code> instead of memorizing numeric ids — resolved here, not guessed by name inside the engine.'
 };
@@ -532,7 +528,6 @@ const EXAMPLE_NOTE_EN: Record<string, string> = {
   'procedural-world': 'Drag to orbit. Every 2.5 s the example finds the surface with <code>drySurfaceAt</code>, opens a crater with <code>editSphere</code>, and marks the spot with glowstone — rebuilding the affected chunks.',
   'dimension-registry': 'The same world instance. What changes is the dimension: a different generator, a different sky, different gravity — and the chunks are regenerated by the workers.',
   'sky': 'The <code>Sky</code> is instantiated on its own, without a <code>ProceduralWorld</code>: it brings the directional and ambient light, and that light is what lights up the voxels. At the end, the dimension switches and the whole sky changes.',
-  'far-field-streamer': 'A 12-chunk range with <code>lodRings: [4, 7, 10]</code>. Switch it to <code>undefined</code> and lower <code>renderDistance</code> to 6, run again, and compare the silhouette and voxel memory.',
   'kinematic-body': "The bodies are voxel volumes meshed by <code>ChunkGeometry</code>, and the collider is the scene's volume. They fall, bump into things, climb one-block steps, and settle.",
   'raycast-voxel': 'The yellow line is the ray; it spins on its own. The green box marks the hit block and the blue one the neighboring cell along the <code>faceNormal</code> — where a new block would go. Drag to orbit.',
   'fluid-ca': "The automaton here is the world's own (<code>world.fluidCA</code>): it moves water voxels through the chunks and re-meshes whatever changed. Once the water settles, the active set drops back to zero.",

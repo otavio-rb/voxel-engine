@@ -18,6 +18,8 @@ export interface BlockPosition {
   z: number;
 }
 
+import type { ClusterLight, PackedBricks } from './render/brickmap/brickFormat';
+
 export interface TerrainParams {
   scale: number;
   magnitude: number;
@@ -55,6 +57,14 @@ export interface ChunkJobData {
   /** Whether to construct and return 3D geometry. */
   buildMesh?: boolean;
   /**
+   * So os voxels interessam (caminho de raymarch): o worker nao calcula nem transfere as
+   * fatias de fronteira, que existem para o meshing esconder faces entre chunks, e devolve
+   * vazios os arrays que a thread do mundo substitui por um compartilhado.
+   */
+  voxelsOnly?: boolean;
+  /** Devolve as nascentes do chunk em `springs`, para o automato de fluidos. */
+  findSprings?: boolean;
+  /**
    * Se true (default), faz fusao de faces adjacentes coplanares na malha (Greedy Meshing).
    * Se false, emite quads individuais por face exposta (Naive Meshing).
    */
@@ -65,14 +75,6 @@ export interface ChunkJobData {
    * voxel continuam em resolucao cheia; so a geometria perde detalhe.
    */
   lodStep?: number;
-  /**
-   * Voxels de MUNDO por celula gerada. 1 (default) e resolucao cheia.
-   *
-   * Diferente de `lodStep`, que so reduz a MALHA: aqui o chunk guarda menos celulas e cobre
-   * mais mundo, que e o que torna um anel distante barato tambem em memoria e em contagem
-   * de chunks. Ver ChunkContext.stride e world/FarFieldStreamer.
-   */
-  stride?: number;
   /** Generation jobs: also compute the chunk's own light (see LightEngine.computeLocal). */
   computeLight?: boolean;
   /** With `computeLight`: light the top as open sky. */
@@ -159,9 +161,27 @@ export interface WorkerResponse {
   uniform?: number;
   /** Idem para a luz empacotada: valor unico quando toda a celula tem a mesma luz. */
   uniformLight?: number;
+  /** So com `voxelsOnly`: nenhuma celula tem fluido, e `waterLevels` veio vazio. */
+  dry?: boolean;
+  /**
+   * So com `voxelsOnly`: os ids em 8 bits, e `chunkData.blocks` vazio. Nao vem quando algum id
+   * do chunk passa de 127. Com sinal, porque ar e -1 e continua sendo -1 para quem le.
+   */
+  compactBlocks?: Int8Array;
+  /** So com `voxelsOnly`, e so em chunk nao uniforme: os bricks ja classificados. */
+  bricks?: PackedBricks;
+  /** Idem: as luzes do chunk, ja agrupadas por brick. */
+  lights?: ClusterLight[];
+  /** Com `findSprings`: indices locais das nascentes, se houver. */
+  springs?: number[];
 }
 
 export interface WorldConfig {
+  /**
+   * Semente do terreno. Omitida, cada sessao sorteia a sua; fixa, o mundo sai identico em toda
+   * execucao, que e o que um teste ou uma medicao precisa para comparar duas versoes.
+   */
+  seed?: number;
   /**
    * Quantos voxels cabem em um bloco (um metro). 1 e o voxel classico; 8 significa
    * minivoxels de 1/8 de bloco. Nao muda o grid: um voxel continua valendo uma unidade
@@ -181,25 +201,6 @@ export interface WorldConfig {
    * carregar a mesma altura de ar la em cima.
    */
   verticalRenderDistanceDown?: number;
-  /**
-   * Anel de LOD alem da visao normal. So no raymarch; omitido, nao existe campo distante.
-   *
-   * O terreno dele e gerado em passo grosso e guardado em chunks grandes, entao custa pouco
-   * nos dois tetos que limitam o alcance (slots de atlas e numero de chunks). Ver
-   * world/FarFieldStreamer.
-   */
-  farField?: {
-    /** Voxels de MUNDO por celula: 4, 8, 16. */
-    stride: number;
-    /** Lado do chunk distante em CELULAS; precisa ser multiplo de 8. */
-    chunkCells: number;
-    /** Raio externo do anel, em voxels de mundo. */
-    outerRadius: number;
-    /** Meia-altura do anel, em voxels de mundo. */
-    verticalRadius: number;
-    /** Slots de atlas reservados para este anel. */
-    atlasSlots: number;
-  };
   chunkSize: number;
   chunkHeight: number;
 }

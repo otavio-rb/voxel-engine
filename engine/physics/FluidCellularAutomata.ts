@@ -219,6 +219,17 @@ export default class FluidCellularAutomata {
     }
   }
 
+  /** Registra nascentes achadas pelo worker, por indice local do chunk. */
+  public addChunkSprings(startX: number, startY: number, startZ: number, indices: readonly number[]): void {
+    if (!this.enabled) return;
+    const s = this.world.chunkSize;
+    for (const i of indices) {
+      const ly = Math.floor(i / (s * s));
+      const lz = Math.floor((i - ly * s * s) / s);
+      this.addSpring(startX + (i % s), startY + ly, startZ + lz);
+    }
+  }
+
   public update(deltaMs: number): void {
     if (!this.enabled) return;
     if (this.activeSet.size === 0 && this.springs.size === 0) return;

@@ -1,3 +1,4 @@
+import { DynamicResolution } from '../render/DynamicResolution';
 import type { EngineContext } from './EngineRuntime';
 
 /** Commands every engine instance understands. Games may override any of them. */
@@ -120,6 +121,28 @@ export function registerCoreCommands(ctx: EngineContext): void {
   }, {
     usage: '[on|off|low|medium|high|ultra]',
     description: 'Alterna shaders ou seleciona preset de qualidade.'
+  });
+
+  commands.register(['/resolution', '/resolucao'], (args, ctx) => {
+    const post = ctx.postProcessor;
+    const say = (text: string) => {
+      if (!args.includes('--silent')) ctx.emitToMain('chat:message', { text });
+    };
+    if (args[0] === 'auto') {
+      const min = Number.parseFloat(args[1]);
+      post.dynamicResolution = new DynamicResolution(Number.isFinite(min) ? { minScale: min } : {});
+      say(`Resolucao: automatica, minimo ${Math.round(post.dynamicResolution.minScale * 100)}%.`);
+      return;
+    }
+    const scale = args[0] === 'off' ? 1 : Number.parseFloat(args[0]);
+    if (Number.isFinite(scale)) {
+      post.dynamicResolution = null;
+      post.renderScale = Math.min(1, Math.max(0.25, scale));
+    }
+    say(`Resolucao: ${Math.round(post.renderScale * 100)}%${post.dynamicResolution ? ' (automatica)' : ''}.`);
+  }, {
+    usage: '[auto [minimo]|off|0.25-1]',
+    description: 'Resolucao interna: automatica pelo tempo de GPU, cheia ou fixa.'
   });
 
   commands.register(['/tonemap'], (args, ctx) => {
@@ -290,7 +313,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
   });
 
   /**
-   * Estado do brickmap: quanto do atlas esta em uso, por anel.
+   * Estado do brickmap: quanto do atlas esta em uso.
    *
    * O sintoma de atlas cheio -- manchas de pedra uniforme no lugar de terreno -- e dificil
    * de distinguir de um problema de geracao so olhando. `allocFailures` diferente de zero
@@ -304,10 +327,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
     }
     const pct = (a: number, b: number) => b > 0 ? `${((100 * a) / b).toFixed(1)}%` : 'n/a';
     console.warn(
-      `[brickmap] proximo ${st.slotsUsed}/${st.totalSlots} (${pct(st.slotsUsed, st.totalSlots)}), ` +
+      `[brickmap] slots ${st.slotsUsed}/${st.totalSlots} (${pct(st.slotsUsed, st.totalSlots)}), ` +
       `pico ${st.peakSlotsUsed}, falhas ${st.allocFailures} | ` +
-      `distante ${st.farSlotsUsed}/${st.farTotalSlots} (${pct(st.farSlotsUsed, st.farTotalSlots)}), ` +
-      `${st.farChunks} chunks | luzes ${st.activeLights} | ` +
+      `luzes ${st.activeLights} | ` +
       `VRAM ${(st.gpuBytes / 1048576).toFixed(0)} MB`
     );
   }, {
@@ -403,11 +425,25 @@ export function registerCoreCommands(ctx: EngineContext): void {
       ctx.world.fluidMode = 'scalar';
       ctx.world.fluidCA.enabled = false;
       ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: Escalar (Minecraft clássico).' });
+    } else if (sub === 'volume') {
+      if (!ctx.world.volumeFluids) {
+        ctx.emitToMain('chat:message', { text: '💧 Este mundo não tem o worker de fluido por volume.' });
+        return;
+      }
+      ctx.world.fluidMode = 'volume';
+      ctx.world.fluidCA.enabled = false;
+      ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: volume conservado.' });
     } else if (sub === 'clear') {
       ctx.world.fluidCA.clear();
       ctx.emitToMain('chat:message', { text: '💧 Fluidos ativos limpos/adormecidos.' });
     } else if (sub === 'wake') {
       const r = args[1] ? parseFloat(args[1]) : 16;
+      if (ctx.world.fluidMode === 'volume') {
+        const { x, y, z } = ctx.camera.position;
+        ctx.world.volumeFluids?.wakeRadius(Math.floor(x), Math.floor(y), Math.floor(z), r * ctx.voxelsPerBlock);
+        ctx.emitToMain('chat:message', { text: `💧 Fluidos acordados em raio de ${r}b!` });
+        return;
+      }
       ctx.world.fluidCA.wakeRadius(
         Math.floor(ctx.camera.position.x),
         Math.floor(ctx.camera.position.y),
@@ -417,13 +453,18 @@ export function registerCoreCommands(ctx: EngineContext): void {
       ctx.emitToMain('chat:message', {
         text: `💧 Fluidos acordados em raio de ${r}b! Células ativas: ${ctx.world.fluidCA.activeCount}`
       });
+    } else if (ctx.world.fluidMode === 'volume') {
+      const { activeBricks, bricks, stepMs } = ctx.world.volumeFluids!.stats;
+      ctx.emitToMain('chat:message', {
+        text: `💧 Fluidos: modo=volume | bricks em movimento=${activeBricks} de ${bricks} | passo=${stepMs.toFixed(1)} ms`
+      });
     } else {
       ctx.emitToMain('chat:message', {
         text: `💧 Fluidos: modo=${ctx.world.fluidMode} | células ativas=${ctx.world.fluidCA.activeCount}`
       });
     }
   }, {
-    usage: '[on|off|ca|scalar|clear|wake [raio]]',
+    usage: '[on|off|ca|scalar|volume|clear|wake [raio]]',
     description: 'Controla a simulacao de fluidos.'
   });
 }

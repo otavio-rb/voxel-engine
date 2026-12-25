@@ -284,7 +284,10 @@ export class ShadowMap {
 
     const previousTarget = renderer.getRenderTarget();
     const previousOverride = scene.overrideMaterial;
+    const previousSort = renderer.sortObjects;
     try {
+      // So profundidade: a ordem de desenho nao muda o mapa, e ordenar as malhas custa.
+      renderer.sortObjects = false;
       scene.overrideMaterial = this.depthMaterial;
       renderer.setRenderTarget(target);
       renderer.clear(true, true, false);
@@ -292,6 +295,7 @@ export class ShadowMap {
     } catch (err) {
       console.error('[ShadowMap] Render error:', err);
     } finally {
+      renderer.sortObjects = previousSort;
       scene.overrideMaterial = previousOverride;
       renderer.setRenderTarget(previousTarget);
     }

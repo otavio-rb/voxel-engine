@@ -1,6 +1,9 @@
 import { blockRegistry } from '../blocks/BlockRegistry';
 import type { ChunkLightBorders } from '../types';
 
+/** Ids de bloco de um chunk: 16 bits, ou 8 com sinal no raymarch. Ar e -1 nos dois. */
+export type VoxelArray = Int16Array | Int8Array;
+
 /** Neighbor slots, in this order: -X, +X, -Y, +Y, -Z, +Z. */
 export const NEG_X = 0, POS_X = 1, NEG_Y = 2, POS_Y = 3, NEG_Z = 4, POS_Z = 5;
 const OPPOSITE = [POS_X, NEG_X, POS_Y, NEG_Y, POS_Z, NEG_Z];
@@ -9,7 +12,7 @@ export const MAX_LIGHT = 15;
 
 /** Chunk as seen by the light engine. Light is packed per cell: sky in the high nibble, block in the low. */
 export interface LightChunk {
-  data: { blocks: Int16Array };
+  data: { blocks: VoxelArray };
   light: Uint8Array;
   neighbors: Array<LightChunk | null>;
   /** Top was lit as open sky because nothing was loaded above. */
@@ -462,7 +465,7 @@ export class LightEngine {
   }
 
   /** True if sunlight crosses the whole column without being filtered. */
-  private isClearColumn(blocks: Int16Array, column: number): boolean {
+  private isClearColumn(blocks: VoxelArray, column: number): boolean {
     for (let i = column; i < blocks.length; i += this.area) {
       if (this.opacity[blocks[i] & 0xff] !== 0) return false;
     }
@@ -470,7 +473,7 @@ export class LightEngine {
   }
 
   /** True if a horizontal neighbor inside the chunk could receive light from this sky cell. */
-  private hasDimmerSideNeighbor(blocks: Int16Array, light: Uint8Array, index: number, x: number, z: number): boolean {
+  private hasDimmerSideNeighbor(blocks: VoxelArray, light: Uint8Array, index: number, x: number, z: number): boolean {
     const S = this.size;
     if (x === 0 || x === S - 1 || z === 0 || z === S - 1) return true;
     const op = this.opacity;

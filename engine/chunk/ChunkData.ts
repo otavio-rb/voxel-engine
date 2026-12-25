@@ -17,8 +17,6 @@ interface ChunkDataParams {
   worldParams: WorldParams;
   simplex?: SimplexNoise;
   voxelsPerBlock?: number;
-  /** Voxels de mundo por celula. Ver ChunkContext.stride. */
-  stride?: number;
 }
 
 export default class ChunkData implements ChunkContext {
@@ -32,14 +30,12 @@ export default class ChunkData implements ChunkContext {
   readonly worldParams: WorldParams;
   readonly simplex: SimplexNoise;
   readonly voxelsPerBlock: number;
-  readonly stride: number;
 
   readonly blocks: Int16Array;
   readonly waterLevels: Uint8Array;
 
-  constructor({ size, startX, endX, startY, endY, startZ, endZ, worldParams, simplex, voxelsPerBlock, stride }: ChunkDataParams) {
+  constructor({ size, startX, endX, startY, endY, startZ, endZ, worldParams, simplex, voxelsPerBlock }: ChunkDataParams) {
     this.voxelsPerBlock = voxelsPerBlock ?? 1;
-    this.stride = stride ?? 1;
     this.size = size;
     this.startX = startX;
     this.endX = endX;
@@ -59,10 +55,9 @@ export default class ChunkData implements ChunkContext {
 
   public idx(x: number, y: number, z: number): number {
     if (y < this.startY || y >= this.endY || x < this.startX || x >= this.endX || z < this.startZ || z >= this.endZ) return -1;
-    const k = this.stride;
-    const lx = ((x - this.startX) / k) | 0;
-    const ly = ((y - this.startY) / k) | 0;
-    const lz = ((z - this.startZ) / k) | 0;
+    const lx = (x - this.startX) | 0;
+    const ly = (y - this.startY) | 0;
+    const lz = (z - this.startZ) | 0;
     return (ly * this.size + lz) * this.size + lx;
   }
 

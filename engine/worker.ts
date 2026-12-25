@@ -13,6 +13,7 @@ export {
 } from './runtime/EngineRuntime';
 export { CommandRegistry, type CommandHandler, type CommandMeta, type CommandEntry } from './runtime/CommandRegistry';
 
+export { DynamicResolution, type DynamicResolutionOptions } from './render/DynamicResolution';
 export { PostProcessor, type ScreenPass } from './render/PostProcessor';
 
 export { EventEmitter, type EventCallback } from './core/EventEmitter';

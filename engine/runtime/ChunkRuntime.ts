@@ -5,6 +5,7 @@ import { ChunkDataResult, ChunkJobData, WorkerResponse, ChunkBorders, ChunkLight
 import { blockRegistry } from '../blocks/BlockRegistry';
 import RNG from '../utils/rng';
 import { LightEngine } from '../world/LightEngine';
+import { LIGHT_RADIUS_BLOCKS, clusterLights, compactBlocks, findSprings, packBricks } from '../render/brickmap/brickFormat';
 
 let lightEngine: LightEngine | null = null;
 
@@ -70,7 +71,6 @@ function handleJob(job: ChunkJobData): void {
         endZ:        job.endZ,
         worldParams: job.worldParams,
         voxelsPerBlock: job.voxelsPerBlock,
-        stride:      job.stride,
         simplex,       // ← injected, no re-creation inside ChunkData
       }).getData();
 
@@ -86,7 +86,7 @@ function handleJob(job: ChunkJobData): void {
       ? buildGeometry(chunkDataResult, job)
       : undefined;
       
-  const borders = computeBorders(chunkDataResult, job.size);
+  const borders = job.voxelsOnly ? {} : computeBorders(chunkDataResult, job.size);
   const light = !job.existingBlocks && job.computeLight
     ? getLightEngine(job.size).computeLocal(chunkDataResult.blocks, job.presumeSky ?? false)
     : undefined;
@@ -95,6 +95,24 @@ function handleJob(job: ChunkJobData): void {
   // simulacao escreve no array.
   const shareable = uniform !== null && !blockRegistry.isFluid(uniform);
   const uniformLight = light ? uniformValue(light) : null;
+
+  if (job.voxelsOnly) {
+    // A thread do mundo aponta para o array compartilhado: transferir uma copia so para
+    // joga-la fora la custava 96 KB de lixo por chunk uniforme.
+    if (shareable) chunkDataResult.blocks = new Int16Array(0);
+  }
+  const springs = job.findSprings && !shareable ? findSprings(chunkDataResult.blocks) : null;
+  const scan = job.voxelsOnly && !shareable;
+  const bricks = scan ? packBricks(chunkDataResult.blocks, job.size) : undefined;
+  const lights = scan
+    ? clusterLights(
+        chunkDataResult.blocks, job.size, job.startX, job.startY, job.startZ,
+        LIGHT_RADIUS_BLOCKS * (job.voxelsPerBlock ?? 1))
+    : null;
+  const compact = scan ? compactBlocks(chunkDataResult.blocks) : null;
+  if (compact) chunkDataResult.blocks = new Int16Array(0);
+  const dry = job.voxelsOnly === true && uniformValue(chunkDataResult.waterLevels) === 0;
+  if (dry) chunkDataResult.waterLevels = new Uint8Array(0);
 
   const response: WorkerResponse = {
     chunkKey:  job.chunkKey,
@@ -105,20 +123,22 @@ function handleJob(job: ChunkJobData): void {
     light,
     uniform:      shareable ? uniform! : undefined,
     uniformLight: shareable && uniformLight !== null ? uniformLight : undefined,
+    dry: dry || undefined,
+    compactBlocks: compact ?? undefined,
+    bricks,
+    lights:  lights ?? undefined,
+    springs: springs ?? undefined,
   };
 
   // Transfer the ArrayBuffers instead of copying them (zero-copy).
   const transferables: ArrayBuffer[] = [
     chunkDataResult.blocks.buffer as ArrayBuffer,
     chunkDataResult.waterLevels.buffer as ArrayBuffer,
-    borders.negX!.buffer as ArrayBuffer,
-    borders.posX!.buffer as ArrayBuffer,
-    borders.negY!.buffer as ArrayBuffer,
-    borders.posY!.buffer as ArrayBuffer,
-    borders.negZ!.buffer as ArrayBuffer,
-    borders.posZ!.buffer as ArrayBuffer,
   ];
+  for (const slice of Object.values(borders)) transferables.push(slice.buffer as ArrayBuffer);
 
+  if (compact) transferables.push(compact.buffer as ArrayBuffer);
+  if (bricks) transferables.push(bricks.tags.buffer as ArrayBuffer, bricks.texels.buffer as ArrayBuffer, bricks.masks.buffer as ArrayBuffer);
   if (light) transferables.push(light.buffer as ArrayBuffer);
 
   if (geometry) {

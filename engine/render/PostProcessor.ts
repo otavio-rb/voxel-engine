@@ -20,6 +20,9 @@ import {
   WebGLRenderTarget
 } from 'three';
 
+import type { DynamicResolution } from './DynamicResolution';
+import type { GpuTimer } from './GpuTimer';
+
 /**
  * Estado da cena que os passes de tela precisam para parecerem fisicamente plausiveis
  * (sol, ceu, hora do dia, profundidade). O `PostProcessor` preenche isso uma vez por
@@ -64,6 +67,8 @@ export interface PostFrame {
  */
 export interface ScreenPass {
   enabled: boolean;
+  /** Nome do passe nas medicoes de GPU. */
+  readonly label?: string;
   readonly material: ShaderMaterial;
   /** Passes run in ascending order (default 0). */
   readonly order?: number;
@@ -148,6 +153,17 @@ export class PostProcessor {
     resolution: new Vector2(1, 1)
   };
 
+  /**
+   * Fracao da resolucao do canvas em que a cena e os passes rodam; o ultimo passe amplia para o
+   * canvas. Sem passe ativo a cena vai direto para a tela, sempre em resolucao cheia.
+   */
+  public renderScale = 1;
+  /** Quando presente, governa `renderScale` pelo tempo de GPU. */
+  public dynamicResolution: DynamicResolution | null = null;
+
+  /** Cronometro de GPU opcional; o runtime injeta o dele. */
+  public gpuTimer: GpuTimer | null = null;
+
   private readonly passes: ScreenPass[] = [];
   private sceneTarget: WebGLRenderTarget | null = null;
   private pingPongTargets: [WebGLRenderTarget, WebGLRenderTarget] | null = null;
@@ -177,6 +193,15 @@ export class PostProcessor {
   }
 
   public render(scene: Scene, camera: Camera): void {
+    this.gpuTimer?.mark('gpu:cena');
+    this.draw(scene, camera);
+    this.gpuTimer?.endFrame();
+    if (this.dynamicResolution && this.gpuTimer) {
+      this.renderScale = this.dynamicResolution.update(this.gpuTimer.lastFrameMs);
+    }
+  }
+
+  private draw(scene: Scene, camera: Camera): void {
     const active = this.enabled ? this.passes.filter(p => p.enabled) : [];
     if (active.length === 0) {
       this.renderer.setRenderTarget(null);
@@ -206,6 +231,7 @@ export class PostProcessor {
         const last = i === active.length - 1;
         const writeTarget = last ? null : this.pingPongTargets![writeIndex];
 
+        this.gpuTimer?.mark(`gpu:${pass.label ?? 'passe'}`);
         pass.prepare?.(this.renderer, readTexture, this.frame);
         pass.material.uniforms.tDiffuse.value = readTexture;
         this.bindFrameUniforms(pass.material);
@@ -272,7 +298,8 @@ export class PostProcessor {
   /** Targets are created on first use and follow the drawing buffer size. */
   private ensureTargets(wantsDepth: boolean): void {
     this.renderer.getDrawingBufferSize(this.size);
-    const w = Math.max(1, this.size.x), h = Math.max(1, this.size.y);
+    const w = Math.max(1, Math.round(this.size.x * this.renderScale));
+    const h = Math.max(1, Math.round(this.size.y * this.renderScale));
     this.texel.set(1 / w, 1 / h);
     this.frame.resolution.set(w, h);
 

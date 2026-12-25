@@ -12,6 +12,7 @@ import { FULLSCREEN_VERTEX, type ScreenPass } from '../PostProcessor';
  * terreno contra o ceu.
  */
 export class FxaaPass implements ScreenPass {
+  public readonly label = 'fxaa';
   public enabled = true;
   public readonly order = 95;
   public readonly material: ShaderMaterial;

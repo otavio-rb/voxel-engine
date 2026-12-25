@@ -31,6 +31,12 @@ export interface PlayerOptions {
   dimensions?: Partial<PlayerDimensions>;
   /** Maximum obstacle height (in world voxel units) the player steps up automatically when grounded. */
   stepHeight?: number;
+  /**
+   * Para mundos de voxel pequeno, em que o chao e uma escada de degraus minusculos: o corpo desce
+   * desniveis de ate `stepHeight` sem cair (ver `KinematicBody.followGround`) e os olhos
+   * acompanham cada degrau com suavizacao, em vez de pular junto com ele. Default false.
+   */
+  followGround?: boolean;
   /** Optional movement parameter overrides applied on top of `scaleMovement(voxelsPerBlock)`. */
   movement?: Partial<MovementTable>;
   /**
@@ -121,6 +127,11 @@ export function scaleMovement(voxelsPerBlock: number, playerScale: number = 1): 
 /** `setGravity` keeps the engine's historical unit, where 0.008 means 1 G. */
 const GRAVITY_UNIT = 0.008;
 
+/** Rapidez (1/s) com que os olhos alcancam o corpo depois de um degrau: assenta em ~0,2 s. */
+const STEP_EASE = 20;
+/** Atraso maximo dos olhos, em blocos. */
+const STEP_EASE_MAX = 0.6;
+
 /** 60 Hz step used by `externalVelocity`, which effects feed in per-frame units. */
 const EXTERNAL_STEP_MS = 1000 / 60;
 
@@ -169,6 +180,9 @@ export default class Player {
   private readonly baseFov: number;
   private fovMultiplier = 1;
   private eyeDrop = 0;
+  /** Distancia vertical dos olhos ate o lugar deles no corpo, e a velocidade dela por segundo. */
+  private stepOffset = 0;
+  private stepOffsetSpeed = 0;
 
   /** Sway the camera while walking, like Minecraft's "View Bobbing" option. */
   public viewBobbing = true;
@@ -190,6 +204,7 @@ export default class Player {
     scale = 1,
     dimensions,
     stepHeight,
+    followGround = false,
     movement,
     voidResetY
   }: PlayerOptions) {
@@ -219,6 +234,7 @@ export default class Player {
       gravity: GRAVITY_UNIT,
       unitScale: factor
     });
+    this.body.followGround = followGround;
 
     this.camera.position.set(2 * voxelsPerBlock, 41.6 * voxelsPerBlock, 2 * voxelsPerBlock);
     this.body.position.copy(this.camera.position);
@@ -306,6 +322,7 @@ export default class Player {
     this.camera.position.set(x, y, z);
     this.body.position.copy(this.camera.position);
     this.prevPosition.copy(this.body.position);
+    this.stepOffset = this.stepOffsetSpeed = 0;
     this.body.velocity.set(0, 0, 0);
     // Pushes queued before the teleport (portals, black holes) must not carry over
     this.externalVelocity.set(0, 0, 0);
@@ -405,6 +422,8 @@ export default class Player {
     const targetDrop = this.sneaking && this.mode === 'normal' ? this.mv.SNEAK_EYE_DROP : 0;
     this.eyeDrop += (targetDrop - this.eyeDrop) * smoothing;
     this.camera.position.y -= this.eyeDrop;
+    this.camera.position.y += this.easeStep(frameDeltaMs / 1000);
+    if (this.stepOffset > 0) this.keepEyesBelowCeiling();
 
     const targetFov = this.sprinting ? this.mv.SPRINT_FOV_MULTIPLIER : 1;
     const nextFov = this.fovMultiplier + (targetFov - this.fovMultiplier) * smoothing;
@@ -417,6 +436,46 @@ export default class Player {
     if (this.shakeIntensity > 0.001) {
       this.shakeIntensity *= Math.pow(0.82, frameDeltaMs / EXTERNAL_STEP_MS);
     }
+  }
+
+  /**
+   * Mola criticamente amortecida ate zero, resolvida na forma exata: o resultado nao depende de
+   * em quantos quadros o tempo foi dividido.
+   */
+  private easeStep(seconds: number): number {
+    if (this.stepOffset === 0 && this.stepOffsetSpeed === 0) return 0;
+    const pull = (this.stepOffsetSpeed + STEP_EASE * this.stepOffset) * seconds;
+    const decay = Math.exp(-STEP_EASE * seconds);
+    this.stepOffset = (this.stepOffset + pull) * decay;
+    this.stepOffsetSpeed = (this.stepOffsetSpeed - STEP_EASE * pull) * decay;
+    if (Math.abs(this.stepOffset) < 1e-4 && Math.abs(this.stepOffsetSpeed) < 1e-3) {
+      this.stepOffset = this.stepOffsetSpeed = 0;
+    }
+    return this.stepOffset;
+  }
+
+  /** Descendo sob teto baixo, os olhos atrasados ficariam dentro dele: param logo abaixo. */
+  private keepEyesBelowCeiling(): void {
+    const eye = this.camera.position, gap = 0.05 * this.voxelsPerBlock * this.playerScale;
+    const x = Math.floor(eye.x), z = Math.floor(eye.z), rest = eye.y - this.stepOffset;
+    for (let y = Math.floor(rest); y <= Math.floor(eye.y + gap); y++) {
+      if (!this.world.isBlockSolid(x, y, z)) continue;
+      eye.y = Math.max(rest, y - gap);
+      this.stepOffset = eye.y - rest;
+      return;
+    }
+  }
+
+  /**
+   * O corpo andou `dy` na vertical sem sair do chao. A fisica ja esta la; a posicao de onde a
+   * camera interpola sobe junto e os olhos descontam o mesmo tanto, entao este quadro nao pula.
+   */
+  private absorbStep(dy: number): void {
+    const limit = STEP_EASE_MAX * this.voxelsPerBlock * this.playerScale;
+    const offset = Math.max(-limit, Math.min(limit, this.stepOffset - dy));
+    // So o que coube no limite: o resto a camera percorre ao longo do tick, como sempre.
+    this.prevPosition.y += this.stepOffset - offset;
+    this.stepOffset = offset;
   }
 
   /**
@@ -440,8 +499,9 @@ export default class Player {
       this.camera.translateX(-Math.sin(phase) * bob * 0.5);
       this.camera.translateY(Math.abs(Math.cos(phase) * bob));
 
-      const deg = Math.PI / 180;
-      const pitch = -(Math.abs(Math.cos(phase - 0.2) * bob) * 5 + tilt) * deg;
+      // Graus por BLOCO de amplitude: com `bob` em voxels, a 25 por metro a tela rolava 15 graus.
+      const deg = Math.PI / 180 / (this.voxelsPerBlock * this.playerScale);
+      const pitch = -(Math.abs(Math.cos(phase - 0.2) * bob) * 5 * deg + tilt * Math.PI / 180);
       const roll = -Math.sin(phase) * bob * 3 * deg;
       this.camera.rotateX(pitch);
       this.camera.rotateZ(roll);
@@ -597,7 +657,7 @@ export default class Player {
     const grounded = this.body.isGrounded && !flying;
 
     const speed = grounded ? Math.min(this.mv.BOB_MAX, Math.hypot(m.x, m.z)) : 0;
-    const tilt = grounded || flying ? 0 : Math.atan(-m.y * 0.2) * 15;
+    const tilt = grounded || flying ? 0 : Math.atan(-m.y / (this.voxelsPerBlock * this.playerScale) * 0.2) * 15;
 
     this.bobAmount += (speed - this.bobAmount) * this.mv.BOB_SMOOTHING;
     this.fallTilt += (tilt - this.fallTilt) * this.mv.FALL_TILT_SMOOTHING;
@@ -618,6 +678,7 @@ export default class Player {
   /** Applies motion plus pending external displacement, cancelling blocked axes. */
   private move(): void {
     const m = this.body.velocity;
+    const wasGrounded = this.body.isGrounded;
     const result = this.body.moveAndCollide(
       this.world,
       m.x + this.pendingExternal.x * 3,
@@ -625,6 +686,7 @@ export default class Player {
       m.z + this.pendingExternal.z * 3,
       this.sneaking
     );
+    if (this.body.followGround && wasGrounded && this.body.isGrounded && result.y !== 0) this.absorbStep(result.y);
     this.distanceWalked += Math.hypot(result.x, result.z) * this.mv.BOB_STRIDE;
     if (result.collidedX) m.x = 0;
     if (result.collidedY) m.y = 0;

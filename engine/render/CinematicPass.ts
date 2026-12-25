@@ -46,6 +46,7 @@ export interface CinematicPassOptions {
  * e o que impede o degrade do ceu de virar faixas visiveis ao cair para 8 bits.
  */
 export class CinematicPass implements ScreenPass {
+  public readonly label = 'cinematico';
   public enabled = true;
   public readonly material: ShaderMaterial;
   /** Roda no fim: compoe a cena HDR ja com bloom, AO e volumetria aplicados. */
