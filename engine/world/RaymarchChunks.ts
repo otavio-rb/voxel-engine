@@ -14,7 +14,7 @@ import type Sky from './Sky';
 const PUBLISH_BUDGET_MS = 2.5;
 
 /** Teto por tick do envio de bricks editados. Uma explosao grande chega em alguns quadros. */
-const EDIT_BUDGET_MS = 2.0;
+const EDIT_BUDGET_MS = 1.5;
 
 export interface RaymarchChunksOptions {
   voxelsPerBlock: number;

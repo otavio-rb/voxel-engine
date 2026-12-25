@@ -6,7 +6,7 @@ import type { ChunkRenderer } from './ChunkRenderer';
 import type { ChunkStore, LoadedChunk } from './ChunkStore';
 
 /** Teto por tick para aplicar no mundo o que a simulacao mudou. */
-const APPLY_BUDGET_MS = 1.5;
+const APPLY_BUDGET_MS = 1;
 /** Particulas de vapor por passo: uma frente de lava reage em centenas de celulas de uma vez. */
 const MAX_PARTICLES = 24;
 
@@ -156,14 +156,16 @@ export class VolumeFluids {
     return this.store.loaded.get(this.store.keyForBlock(bx << 3, by << 3, bz << 3));
   }
 
+  /** Fluido ou nascente dentro do brick. */
   private hasFluid(bx: number, by: number, bz: number): boolean {
     const chunk = this.chunkOfBrick(bx, by, bz);
-    if (!chunk || (chunk.sharedBlocks && !blockRegistry.isFluid(chunk.data.blocks[0]))) return false;
+    if (!chunk) return false;
     const { blocks, startX, startY, startZ } = chunk.data;
     const s = this.store.chunkSize;
     const base = (((by << 3) - startY) * s + (bz << 3) - startZ) * s + (bx << 3) - startX;
     for (let i = 0; i < FLUID_CELLS; i++) {
-      if (blockRegistry.isFluid(blocks[base + ((i >> 6) * s + ((i >> 3) & 7)) * s + (i & 7)])) return true;
+      const id = blocks[base + ((i >> 6) * s + ((i >> 3) & 7)) * s + (i & 7)];
+      if (id >= 0 && (blockRegistry.isFluid(id) || blockRegistry.isSpring(id))) return true;
     }
     return false;
   }
@@ -240,20 +242,33 @@ export class VolumeFluids {
         // O worker nao tem este brick, entao nao ha o que ignorar dele.
         this.pending.delete(key);
       }
-      this.wakeAround(x, y, z);
     }
+    this.wakeAround(this.edits);
     this.edits = [];
     if (cells.length === 0) return;
     const data = Int32Array.from(cells);
     this.post({ type: 'edit', seq: ++this.seq, cells: data }, [data.buffer]);
   }
 
-  /** Traz para a simulacao o brick da celula e os vizinhos, onde houver fluido encostado nela. */
-  private wakeAround(x: number, y: number, z: number): void {
-    for (let dy = -1; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
-      const id = this.store.getBlock(x + dx, y + dy, z + dz);
-      if (id < 0 || !(blockRegistry.isFluid(id) || blockRegistry.isSpring(id))) continue;
-      this.queueLoad((x + dx) >> 3, (y + dy) >> 3, (z + dz) >> 3, true);
+  /**
+   * Traz para a simulacao os bricks com fluido encostados nas celulas editadas. Por brick, nao por
+   * celula: um balde de agua edita milhares delas de uma vez, quase todas nos mesmos bricks.
+   */
+  private wakeAround(cells: readonly number[]): void {
+    const checked = new Set<number>();
+    for (let i = 0; i < cells.length; i += 3) {
+      const x = cells[i], y = cells[i + 1], z = cells[i + 2];
+      const x1 = (x + 1) >> 3, y1 = (y + 1) >> 3, z1 = (z + 1) >> 3;
+      for (let by = (y - 1) >> 3; by <= y1; by++) {
+        for (let bz = (z - 1) >> 3; bz <= z1; bz++) {
+          for (let bx = (x - 1) >> 3; bx <= x1; bx++) {
+            const key = brickKey(bx, by, bz);
+            if (checked.has(key)) continue;
+            checked.add(key);
+            if (!this.held.has(key) && this.hasFluid(bx, by, bz)) this.queueLoad(bx, by, bz, true);
+          }
+        }
+      }
     }
   }
 

@@ -142,8 +142,13 @@ const FRAGMENT_SHADER = /* glsl */ `
   const uint TAG_UNIFORM = 0x80000000u;
   const uint TAG_WET = 0x20000000u;
 
-  /** Primeiro brick com agua no caminho do ultimo raio: distancia (-1 = nenhum), voxel e face. */
+  /** Profundidade de agua, vezes uWaterDensity, em que o fundo ja sumiu por completo. */
+  const float WATER_OPAQUE = 7.0;
+
+  /** Primeira regiao com agua no caminho do ultimo raio: distancia (-1 = nenhum), voxel e face. */
   float gWet = -1.0;
+  /** Onde o raio saiu da ultima regiao com agua: dali em diante nao ha mais agua a procurar. */
+  float gWetEnd = 0.0;
   ivec3 gWetVoxel;
   int gWetAxis;
 
@@ -158,18 +163,18 @@ const FRAGMENT_SHADER = /* glsl */ `
     return any(lessThan(rel, ivec3(0))) || any(greaterThanEqual(rel, uRegionCount));
   }
 
-  /** Um bit por brick da regiao; zero e um vazio de 32 voxels de lado. */
-  uvec2 regionMask(ivec3 region) {
-    return texelFetch(uRegions, wrap(region + uRegionOffset, uRegionCount), 0).rg;
+  /** Um bit por brick da regiao: em xy os que tem solido, em zw os que tem agua. */
+  uvec4 regionMask(ivec3 region) {
+    return texelFetch(uRegions, wrap(region + uRegionOffset, uRegionCount), 0);
   }
 
   uint brickCell(ivec3 brick) {
     return texelFetch(uIndirection, wrap(brick + uBrickOffset, uWindowSize), 0).r;
   }
 
-  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 10 bits em x e y, 9 em z. */
+  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 10 bits em x e y, 8 em z. */
   ivec3 slotOf(uint cell) {
-    return ivec3(cell & 1023u, (cell >> 10) & 1023u, (cell >> 20) & 511u);
+    return ivec3(cell & 1023u, (cell >> 10) & 1023u, (cell >> 20) & 255u);
   }
 
   /** Um bit por voxel solido da celula de 4^3 que contem 'v'. Agua nao conta. */
@@ -239,6 +244,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     uvec2 bricks = uvec2(0u);
     ivec3 corner = ivec3(0x7FFFFFFF);
     uvec2 voxels = uvec2(0u);
+    bool wet = false;
 
     for (int i = 0; i < 512; i++) {
       if (i >= maxSteps) return false;
@@ -248,7 +254,10 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (r != region) {
         region = r;
         if (outside(r)) return false;
-        bricks = regionMask(r);
+        uvec4 mask = regionMask(r);
+        bricks = mask.xy;
+        wet = (mask.z | mask.w) != 0u;
+        if (wet && gWet < 0.0) { gWet = t; gWetVoxel = v; gWetAxis = axis; }
       }
 
       int size = 5;
@@ -261,11 +270,10 @@ const FRAGMENT_SHADER = /* glsl */ `
             corner = c;
             cell = brickCell(b);
             voxels = cellMask(cell, v);
-            if ((cell & TAG_WET) != 0u && gWet < 0.0) { gWet = t; gWetVoxel = v; gWetAxis = axis; }
           }
           size = 2;
           if ((voxels.x | voxels.y) != 0u) {
-            if (bitAt(voxels, v & 3)) return true;
+            if (bitAt(voxels, v & 3)) { if (wet) gWetEnd = t; return true; }
             size = 0;
           }
         }
@@ -275,6 +283,7 @@ const FRAGMENT_SHADER = /* glsl */ `
       ivec3 exit_ = lo + (ahead << size);
       vec3 planes = (vec3(exit_) - ro) * inv;
       t = min(planes.x, min(planes.y, planes.z));
+      if (wet) gWetEnd = min(t, tMax);
       if (t > tMax) return false;
 
       ivec3 next = clamp(ivec3(floor(ro + rd * t)), lo, lo + ((1 << size) - 1));
@@ -300,30 +309,37 @@ const FRAGMENT_SHADER = /* glsl */ `
     tSurface = -1.0;
     face = -1;
     depth = 0.0;
-    id = 0u;
+    id = 255u;
 
-    // Alem disto nada do fundo aparece mais, e o resto da agua nao muda a cor.
-    float enough = 5.0 / uWaterDensity;
+    float enough = WATER_OPAQUE / uWaterDensity;
+    ivec3 region = ivec3(0x7FFFFFFF);
+    uvec2 bricks = uvec2(0u);
     ivec3 brick = ivec3(0x7FFFFFFF);
     uint cell = 0u;
     for (int i = 0; i < 256; i++) {
-      if (t >= tEnd || depth > enough || outside(v >> 5)) break;
-      ivec3 b = v >> 3;
-      if (b != brick) { brick = b; cell = brickCell(b); }
+      if (t >= tEnd || depth >= enough) break;
+      ivec3 r = v >> 5;
+      if (r != region) {
+        region = r;
+        if (outside(r)) break;
+        bricks = regionMask(r).zw;
+      }
 
-      int size = 3;
+      int size = 5;
       bool water = false;
-      if ((cell & TAG_WET) != 0u) {
+      ivec3 b = v >> 3;
+      if ((bricks.x | bricks.y) != 0u) size = 3;
+      if (size == 3 && bitAt(bricks, b & 3)) {
+        if (b != brick) { brick = b; cell = brickCell(b); }
         if ((cell & TAG_UNIFORM) != 0u) {
           water = true;
         } else {
           size = 0;
           uint here = texelFetch(uAtlas, slotOf(cell) * 8 + (v & 7), 0).r;
-          water = here != 255u && !bitAt(cellMask(cell, v), v & 3);
+          // A mascara so e consultada ate saber qual id e a agua.
+          water = here != 255u && (here == id || !bitAt(cellMask(cell, v), v & 3));
         }
         if (water && tSurface < 0.0) { tSurface = t; face = axis; id = idAt(cell, v); }
-      } else if (cell == 0u && regionMask(v >> 5) == uvec2(0u)) {
-        size = 5;
       }
 
       ivec3 lo = (v >> size) << size;
@@ -401,7 +417,10 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     vec3 light = uAmbientColor * mix(0.06, 0.9, open) * uDaylight + uSunColor * 0.35 * open * uDaylight;
     vec3 body = tint * max(light, vec3(uMinLight));
-    vec3 clear = exp(-(1.05 - tint) * uWaterDensity * depth);
+    // Descontado o que restaria no fim, para chegar a zero exatamente em WATER_OPAQUE.
+    vec3 rate = 1.2 - tint;
+    vec3 rest = exp(-rate * WATER_OPAQUE);
+    vec3 clear = clamp((exp(-rate * uWaterDensity * depth) - rest) / (1.0 - rest), 0.0, 1.0);
     vec3 color = mix(body, behind, clear);
 
     // Superficie: reflexo do ceu, mais forte de raspao. Nascida dentro d'agua, a camera nao a ve.
@@ -427,16 +446,19 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     float tSurface = -1.0, waterDepth = 0.0; int waterFace = -1; uint waterId = 0u;
     bool water = gWet >= 0.0 &&
-      traceWater(ro, rd, hit ? t : range, tSurface, waterFace, waterDepth, waterId);
+      traceWater(ro, rd, gWetEnd, tSurface, waterFace, waterDepth, waterId);
     // Os raios de luz daqui para baixo nao precisam anotar agua.
     gWet = 0.0;
 
-    if (!hit) {
+    // Agua funda esconde o que ha atras: nao vale calcular a luz de um fundo que nao aparece.
+    bool deep = water && waterDepth * uWaterDensity >= WATER_OPAQUE;
+
+    if (!hit || deep) {
       // Sem acerto, o pixel pertence ao ceu: deixa o Sky desenhar por baixo.
       if (!water || (uFogToSky > 0.5 && smoothstep(uFogNear, uFogFar, tSurface) > 0.998)) discard;
       vec4 surface = uViewProjection * vec4(rd * tSurface, 1.0);
       gl_FragDepth = clamp((surface.z / surface.w) * 0.5 + 0.5, 0.0, 1.0);
-      pc_fragColor = vec4(throughWater(skyAt(ro, rd), ro, rd, tSurface, waterFace, waterDepth, waterId), 1.0);
+      pc_fragColor = vec4(throughWater(deep ? vec3(0.0) : skyAt(ro, rd), ro, rd, tSurface, waterFace, waterDepth, waterId), 1.0);
       return;
     }
 

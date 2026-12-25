@@ -25,8 +25,10 @@ export const TAG_UNIFORM = 0x80000000;
 export const TAG_MIXED = 0x40000000;
 /** O brick tem fluido transparente. So estes o raio da camera percorre voxel a voxel. */
 export const TAG_WET = 0x20000000;
+/** Com `TAG_WET`: so ha agua e ar. Para sombra, AO e luz e um brick vazio. */
+export const TAG_NO_SOLID = 0x10000000;
 /** Bits baixos de um texel misto. */
-export const SLOT_MASK = 0x1fffffff;
+export const SLOT_MASK = 0x0fffffff;
 
 /** Lado de uma regiao, em bricks: 4^3 bricks, 32 voxels de lado, um bit por brick. */
 export const REGION = 4;
@@ -87,7 +89,8 @@ export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array,
 
 /**
  * Copia o brick `(lbx, lby, lbz)` do chunk para `out` a partir de `at`, na ordem do atlas.
- * Devolve o texel dele: vazio, uniforme, ou `TAG_MIXED` sem slot; com `TAG_WET` se tiver agua.
+ * Devolve o texel dele: vazio, uniforme, ou `TAG_MIXED` sem slot; com `TAG_WET` se tiver agua,
+ * e `TAG_NO_SOLID` se alem dela so houver ar.
  */
 export function readBrick(
   blocks: ArrayLike<number>, size: number,
@@ -99,6 +102,7 @@ export function readBrick(
   const first = blocks[base];
   let mixed = false;
   let anyWet = 0;
+  let anySolid = false;
   let w = at;
   for (let vz = 0; vz < BRICK; vz++) {
     for (let vy = 0; vy < BRICK; vy++) {
@@ -109,18 +113,19 @@ export function readBrick(
         const b = blocks[row + vx];
         if (b !== first) mixed = true;
         const id = b < 0 ? AIR_TEXEL : b > MAX_ATLAS_ID ? MAX_ATLAS_ID : b;
-        anyWet |= wet[id];
+        if (wet[id] !== 0) anyWet = 1;
+        else if (id !== AIR_TEXEL) anySolid = true;
         out[w++] = id;
       }
     }
   }
-  if (mixed) return anyWet ? TAG_MIXED | TAG_WET : TAG_MIXED;
+  if (mixed) return anyWet === 0 ? TAG_MIXED : anySolid ? TAG_MIXED | TAG_WET : TAG_MIXED | TAG_WET | TAG_NO_SOLID;
   return first < 0 ? TAG_EMPTY : uniformTag(Math.min(first, MAX_ATLAS_ID));
 }
 
 /** Texel de um brick inteiro do mesmo bloco. */
 export function uniformTag(id: number): number {
-  return (TAG_UNIFORM | (wetTable()[id] ? TAG_WET : 0) | id) >>> 0;
+  return (TAG_UNIFORM | (wetTable()[id] ? TAG_WET | TAG_NO_SOLID : 0) | id) >>> 0;
 }
 
 let wetIds: Uint8Array | null = null;

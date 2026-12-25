@@ -1,7 +1,8 @@
 import type { WebGLRenderer } from 'three';
 import { GpuTexture3D } from './GpuTexture3D';
 import {
-  AIR_TEXEL, BRICK, BRICK_VOXELS, MASK_WORDS, MAX_ATLAS_ID, REGION, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_WET,
+  AIR_TEXEL, BRICK, BRICK_VOXELS, MASK_WORDS, MAX_ATLAS_ID, REGION, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_NO_SOLID,
+  TAG_WET,
   packBricks, readBrick, uniformTag, writeBrickMask, type PackedBricks
 } from './brickFormat';
 
@@ -77,10 +78,10 @@ export class GlobalBrickMap {
   /** Espelho em CPU da indirecao: a GPU nao e legivel, e remover um chunk precisa ler. */
   private readonly grid: Uint32Array;
 
-  /** Espelho das regioes, dois `uint` por texel, e as que mudaram desde o ultimo envio. */
+  /** Espelho das regioes, quatro `uint` por texel (bricks com solido, bricks com agua), e as que mudaram desde o ultimo envio. */
   private readonly regionBits: Uint32Array;
   private readonly dirtyRegions = new Set<number>();
-  private readonly regionTexel = new Uint32Array(2);
+  private readonly regionTexel = new Uint32Array(4);
   private readonly maskStaging = new Uint32Array(MASK_WORDS);
 
   /** Pilha de slots livres do atlas. */
@@ -131,8 +132,8 @@ export class GlobalBrickMap {
     this.atlas = new GpuTexture3D(side * BRICK, side * BRICK, az * BRICK, 'R8UI');
 
     this.masks = new GpuTexture3D(side * 2, side * 2, az, 'RGBA32UI');
-    this.regions = new GpuTexture3D(this.nx / REGION, this.ny / REGION, this.nz / REGION, 'RG32UI');
-    this.regionBits = new Uint32Array(this.regions.width * this.regions.height * this.regions.depth * 2);
+    this.regions = new GpuTexture3D(this.nx / REGION, this.ny / REGION, this.nz / REGION, 'RGBA32UI');
+    this.regionBits = new Uint32Array(this.regions.width * this.regions.height * this.regions.depth * 4);
 
     const slots = side * side * az;
     this.freeSlots = new Int32Array(slots);
@@ -196,8 +197,8 @@ export class GlobalBrickMap {
   }
 
   /**
-   * Posicao do slot no atlas, em bricks, 10 bits em x e y e 9 em z: e assim que ele vai na indirecao, para
-   * o shader nao precisar de uma divisao inteira por fetch.
+   * Posicao do slot no atlas, em bricks, 10 bits em x e y e 8 em z: e assim que ele vai na
+   * indirecao, para o shader nao precisar de uma divisao inteira por fetch.
    */
   private slotCoords(slot: number): number {
     const x = slot % this.ax;
@@ -206,17 +207,23 @@ export class GlobalBrickMap {
     return (z << 20) | (y << 10) | x;
   }
 
-  /** Grava um brick no espelho e no bit da regiao dele. */
+  /** Grava um brick no espelho e nos dois bits da regiao dele: tem solido, tem agua. */
   private setGrid(bx: number, by: number, bz: number, value: number): void {
     this.grid[this.gridIndex(bx, by, bz)] = value;
     const wrapRegion = (b: number, n: number) => (((b % n) + n) % n) >> 2;
     const region = (wrapRegion(bz, this.nz) * this.regions.height + wrapRegion(by, this.ny)) *
       this.regions.width + wrapRegion(bx, this.nx);
     const bit = ((bz & 3) << 4) | ((by & 3) << 2) | (bx & 3);
-    const word = region * 2 + (bit >> 5);
+    this.setRegionBit(region, bit, value !== TAG_EMPTY && (value & TAG_NO_SOLID) === 0);
+    this.setRegionBit(region, 64 + bit, value !== TAG_EMPTY && (value & TAG_WET) !== 0);
+  }
+
+  private setRegionBit(region: number, bit: number, on: boolean): void {
+    const word = region * 4 + (bit >> 5);
     const before = this.regionBits[word];
-    const after = value === TAG_EMPTY ? before & ~(1 << (bit & 31)) : before | (1 << (bit & 31));
-    if (before === after >>> 0) return;
+    const mask = 1 << (bit & 31);
+    const after = (on ? before | mask : before & ~mask) >>> 0;
+    if (before === after) return;
     this.regionBits[word] = after;
     this.dirtyRegions.add(region);
   }
@@ -227,8 +234,7 @@ export class GlobalBrickMap {
     const { width, height } = this.regions;
     this.regions.bindForWrites();
     for (const region of this.dirtyRegions) {
-      this.regionTexel[0] = this.regionBits[region * 2];
-      this.regionTexel[1] = this.regionBits[region * 2 + 1];
+      for (let i = 0; i < 4; i++) this.regionTexel[i] = this.regionBits[region * 4 + i];
       this.regions.put(
         region % width, ((region / width) | 0) % height, (region / (width * height)) | 0,
         1, 1, 1, this.regionTexel
@@ -278,7 +284,7 @@ export class GlobalBrickMap {
           if ((tag & TAG_MIXED) !== 0) {
             const i = tag & SLOT_MASK;
             value = this.storeMixed(
-              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local, tag & TAG_WET);
+              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local, tag & (TAG_WET | TAG_NO_SOLID));
           } else {
             this.releaseSlot(slots, local);
           }
@@ -426,7 +432,7 @@ export class GlobalBrickMap {
     let value = readBrick(blocks, this.chunkSize, lbx, lby, lbz, this.brickStaging, 0);
     if ((value & TAG_MIXED) !== 0) {
       this.atlas.bindForWrites();
-      value = this.storeMixed(this.brickStaging, slots, local, value & TAG_WET);
+      value = this.storeMixed(this.brickStaging, slots, local, value & (TAG_WET | TAG_NO_SOLID));
       if (slots[local] >= 0) {
         writeBrickMask(this.brickStaging, 0, this.maskStaging, 0);
         this.masks.bindForWrites();

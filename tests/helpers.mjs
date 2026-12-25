@@ -67,21 +67,25 @@ export function gpuReader(renderer, map, isWet = () => false) {
     const [wx, wy, wz] = [mod(bx, map.nx), mod(by, map.ny), mod(bz, map.nz)];
     const cell = at(ind, wx, wy, wz);
     const bit = ((bz & 3) << 4) | ((by & 3) << 2) | (bx & 3);
-    const announced = (at(regions, wx >> 2, wy >> 2, wz >> 2, bit >> 5) >>> (bit & 31)) & 1;
-    if (announced !== (cell === 0 ? 0 : 1)) throw new Error(`regiao discorda do brick ${bx},${by},${bz}`);
+    const flag = (c) => (at(regions, wx >> 2, wy >> 2, wz >> 2, c + (bit >> 5)) >>> (bit & 31)) & 1;
+    const wet = (cell & 0x20000000) !== 0, noSolid = (cell & 0x10000000) !== 0;
+    if (flag(0) !== (cell === 0 || noSolid ? 0 : 1) ||
+        flag(2) !== (wet ? 1 : 0)) {
+      throw new Error(`regiao discorda do brick ${bx},${by},${bz}`);
+    }
     if (cell === 0) return -1;
-    const wet = (cell & 0x20000000) !== 0;
     if (cell >= 0x80000000) {
       if (wet !== isWet(cell & 0xff)) throw new Error('marca de agua errada num brick uniforme');
       return cell & 0xff;
     }
 
-    const [sx, sy, sz] = [cell & 1023, (cell >>> 10) & 1023, (cell >>> 20) & 511];
+    const [sx, sy, sz] = [cell & 1023, (cell >>> 10) & 1023, (cell >>> 20) & 255];
     const [vx, vy, vz] = [x & 7, y & 7, z & 7];
     const vbit = ((vz & 3) << 4) | ((vy & 3) << 2) | (vx & 3);
     const word = at(masks, sx * 2 + (vy >> 2), sy * 2 + (vz >> 2), sz, (vx >> 2) * 2 + (vbit >> 5));
     const solid = (word >>> (vbit & 31)) & 1;
     const id = at(atlas, sx * 8 + vx, sy * 8 + vy, sz * 8 + vz);
+    if (id !== 255 && !isWet(id) && noSolid) throw new Error(`solido escondido em ${x},${y},${z}`);
     if (isWet(id) && !wet) throw new Error(`agua num brick sem a marca, em ${x},${y},${z}`);
     if (solid !== (id === 255 || isWet(id) ? 0 : 1)) throw new Error(`mascara discorda do atlas em ${x},${y},${z}`);
     return id === 255 ? -1 : id;
