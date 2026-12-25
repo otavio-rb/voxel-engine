@@ -24,13 +24,13 @@ export const SURFACE_BLOCK_Y = 64;
 /**
  * Escala corporal do personagem.
  *
- * A altura sai de `1.8 * escala` metros (ver engine/player/Player.ts), entao 1.11 da
- * **2,0 m** -- 16 voxels de 12,5 cm.
+ * A altura sai de `1.8 * escala` metros (ver engine/player/Player.ts). Com 1, passo, pulo, olhos
+ * e gravidade sao os mesmos do jogo de blocos, em metros.
  *
  * Para experimentar sem recompilar, use o console do navegador:
  * `tinyVoxels.cmd('/scale', '0.9')`. Ver main.ts.
  */
-export const DEFAULT_PLAYER_SCALE = 1.11;
+export const DEFAULT_PLAYER_SCALE = 1;
 
 import { TinyBlockType } from './content/blocks';
 

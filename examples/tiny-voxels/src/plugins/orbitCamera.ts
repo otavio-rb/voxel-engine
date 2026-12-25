@@ -31,16 +31,16 @@ export class OrbitCameraPlugin implements EnginePlugin {
     /**
      * 2. TAMANHO DO PERSONAGEM & STEP ASSIST NATIVO DA ENGINE
      * Tamanho de gente, em metros: as portas, escadas e tuneis do mundo sao feitos para ele.
-     * - Step-assist: sobe degraus de até 0,4 m automaticamente.
+     * Passo e pulo ficam nos valores da engine, os mesmos do jogo de blocos.
+     * - Step-assist: sobe degraus de até 0,4 m automaticamente, e desce colado ao chao.
      */
     player.setDimensions({
       width: 0.5 * s,
       height: 1.8 * s,
-      eyeHeight: 1.66 * s
+      eyeHeight: 1.62 * s
     });
-    player.mv.JUMP_VELOCITY = 0.48 * s;
-    player.mv.WALK_SPEED = 0.12 * s;
     player.stepHeight = Math.round(0.4 * s);
+    player.body.followGround = true;
     player.flySpeed = 0.35 * s;
 
     // Nasce na margem de um lago, em chao livre, olhando para a agua.
@@ -82,6 +82,10 @@ export class OrbitCameraPlugin implements EnginePlugin {
       const k = key.toLowerCase();
       if (k === 'f') toggleGravity();
       if (k === 'g') toggleDebug();
+      if (k === 'v') {
+        player.viewBobbing = !player.viewBobbing;
+        ctx.emitToMain('tiny:notice', { text: `Balanço de passo: ${player.viewBobbing ? 'LIGADO' : 'DESLIGADO'}` });
+      }
     });
 
     ctx.onMessage<{ x: number; y: number; z: number }>('tiny:teleport', (pos) => {

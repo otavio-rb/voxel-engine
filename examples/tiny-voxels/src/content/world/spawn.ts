@@ -8,7 +8,7 @@ import { bridgeOver } from './buildings';
 import { eachCell } from './noise';
 import type { Plan } from './plan';
 
-const EYE = 1.66;
+const EYE = 1.62;
 
 export interface Spawn { x: number; y: number; z: number; yaw: number; pitch: number }
 
