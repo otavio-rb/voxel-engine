@@ -15,6 +15,8 @@ const PUBLISH_BUDGET_MS = 2.5;
 
 /** Teto por tick do envio de bricks editados. Uma explosao grande chega em alguns quadros. */
 const EDIT_BUDGET_MS = 1.5;
+/** Bricks por envio: cada lote liga cada textura uma vez so. */
+const BATCH = 16;
 
 export interface RaymarchChunksOptions {
   voxelsPerBlock: number;
@@ -65,6 +67,7 @@ export class RaymarchChunks implements ChunkRenderer {
    */
   private readonly publishQueue: LoadedChunk[] = [];
   private publishQueueSorted = true;
+  private readonly batch: number[] = [];
   /** Chunks com `editedBricks`, na ordem em que foram editados. */
   private readonly editedChunks = new Set<LoadedChunk>();
 
@@ -143,16 +146,25 @@ export class RaymarchChunks implements ChunkRenderer {
 
   /** Anota o brick de um voxel que acabou de mudar; `drainEdits` o leva as texturas. */
   public voxelChanged(chunk: LoadedChunk, _index: number, lx: number, ly: number, lz: number): void {
+    (chunk.editedSolids ??= new Set()).add(this.markBrick(chunk, lx, ly, lz));
+  }
+
+  public fluidChanged(chunk: LoadedChunk, lx: number, ly: number, lz: number): void {
+    this.markBrick(chunk, lx, ly, lz);
+  }
+
+  private markBrick(chunk: LoadedChunk, lx: number, ly: number, lz: number): number {
     const cb = this.brickMap.chunkBricks;
     const local = (((lz / BRICK) | 0) * cb + ((ly / BRICK) | 0)) * cb + ((lx / BRICK) | 0);
     (chunk.editedBricks ??= new Set()).add(local);
     this.editedChunks.add(chunk);
+    return local;
   }
 
   /** Para quem reescreve o chunk por dentro e nao sabe dizer onde mexeu. */
   public chunkRewritten(chunk: LoadedChunk): void {
-    const bricks = (chunk.editedBricks ??= new Set());
-    for (let i = 0; i < this.brickMap.chunkBricks ** 3; i++) bricks.add(i);
+    const bricks = (chunk.editedBricks ??= new Set()), solids = (chunk.editedSolids ??= new Set());
+    for (let i = 0; i < this.brickMap.chunkBricks ** 3; i++) { bricks.add(i); solids.add(i); }
     this.editedChunks.add(chunk);
   }
 
@@ -170,20 +182,27 @@ export class RaymarchChunks implements ChunkRenderer {
         this.editedChunks.delete(chunk);
         continue;
       }
-      if (!chunk.inBrickMap || bricks.size > brickMap.chunkBricks ** 3 / 2) {
+      const solids = chunk.editedSolids;
+      if (!chunk.inBrickMap || (solids?.size ?? 0) > brickMap.chunkBricks ** 3 / 2) {
         // Ainda nao publicado, ou quase todo mudado: sai mais barato inteiro. Um chunk que ainda
         // nao esta la espera a descarga pelo mesmo motivo de `tickArrivals`.
         if (chunk.inBrickMap || this.host.canPublish()) this.publishChunk(chunk);
       } else {
         const { startX, startY, startZ, blocks } = chunk.data;
-        const sent: number[] = [];
-        for (const brick of bricks) {
-          brickMap.uploadBrick(chunk.key, startX, startY, startZ, blocks, brick);
-          bricks.delete(brick);
-          sent.push(brick);
+        const lit: number[] = [];
+        while (bricks.size > 0) {
+          const batch = this.batch;
+          batch.length = 0;
+          for (const brick of bricks) {
+            batch.push(brick);
+            bricks.delete(brick);
+            if (batch.length === BATCH) break;
+          }
+          brickMap.uploadBricks(chunk.key, startX, startY, startZ, blocks, batch, solids);
+          if (solids) for (const brick of batch) if (solids.delete(brick)) lit.push(brick);
           if (performance.now() - start >= budgetMs) break;
         }
-        this.lightField.updateBricks(chunk.key, startX, startY, startZ, blocks, this.chunkSize, sent);
+        if (lit.length > 0) this.lightField.updateBricks(chunk.key, startX, startY, startZ, blocks, this.chunkSize, lit);
         if (bricks.size === 0) this.editedChunks.delete(chunk);
       }
       if (performance.now() - start >= budgetMs) return;
@@ -208,7 +227,7 @@ export class RaymarchChunks implements ChunkRenderer {
       return;
     }
     chunk.publishQueued = false;
-    chunk.editedBricks = undefined;
+    chunk.editedBricks = chunk.editedSolids = undefined;
     this.editedChunks.delete(chunk);
     const { bricks, clusterLights: lights } = chunk;
     chunk.bricks = undefined;
@@ -276,7 +295,7 @@ export class RaymarchChunks implements ChunkRenderer {
 
   public remove(chunk: LoadedChunk): void {
     chunk.publishQueued = false;
-    chunk.editedBricks = undefined;
+    chunk.editedBricks = chunk.editedSolids = undefined;
     this.editedChunks.delete(chunk);
     if (!chunk.inBrickMap) return;
     const { startX, startY, startZ } = chunk.data;

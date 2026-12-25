@@ -220,6 +220,7 @@ export default class ProceduralWorld extends Group {
   public fluidMode: FluidMode;
   /** Existe quando `createFluidWorker` foi dado e o mundo e desenhado por raymarch. */
   public readonly volumeFluids: VolumeFluids | null = null;
+  private readonly lookDirection = new Vector3();
 
   private lastPlayerChunkX = Infinity;
   private lastPlayerChunkY = Infinity;
@@ -789,9 +790,9 @@ export default class ProceduralWorld extends Group {
     }
   }
 
-  private updateVolumeFluids(): void {
+  private updateVolumeFluids(delta: number): void {
     const start = performance.now();
-    this.volumeFluids?.update(this.camera.position);
+    this.volumeFluids?.update(this.camera.position, this.camera.getWorldDirection(this.lookDirection), delta);
     this.profiler?.add('fluido:aplicar', performance.now() - start);
   }
 
@@ -884,7 +885,7 @@ export default class ProceduralWorld extends Group {
 
         // 4. Update Water Physics (Cellular Automata or Scalar Field)
         if (this.fluidMode === 'volume') {
-          this.updateVolumeFluids();
+          this.updateVolumeFluids(delta);
         } else if (this.fluidMode === 'cellular_automata') {
           this.fluidCA.update(delta);
         } else if (this.fluidMode === 'scalar') {

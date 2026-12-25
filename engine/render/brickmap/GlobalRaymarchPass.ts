@@ -479,6 +479,9 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec4 sum = vec4(0.0);
     vec2 self = here.xy * 2.0 - 1.0;
     int y = int(floor(at.y));
+    // Num trecho reto os quatro cantos tem a mesma direcao: o desenho de um serve para os outros.
+    vec2 drawn = vec2(9.0);
+    vec3 s = vec3(0.0);
     for (int i = 0; i < 4; i++) {
       vec2 o = vec2(float(i & 1), float(i >> 1));
       vec2 p = (corner + o + 0.5) * TILE - vec2(uBase.xz);
@@ -495,7 +498,7 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (dot(dir, dir) < 0.2) dir = self;
       if (dot(dir, dir) < 0.2) dir = vec2(0.7071);
       dir = normalize(dir);
-      vec3 s = streaks(world.xz, dir);
+      if (dot(abs(dir - drawn), vec2(1.0)) > 0.01) { s = streaks(world.xz, dir); drawn = dir; }
       float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
       sum.x += w * s.x;
       sum.yz += w * (dir * s.y + vec2(-dir.y, dir.x) * s.z);
@@ -534,12 +537,14 @@ const FRAGMENT_SHADER = /* glsl */ `
 
     // --- Correnteza e espuma, so nas celulas que o automato marcou como agua corrente ---
     float foam = 0.0;
+    bool falling = false;
     vec3 ripple = vec3(0.0);
     vec4 current = texelFetch(uPalette, ivec2(int(id), 1), 0);
     if (current.a > 0.0 && face >= 0) {
       vec3 inside = at - n * 0.53;
       if (current.a > 0.75 || face != 1) {
         foam = fallFoam(inside, face, max(current.b, 0.35));
+        falling = true;
       } else {
         // Um valor por voxel: a espuma anda pela agua no mesmo grao do resto do mundo.
         vec3 flow = flowAt(vec3(floor(inside.x) + 0.5, inside.y, floor(inside.z) + 0.5), current);
@@ -548,7 +553,8 @@ const FRAGMENT_SHADER = /* glsl */ `
       }
       // Longe, um fio de espuma e menor que o pixel: vira a media dele, em vez de cintilar.
       foam = mix(foam, max(current.b, 0.05) * 0.55, smoothstep(uFogNear * 0.7, uFogFar, tSurface));
-      float sun = occluded(at, uSunDirection, uSunShadowLength, 96) ? 0.0 : 1.0;
+      // O raio de sombra so serve para pintar a espuma: sem ela, nao sai.
+      float sun = foam > 0.03 && !occluded(at, uSunDirection, uSunShadowLength, 96) ? 1.0 : 0.0;
       vec3 white = vec3(0.90, 0.96, 1.0) *
         (uAmbientColor * mix(0.25, 0.8, open) + uSunColor * sun * (0.3 + 0.4 * max(dot(n, uSunDirection), 0.0))) * uDaylight;
       color = mix(color, max(white, vec3(uMinLight)), foam * 0.92);
@@ -562,7 +568,9 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (dot(mirror, n) < 0.02) mirror = reflect(rd, n);
       vec3 seen = skyAt(ro, mirror);
       float strength = fresnel * 0.7 * open;
-      if (uReflectLength > 0.0) {
+      // Agua que cai nao espelha nada: e fio e espuma. O reflexo dela seria o raio mais longo do pixel.
+      if (falling) strength *= 0.5;
+      else if (uReflectLength > 0.0) {
         strength = 0.14 + 0.8 * pow(1.0 - facing, 3.0);
         float t; ivec3 v; int axis; uint cell; int steps;
         if (trace(at, mirror, uReflectLength, 128, t, v, axis, cell, steps)) {
@@ -645,11 +653,13 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 shadowOrigin = worldHit + n * 0.03;
 
     vec3 lighting = vec3(0.0);
+    // Pedra atras de agua que cai: os fios tapam quase tudo, e ela nao gasta raio de sol nem de ceu.
+    bool veiled = water && texelFetch(uPalette, ivec2(int(waterId), 1), 0).a > 0.75;
 
     // --- Sol, com sombra tracada ---
     if (uDaylight > 0.01) {
       float ndl = max(dot(n, uSunDirection), 0.0);
-      if (ndl > 0.0 && !occluded(shadowOrigin, uSunDirection, uSunShadowLength, 96)) {
+      if (ndl > 0.0 && !veiled && !occluded(shadowOrigin, uSunDirection, uSunShadowLength, 96)) {
         lighting += uSunColor * ndl * uDaylight;
       }
     }
@@ -659,7 +669,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     // bate no teto e o ambiente cai para 'uMinLight', que e a escuridao de fundo da cena.
     vec3 skyDir = normalize(n + vec3(0.0, 1.6, 0.0));
     float skyVis = 0.0;
-    if (uSoftSky > 0.5) {
+    if (veiled) {
+      skyVis = 0.7;
+      lighting += uAmbientColor * 0.75 * uDaylight;
+    } else if (uSoftSky > 0.5) {
       // Dois raios inclinados e opostos em vez de um so para cima: debaixo de uma copa o ceu entra pelos lados; no fundo
       // de uma caverna, nao. O giro por voxel e pequeno: so desfaz a borda da penumbra.
       float turn = 0.6 + hash13(vec3(voxel + uBase) + 5.0) * 0.7;

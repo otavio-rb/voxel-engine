@@ -92,7 +92,9 @@ export class GlobalBrickMap {
   private readonly chunkSlots = new Map<string, Int32Array>();
 
   /** Buffers de staging reusados: zero alocacao por chunk no caminho quente. */
-  private readonly brickStaging = new Uint8Array(BRICK_VOXELS);
+  private editTexels = new Uint8Array(0);
+  private editTags = new Uint32Array(0);
+  private readonly editMasks: number[] = [];
   private readonly chunkIndirStaging: Uint32Array;
   private readonly uniformTags: PackedBricks;
   private readonly oneTexel = new Uint32Array(1);
@@ -409,54 +411,83 @@ export class GlobalBrickMap {
   }
 
   /**
-   * Republica UM brick depois de uma edicao. `local` e o indice dele no chunk, x mais rapido.
+   * Republica bricks de um chunk depois de uma edicao. `locals` sao os indices deles no chunk, x mais rapido.
    *
    * O caminho de edicao nao passa por `uploadChunk`: reclassificar os 64 bricks de um chunk a
-   * cada voxel pintado e 32.768 leituras para mudar uma. Aqui sao 512.
+   * cada voxel pintado e 32.768 leituras para mudar uma. Aqui sao 512 por brick.
+   *
+   * `solids`: os que mudaram em mais que fluido. A mascara so conta solidos, entao a dos outros nao
+   * sobe de novo; sem `solids`, nenhum mudou alem de fluido. Uma textura por vez, e nao um brick por
+   * vez: religar textura e o que mais custa quando uma queda muda cem bricks por passo.
    */
+  public uploadBricks(
+    key: string,
+    startX: number, startY: number, startZ: number,
+    blocks: ArrayLike<number>,
+    locals: readonly number[],
+    solids?: ReadonlySet<number>
+  ): void {
+    if (!this.isAttached || locals.length === 0) return;
+    const slots = this.chunkSlots.get(key);
+    if (!slots) return;
+
+    const cb = this.chunkBricks, n = locals.length;
+    if (this.editTexels.length < n * BRICK_VOXELS) {
+      this.editTexels = new Uint8Array(n * BRICK_VOXELS);
+      this.editTags = new Uint32Array(n);
+    }
+    const texels = this.editTexels, tags = this.editTags, masks = this.editMasks;
+    masks.length = 0;
+    let bound = false;
+    for (let k = 0; k < n; k++) {
+      const local = locals[k], at = k * BRICK_VOXELS;
+      const tag = readBrick(blocks, this.chunkSize, local % cb, ((local / cb) | 0) % cb, (local / (cb * cb)) | 0, texels, at);
+      tags[k] = tag;
+      if ((tag & TAG_MIXED) === 0) {
+        this.releaseSlot(slots, local);
+        continue;
+      }
+      if (!bound) { this.atlas.bindForWrites(); bound = true; }
+      const fresh = slots[local] < 0;
+      tags[k] = this.storeMixed(texels.subarray(at, at + BRICK_VOXELS), slots, local, tag & (TAG_WET | TAG_NO_SOLID));
+      if (slots[local] >= 0 && (fresh || solids?.has(local))) masks.push(k);
+    }
+    if (masks.length > 0) {
+      this.masks.bindForWrites();
+      for (const k of masks) {
+        writeBrickMask(texels, k * BRICK_VOXELS, this.maskStaging, 0);
+        this.putMask(slots[locals[k]], this.maskStaging);
+      }
+    }
+    if (this.slotsUsed > this.peakSlotsUsed) this.peakSlotsUsed = this.slotsUsed;
+
+    const bx0 = Math.floor(startX / BRICK), by0 = Math.floor(startY / BRICK), bz0 = Math.floor(startZ / BRICK);
+    bound = false;
+    for (let k = 0; k < n; k++) {
+      const local = locals[k];
+      const bx = bx0 + local % cb, by = by0 + ((local / cb) | 0) % cb, bz = bz0 + ((local / (cb * cb)) | 0);
+      if (this.grid[this.gridIndex(bx, by, bz)] === tags[k]) continue;
+      this.setGrid(bx, by, bz, tags[k]);
+      if (!bound) { this.indirection.bindForWrites(); bound = true; }
+      this.oneTexel[0] = tags[k];
+      this.indirection.put(
+        ((bx % this.nx) + this.nx) % this.nx,
+        ((by % this.ny) + this.ny) % this.ny,
+        ((bz % this.nz) + this.nz) % this.nz,
+        1, 1, 1, this.oneTexel
+      );
+    }
+    this.flushRegions();
+  }
+
+  /** Republica um brick em que qualquer coisa pode ter mudado. */
   public uploadBrick(
     key: string,
     startX: number, startY: number, startZ: number,
     blocks: ArrayLike<number>,
     local: number
   ): void {
-    if (!this.isAttached) return;
-    const slots = this.chunkSlots.get(key);
-    if (!slots) return;
-
-    const cb = this.chunkBricks;
-    const lbx = local % cb;
-    const lby = ((local / cb) | 0) % cb;
-    const lbz = (local / (cb * cb)) | 0;
-
-    let value = readBrick(blocks, this.chunkSize, lbx, lby, lbz, this.brickStaging, 0);
-    if ((value & TAG_MIXED) !== 0) {
-      this.atlas.bindForWrites();
-      value = this.storeMixed(this.brickStaging, slots, local, value & (TAG_WET | TAG_NO_SOLID));
-      if (slots[local] >= 0) {
-        writeBrickMask(this.brickStaging, 0, this.maskStaging, 0);
-        this.masks.bindForWrites();
-        this.putMask(slots[local], this.maskStaging);
-      }
-    } else {
-      this.releaseSlot(slots, local);
-    }
-    if (this.slotsUsed > this.peakSlotsUsed) this.peakSlotsUsed = this.slotsUsed;
-
-    const bx = Math.floor(startX / BRICK) + lbx;
-    const by = Math.floor(startY / BRICK) + lby;
-    const bz = Math.floor(startZ / BRICK) + lbz;
-    this.setGrid(bx, by, bz, value);
-
-    this.oneTexel[0] = value;
-    this.indirection.writeBox(
-      ((bx % this.nx) + this.nx) % this.nx,
-      ((by % this.ny) + this.ny) % this.ny,
-      ((bz % this.nz) + this.nz) % this.nz,
-      1, 1, 1,
-      this.oneTexel
-    );
-    this.flushRegions();
+    this.uploadBricks(key, startX, startY, startZ, blocks, [local], new Set([local]));
   }
 
   public dispose(): void {

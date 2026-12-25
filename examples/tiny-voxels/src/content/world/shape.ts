@@ -502,13 +502,19 @@ export class WorldShape {
     let water = inside && ground < pond!.level ? pond!.level : -Infinity;
 
     if (!inside && near.streams.length > 0) {
-      let best: Reach | null = null, bestE = Infinity, along = 0;
+      let best: Reach | null = null, bestE = Infinity, along = 0, bestBehind = false;
       const wobble = (value2(x / 0.6, z / 0.6, this.seed + 13) - 0.5) * 0.3;
       for (const g of near.streams) {
-        const dx = g.bx - g.ax, dz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz)));
+        const dx = g.bx - g.ax, dz = g.bz - g.az, raw = ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz), t = Math.max(0, Math.min(1, raw));
         const d = Math.hypot(x - g.ax - dx * t, z - g.az - dz * t) + wobble, e = d < g.half ? d / g.half : 1 + (d - g.half) / 0.9;
         // Onde dois riachos se tocam vale o mais baixo, senao um derrama no outro.
-        if (e < bestE - 1e-9 || (e < 1 && best && bestE < 1 && g.level < best.level)) { best = g; bestE = e; along = t; }
+        // Antes do comeco de um trecho que nasce de um degrau a agua ainda e a do trecho de cima: sem isso
+        // a ponta redonda dele viraria meio disco macico de agua caindo.
+        const behind = raw < 0 && g.from > g.level;
+        const wins = best && e < 1 && bestE < 1
+          ? (behind !== bestBehind ? bestBehind : e < bestE - 1e-9 || g.level < best.level)
+          : e < bestE - 1e-9;
+        if (wins) { best = g; bestE = e; along = t; bestBehind = behind; }
       }
       if (best && bestE < 1) {
         const length = Math.hypot(best.bx - best.ax, best.bz - best.az);
@@ -517,7 +523,8 @@ export class WorldShape {
         drop = fall ? best.level : -Infinity;
         // Quem alimenta o riacho e o lago de cima; encostado num lago, a agua dele basta.
         flow = shore < 1.14 ? FLOW_SOURCE : FLOW_RUN + (((Math.round(Math.atan2(best.bz - best.az, best.bx - best.ax) / (Math.PI / 4)) % 8) + 8) % 8);
-        ground = lip ? best.level - 0.05 : best.level - 0.12 - 0.26 * (1 - bestE * bestE);
+        // A soleira leva ao menos um voxel de agua ate a borda, no maior tamanho de voxel tambem.
+        ground = lip ? best.level - 0.1 : best.level - 0.12 - 0.26 * (1 - bestE * bestE);
         shore = 0.62 + 0.38 * bestE;
         rock = 0;
       } else if (best && bestE < 3 && shore > 1.2) {

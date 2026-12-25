@@ -35,7 +35,7 @@ export async function waterfalls(t) {
 
   /** O automato sobre o mundo `w`. Os bricks que ele pede chegam no passo seguinte; `limit` barra os de longe. */
   const simulate = (w) => {
-    const sim = new FluidVolume(), held = new Set(), stats = { sent: 0, steps: 0, ms: 0, worst: 0 };
+    const sim = new FluidVolume(), held = new Set(), late = [], gate = { open: true }, stats = { sent: 0, steps: 0, ms: 0, worst: 0 };
     const load = (bx, by, bz, wake) => {
       const key = `${bx},${by},${bz}`;
       if (held.has(key)) return;
@@ -58,7 +58,9 @@ export async function waterfalls(t) {
             if (w.at(x, y, z) !== id) w.put(x, y, z, id);
           }
         }
-        const need = sim.takeRequests();
+        late.push(...sim.takeRequests());
+        // `gate` fechado: os chunks em volta ainda nao carregaram.
+        const need = gate.open ? late.splice(0) : [];
         for (let i = 0; i < need.length; i += 3) load(need[i], need[i + 1], need[i + 2], false);
         const gone = stats.steps % 4 ? [] : sim.dropSleeping(4);
         for (let i = 0; i < gone.length; i += 3) held.delete(`${gone[i]},${gone[i + 1]},${gone[i + 2]}`);
@@ -70,7 +72,7 @@ export async function waterfalls(t) {
       sim.edit(x, y, z, id, id >= 0 && blockRegistry.isFluid(id) ? 255 : 0);
       for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) load((x + dx) >> 3, (y + dy) >> 3, (z + dz) >> 3, true);
     };
-    return { sim, load, step, edit, stats, held };
+    return { sim, load, step, edit, stats, held, gate };
   };
 
   /** Caixa em voxels que contem a cachoeira inteira, do olho d'agua ao lago. */

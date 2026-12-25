@@ -11,8 +11,10 @@ export type FluidRequest =
   | { type: 'pour'; at: Int32Array; on: boolean }
   | { type: 'clear'; epoch: number }
   | { type: 'run'; running: boolean }
-  /** O mundo aplicou um passo: o proximo ja pode vir. */
-  | { type: 'ack' };
+  /** Simula um passo a cada `every` da cadencia normal: para quando ninguem esta olhando. */
+  | { type: 'pace'; every: number }
+  /** O mundo aplicou um passo: o proximo ja pode vir. `spare` devolve os vetores dele. */
+  | { type: 'ack'; spare?: FluidBricks };
 
 /** Do worker para a thread do mundo: o que um passo mudou. */
 export interface FluidStepMessage {
@@ -57,6 +59,9 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
   let running = true;
   let steps = 0;
   let lastSeq = 0;
+  let every = 1;
+  let beats = 0;
+  const spares: FluidBricks[] = [];
 
   self.onmessage = ({ data }: MessageEvent<FluidRequest>) => {
     switch (data.type) {
@@ -91,20 +96,27 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
       case 'run':
         running = data.running;
         break;
+      case 'pace':
+        every = Math.max(1, data.every);
+        break;
       case 'ack':
         inFlight--;
+        if (data.spare && spares.length < MAX_IN_FLIGHT) spares.push(data.spare);
         break;
     }
   };
 
   setInterval(() => {
     if (!running || inFlight >= MAX_IN_FLIGHT) return;
-    if (sim.brickCount === 0) return;
+    // Sem recuperar atraso: passo que nao coube nao volta depois em rajada.
+    if (sim.brickCount === 0 || ++beats % every !== 0) return;
     const start = performance.now();
     sim.step();
     const stepMs = performance.now() - start;
 
-    const changes = sim.takeChanges();
+    const spare = spares.pop() ?? null;
+    const changes = sim.takeChanges(spare);
+    if (spare && changes !== spare && spares.length === 0) spares.push(spare);
     const need = Int32Array.from(sim.takeRequests());
     const dropped = Int32Array.from(++steps % DROP_EVERY === 0 ? sim.dropSleeping(DROP_EVERY) : []);
     // Sem novidade nao ha mensagem, a nao ser a que solta as edicoes ainda por confirmar.

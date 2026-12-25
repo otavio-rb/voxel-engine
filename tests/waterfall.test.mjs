@@ -104,6 +104,17 @@ test('dorme cheia, sai da memoria e acorda ja caindo', async (t) => {
   assert.equal(a.sim.pooled, 0);
 });
 
+test('a queda comeca mesmo que o chunk de baixo demore muito a carregar', async (t) => {
+  const k = await waterfalls(t), { a, lips } = awake(k, 31337, SMALL);
+  a.gate.open = false;
+  a.step(300);
+  for (const at of lips) assert.ok(a.sim.has(...at), 'a borda foi esquecida enquanto esperava');
+  a.gate.open = true;
+  a.step(120);
+  assert.ok(a.sim.airborne > 1000 * FULL, 'nao comecou a cair');
+  assert.equal(a.sim.pooled, 0);
+});
+
 test('tampar o riacho apaga a queda, e abrir traz ela de volta', async (t) => {
   const k = await waterfalls(t), { w, f, a } = awake(k, 31337, SMALL), top = Math.ceil(f.high * SMALL), saved = [];
   a.step(120);

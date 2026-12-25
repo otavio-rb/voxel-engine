@@ -65,6 +65,8 @@ export interface FluidBricks {
   at: Int32Array;
   ids: Int16Array;
   levels: Uint8Array;
+  /** Quantos bricks valem, se os vetores forem maiores que isso. */
+  count?: number;
 }
 
 /** Uma reacao entre dois fluidos, para quem desenha o vapor. */
@@ -774,12 +776,13 @@ export class FluidVolume {
   // --- Saida ----------------------------------------------------------------
 
   /**
-   * Os bricks que mudaram desde a ultima chamada, inteiros. `null` se nenhum.
+   * Os bricks que mudaram desde a ultima chamada, inteiros. `null` se nenhum. `spare`: uma entrega
+   * antiga, ja usada, para escrever por cima em vez de alocar.
    *
    * No meio de uma queda cada celula se esvazia e se enche no mesmo passo: a agua andou, e o brick
    * ficou como estava. Esse nao sai daqui.
    */
-  public takeChanges(): FluidBricks | null {
+  public takeChanges(spare?: FluidBricks | null): FluidBricks | null {
     for (const brick of this.changed) {
       const { ids, levels, sentIds, sentLevels } = brick;
       let same = true;
@@ -789,12 +792,18 @@ export class FluidVolume {
     }
     const n = this.changed.size;
     if (n === 0) return null;
-    const out: FluidBricks = {
-      at: new Int32Array(n * 3), ids: new Int16Array(n * FLUID_CELLS), levels: new Uint8Array(n * FLUID_CELLS)
+    const fits = !!spare && spare.at.length >= n * 3;
+    // Folga na hora de crescer: a quantidade oscila de um passo para o outro.
+    const room = fits ? 0 : spare === undefined ? n : Math.ceil(n * 1.25);
+    const out: FluidBricks = fits ? spare! : {
+      at: new Int32Array(room * 3), ids: new Int16Array(room * FLUID_CELLS), levels: new Uint8Array(room * FLUID_CELLS)
     };
+    out.count = n;
     let k = 0;
     for (const brick of this.changed) {
-      out.at.set([brick.bx, brick.by, brick.bz], k * 3);
+      out.at[k * 3] = brick.bx;
+      out.at[k * 3 + 1] = brick.by;
+      out.at[k * 3 + 2] = brick.bz;
       out.ids.set(brick.ids, k * FLUID_CELLS);
       out.levels.set(brick.levels, k * FLUID_CELLS);
       k++;
@@ -831,7 +840,8 @@ export class FluidVolume {
   public dropSleeping(steps = 1): number[] {
     const out: number[] = [];
     for (const brick of this.bricks.values()) {
-      if (this.active.has(brick)) continue;
+      // Borda acordada que parou so espera o chunk de baixo chegar: esquecida, a queda nunca comecaria.
+      if (this.active.has(brick) || (!brick.resting && brick.springs.some(i => this.kinds[brick.ids[i]] === FALL))) continue;
       brick.idle += steps;
       if (brick.idle < DROP_STEPS || this.changed.has(brick)) continue;
       out.push(brick.bx, brick.by, brick.bz);
