@@ -553,6 +553,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       if (ctx.started) {
         player?.render(alpha * (1000 / targetTps), frameDeltaMs);
         interaction?.update(frameDeltaMs);
+        world.renderFluids(frameDeltaMs);
         ctx.emit<RenderEvent>('render', { alpha, frameDeltaMs });
       }
       // O shadow map e desenhado antes da cena (o terreno amostra a matriz deste quadro) e

@@ -7,8 +7,18 @@ import type { ChunkStore, LoadedChunk } from './ChunkStore';
 
 /** Teto por tick para aplicar no mundo o que a simulacao mudou. */
 const APPLY_BUDGET_MS = 1;
+/** Um passo se espalha pelos quadros deste intervalo, em ms, em vez de cair inteiro num so. Menor que um passo. */
+const SPREAD_MS = 34;
+/** Bricks por tick, no minimo: abaixo disso espalhar nao compra nada. */
+const MIN_BRICKS = 16;
+/** Com as quedas todas fora da vista, a simulacao anda a um passo destes. */
+const IDLE_PACE = 5;
+/** Depois de uma edicao a cadencia fica cheia por este tempo, olhando ou nao. */
+const EDIT_HOLD_MS = 15000;
 /** Particulas de vapor por passo: uma frente de lava reage em centenas de celulas de uma vez. */
 const MAX_PARTICLES = 24;
+/** Ate esta distancia do observador, em metros, as quedas soltam agua. Mais longe, dormem. */
+const POUR_RANGE = 24;
 
 /** Celula do mundo num numero exato: 20 bits em x e z, 13 em y. */
 function cellKey(x: number, y: number, z: number): number {
@@ -47,6 +57,16 @@ export class VolumeFluids {
   private loadWake: number[] = [];
   private readonly loading = new Set<number>();
 
+  /** Bricks com borda que solta agua, por chunk, e se estao soltando. */
+  private readonly pours = new Map<string, { x: number; y: number; z: number; bricks: number[]; on: boolean }>();
+  private updates = 0;
+  private pace = 1;
+  private lastEdit = -Infinity;
+  /** Bricks que ainda cabem neste tick. */
+  private allowance = 0;
+
+  private readonly unlitIds: boolean[] = [];
+
   public particles: VoxelParticles | null = null;
   /** Do ultimo passo: bricks se mexendo, bricks na memoria do worker e duracao em ms. */
   public readonly stats = { activeBricks: 0, bricks: 0, stepMs: 0 };
@@ -54,7 +74,9 @@ export class VolumeFluids {
   constructor(
     private readonly store: ChunkStore,
     private readonly renderer: ChunkRenderer,
-    createWorker: () => Worker
+    createWorker: () => Worker,
+    /** Voxels por metro: o alcance das quedas e o tamanho dos respingos sao em metros. */
+    private readonly voxelsPerBlock = 1
   ) {
     this.worker = createWorker();
     this.worker.onmessage = ({ data }: MessageEvent<FluidStepMessage>) => {
@@ -68,15 +90,34 @@ export class VolumeFluids {
   }
 
   /** Uma vez por tick: aplica o que chegou, dentro do orcamento, e envia o que mudou. */
-  public update(): void {
+  public update(viewer?: { x: number; y: number; z: number }, look?: { x: number; y: number; z: number }, deltaMs = 16): void {
     const start = performance.now();
+    if (viewer && this.updates++ % 8 === 0) {
+      if (this.pours.size > 0) this.updatePours(viewer);
+      this.updatePace(viewer, look, start);
+    }
+    if (deltaMs > 0) this.flow(deltaMs);
+    this.sendEdits();
+    this.sendLoads();
+  }
+
+  /**
+   * Leva ao mundo a parte deste quadro do que a simulacao mudou. Quem desenha acima da taxa do
+   * mundo chama isto a cada quadro, e `update` com `deltaMs` 0: pelo tique, a 180 quadros por
+   * segundo, a agua de tres quadros cairia num so.
+   */
+  public flow(deltaMs: number): void {
+    if (this.inbox.length === 0) return;
+    const start = performance.now();
+    // Dois passos na fila andam no dobro do ritmo, sem despejar o atraso num quadro.
+    let count = 0;
+    for (const { changes } of this.inbox) count += changes?.count ?? 0;
+    this.allowance = Math.max(MIN_BRICKS, Math.ceil(count * deltaMs / SPREAD_MS));
     while (this.inbox.length > 0) {
       if (!this.applyStep(this.inbox[0], start)) break;
       this.inbox.shift();
       this.cursor = 0;
     }
-    this.sendEdits();
-    this.sendLoads();
   }
 
   /** O relogio do mundo parou ou voltou. */
@@ -97,6 +138,7 @@ export class VolumeFluids {
     this.loadAt = [];
     this.loadWake = [];
     this.loading.clear();
+    this.pours.clear();
     this.post({ type: 'clear', epoch: this.epoch });
   }
 
@@ -105,6 +147,7 @@ export class VolumeFluids {
   /** Um voxel foi editado por alguem que nao e a simulacao. O valor e lido no proximo envio. */
   public voxelEdited(x: number, y: number, z: number): void {
     this.pending.set(cellKey(x, y, z), this.seq + 1);
+    this.lastEdit = performance.now();
     this.edits.push(x, y, z);
   }
 
@@ -119,11 +162,56 @@ export class VolumeFluids {
     const { startX, startY, startZ } = chunk.data;
     for (const i of springs) {
       const x = startX + (i % s), y = startY + ((i / (s * s)) | 0), z = startZ + (((i / s) | 0) % s);
-      this.queueLoad(x >> 3, y >> 3, z >> 3, true);
+      if (blockRegistry.isSpring(chunk.data.blocks[i])) { this.queueLoad(x >> 3, y >> 3, z >> 3, true); continue; }
+      let pour = this.pours.get(chunk.key);
+      if (!pour) this.pours.set(chunk.key, pour = { x: startX + s / 2, y: startY + s / 2, z: startZ + s / 2, bricks: [], on: false });
+      const b = pour.bricks;
+      let known = false;
+      for (let k = 0; k < b.length && !known; k += 3) known = b[k] === x >> 3 && b[k + 1] === y >> 3 && b[k + 2] === z >> 3;
+      if (!known) b.push(x >> 3, y >> 3, z >> 3);
     }
   }
 
+  /**
+   * Acorda as quedas de perto e adormece as de longe, com folga entre as duas distancias. A que
+   * dorme so deixa de soltar agua: o miolo dela continua cheio, entao volta sem se encher de novo.
+   */
+  private updatePours(viewer: { x: number; y: number; z: number }): void {
+    for (const pour of this.pours.values()) {
+      const far = Math.hypot(pour.x - viewer.x, pour.y - viewer.y, pour.z - viewer.z);
+      const on = far < POUR_RANGE * this.voxelsPerBlock * (pour.on ? 1.15 : 1);
+      if (on === pour.on) continue;
+      pour.on = on;
+      const held: number[] = [], b = pour.bricks;
+      for (let k = 0; k < b.length; k += 3) {
+        if (this.held.has(brickKey(b[k], b[k + 1], b[k + 2]))) held.push(b[k], b[k + 1], b[k + 2]);
+        else if (on) this.queueLoad(b[k], b[k + 1], b[k + 2], true);
+      }
+      if (held.length > 0) this.post({ type: 'pour', at: Int32Array.from(held), on });
+    }
+  }
+
+  /**
+   * Ninguem esta olhando para queda nenhuma, e ninguem mexeu na agua ha pouco: a simulacao anda
+   * devagar. Virar a camera traz a cadencia cheia de volta em poucos quadros, com a queda cheia.
+   */
+  private updatePace(viewer: { x: number; y: number; z: number }, look: { x: number; y: number; z: number } | undefined, now: number): void {
+    let watched = !look || this.pours.size === 0 || now - this.lastEdit < EDIT_HOLD_MS;
+    for (const pour of this.pours.values()) {
+      if (watched) break;
+      if (!pour.on) continue;
+      const dx = pour.x - viewer.x, dy = pour.y - viewer.y, dz = pour.z - viewer.z, far = Math.hypot(dx, dy, dz);
+      // Perto, a queda ocupa um angulo maior que o da borda dela.
+      watched = far < 8 * this.voxelsPerBlock || dx * look!.x + dy * look!.y + dz * look!.z > far * 0.2;
+    }
+    const pace = watched ? 1 : IDLE_PACE;
+    if (pace === this.pace) return;
+    this.pace = pace;
+    this.post({ type: 'pace', every: pace });
+  }
+
   public chunkRemoved(chunk: LoadedChunk): void {
+    this.pours.delete(chunk.key);
     const { startX, startY, startZ } = chunk.data;
     const n = this.store.chunkSize / FLUID_BRICK;
     const gone: number[] = [];
@@ -281,10 +369,10 @@ export class VolumeFluids {
       for (const [key, seq] of this.pending) if (seq <= step.seq) this.pending.delete(key);
     }
     if (changes) {
-      const count = changes.at.length / 3;
+      const count = changes.count ?? changes.at.length / 3;
       while (this.cursor < count) {
         this.applyBrick(changes.at, changes.ids, changes.levels, this.cursor++);
-        if (performance.now() - start >= APPLY_BUDGET_MS && this.cursor < count) return false;
+        if (this.cursor < count && (--this.allowance <= 0 || performance.now() - start >= APPLY_BUDGET_MS)) return false;
       }
       this.renderer.editsDone();
     }
@@ -298,10 +386,12 @@ export class VolumeFluids {
       this.queueLoad(step.need[i], step.need[i + 1], step.need[i + 2], false);
     }
     this.emitReactions(step);
+    this.emitSplashes(step.impacts);
     this.stats.activeBricks = step.activeBricks;
     this.stats.bricks = step.bricks;
     this.stats.stepMs = step.stepMs;
-    this.post({ type: 'ack' });
+    if (changes) this.post({ type: 'ack', spare: changes }, [changes.at.buffer, changes.ids.buffer, changes.levels.buffer] as ArrayBuffer[]);
+    else this.post({ type: 'ack' });
     return true;
   }
 
@@ -328,7 +418,8 @@ export class VolumeFluids {
     const lx0 = x0 - chunk.data.startX, ly0 = y0 - chunk.data.startY, lz0 = z0 - chunk.data.startZ;
     const base = (ly0 * s + lz0) * s + lx0;
     const o = k * FLUID_CELLS;
-    let changed = false;
+    let changed = false, moved = false;
+    const plain = !!this.renderer.fluidChanged;
     for (let i = 0; i < FLUID_CELLS; i++) {
       const x = i & 7, y = i >> 6, z = (i >> 3) & 7;
       const j = base + (y * s + z) * s + x;
@@ -340,10 +431,36 @@ export class VolumeFluids {
       if (before === id && !blockRegistry.isFluid(id)) continue;
       if (this.pending.size > 0 && this.pending.has(cellKey(x0 + x, y0 + y, z0 + z))) continue;
       this.store.write(chunk, lx0 + x, ly0 + y, lz0 + z, id, level);
-      if (before !== id) this.renderer.voxelChanged(chunk, j, lx0 + x, ly0 + y, lz0 + z);
       changed = true;
+      if (before === id) continue;
+      if (plain && this.unlit(before) && this.unlit(id)) { moved = true; continue; }
+      this.renderer.voxelChanged(chunk, j, lx0 + x, ly0 + y, lz0 + z);
     }
+    if (moved) this.renderer.fluidChanged!(chunk, lx0, ly0, lz0);
     if (changed) this.renderer.rebuild(chunk);
+  }
+
+  /** Gotas que pulam de onde a queda bate, e uma poeira fina que sobe devagar. */
+  private emitSplashes(at: readonly number[]): void {
+    if (!this.particles) return;
+    const m = this.voxelsPerBlock, spread = () => Math.random() - 0.5;
+    for (let i = 0; i < at.length; i += 3) {
+      const position = { x: at[i] + 0.5, y: at[i + 1] + 1, z: at[i + 2] + 0.5 };
+      const mist = i < 6;
+      this.particles.emit({
+        position, color: 0xFFFFFF, collide: false,
+        velocity: mist
+          ? { x: spread() * 0.05 * m, y: (0.015 + Math.random() * 0.03) * m, z: spread() * 0.05 * m }
+          : { x: spread() * 0.09 * m, y: (0.06 + Math.random() * 0.09) * m, z: spread() * 0.09 * m },
+        size: (mist ? 0.024 : 0.04) * m, lifetime: mist ? 34 : 14, gravity: (mist ? 0.0004 : 0.0123 * 0.9) * m, drag: mist ? 0.95 : 0.99
+      });
+    }
+  }
+
+  /** Ar, ou fluido que nao emite luz nem a barra. */
+  private unlit(id: number): boolean {
+    if (id < 0) return true;
+    return this.unlitIds[id] ??= blockRegistry.isFluid(id) && !blockRegistry.isOpaque(id) && blockRegistry.getLightEmission(id) === 0;
   }
 
   private emitReactions({ reactions }: FluidStepMessage): void {

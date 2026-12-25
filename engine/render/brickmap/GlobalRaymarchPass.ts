@@ -26,9 +26,12 @@ import { SKY_DOME_RADIUS, SKY_GRADIENT_GLSL } from '../../world/Sky';
  *
  * A emissao vai no alpha porque o shader precisa dela no mesmo fetch da cor -- um voxel de
  * cristal precisa brilhar sozinho, alem de iluminar os vizinhos pela lista de luzes.
+ *
+ * A segunda linha e a agua corrente: RG e a direcao no plano (0,5 = parada), B a espuma e A o papel,
+ * 0 em tudo o que nao corre.
  */
 export function createPaletteTexture(): DataTexture {
-  const data = new Uint8Array(256 * 4);
+  const data = new Uint8Array(256 * 2 * 4);
   const color = new Color();
   for (const block of blockRegistry.getAll()) {
     if (block.id < 0 || block.id > 255) continue;
@@ -38,8 +41,15 @@ export function createPaletteTexture(): DataTexture {
     data[o + 1] = Math.round(color.g * 255);
     data[o + 2] = Math.round(color.b * 255);
     data[o + 3] = Math.round((blockRegistry.getLightEmission(block.id) / 15) * 255);
+    const current = blockRegistry.getFluidCurrent(block.id);
+    if (!current || current.role === 'still') continue;
+    const turn = ((current.heading ?? 0) * Math.PI) / 4, runs = current.role === 'run' ? 1 : 0, f = o + 1024;
+    data[f] = Math.round(127.5 + 127.5 * Math.cos(turn) * runs);
+    data[f + 1] = Math.round(127.5 + 127.5 * Math.sin(turn) * runs);
+    data[f + 2] = Math.round((current.foam ?? 0) * 255);
+    data[f + 3] = current.role === 'drop' || current.role === 'fall' ? 255 : 128;
   }
-  const texture = new DataTexture(data, 256, 1, RGBAFormat, UnsignedByteType);
+  const texture = new DataTexture(data, 256, 2, RGBAFormat, UnsignedByteType);
   texture.minFilter = NearestFilter;
   texture.magFilter = NearestFilter;
   texture.generateMipmaps = false;
@@ -141,6 +151,9 @@ const FRAGMENT_SHADER = /* glsl */ `
   /** Alcance do reflexo tracado na agua, em voxels; 0 reflete so o ceu. */
   uniform float uReflectLength;
   uniform float uLightGain;
+  /** Segundos, dando a volta em FLOW_LOOP: todo desenho que corre se repete nesse tempo, sem emenda. */
+  uniform float uFlowTime;
+  uniform float uVoxelsPerBlock;
 
   ${SKY_GRADIENT_GLSL}
 
@@ -421,6 +434,92 @@ const FRAGMENT_SHADER = /* glsl */ `
       : uSkyColor;
   }
 
+  // --- Agua corrente ---
+
+  /** Sorteio de 0 a 1 por celula inteira; 'y' da a volta a cada 256, para o tempo poder dar a volta. */
+  float cellNoise(ivec2 p) {
+    uint h = uint(p.x) * 374761393u ^ uint(p.y & 255) * 668265263u;
+    h = (h ^ (h >> 13)) * 1103515245u;
+    return float((h ^ (h >> 16)) & 0xFFFFu) / 65535.0;
+  }
+
+  float flowNoise(vec2 p) {
+    ivec2 i = ivec2(floor(p));
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(cellNoise(i), cellNoise(i + ivec2(1, 0)), f.x),
+               mix(cellNoise(i + ivec2(0, 1)), cellNoise(i + ivec2(1, 1)), f.x), f.y);
+  }
+
+  /**
+   * Desenho da superficie que corre na direcao 'dir': x e a espuma em fios, y e z a ondulacao.
+   * O ruido e preso a agua e anda com ela. As velocidades sao multiplas de 1/4 de celula por segundo,
+   * que e o que fecha a volta do relogio.
+   */
+  vec3 streaks(vec2 at, vec2 dir) {
+    float along = dot(at, dir) / uVoxelsPerBlock, across = dot(at, vec2(-dir.y, dir.x)) / uVoxelsPerBlock;
+    float a = flowNoise(vec2(across / 0.11, along / 0.36 - uFlowTime * 2.5));
+    float b = flowNoise(vec2(across / 0.055 + 31.0, along / 0.16 - uFlowTime * 5.25));
+    float c = flowNoise(vec2(across / 0.3 + 9.0, along / 0.5 - uFlowTime * 1.5));
+    return vec3(a * 0.45 + b * 0.25 + c * 0.3, a - 0.5, b - 0.5);
+  }
+
+  /**
+   * O que a corrente faz na superficie em 'at': espuma em x, inclinacao da onda no plano em yz.
+   *
+   * A direcao vem do automato, uma por voxel, e muda de um para o outro em saltos de 45 graus. Para
+   * a mudanca nao aparecer como uma emenda, o desenho e feito nas direcoes dos quatro cantos em
+   * volta e misturado entre eles.
+   */
+  vec3 flowAt(vec3 at, vec4 here) {
+    float TILE = max(5.0, floor(uVoxelsPerBlock * 0.32));
+    vec3 world = at + vec3(uBase);
+    vec2 g = world.xz / TILE - 0.5, corner = floor(g), f = g - corner;
+    f = f * f * (3.0 - 2.0 * f);
+    vec4 sum = vec4(0.0);
+    vec2 self = here.xy * 2.0 - 1.0;
+    int y = int(floor(at.y));
+    // Num trecho reto os quatro cantos tem a mesma direcao: o desenho de um serve para os outros.
+    vec2 drawn = vec2(9.0);
+    vec3 s = vec3(0.0);
+    for (int i = 0; i < 4; i++) {
+      vec2 o = vec2(float(i & 1), float(i >> 1));
+      vec2 p = (corner + o + 0.5) * TILE - vec2(uBase.xz);
+      ivec3 v = ivec3(int(floor(p.x)), y, int(floor(p.y)));
+      vec4 there = here;
+      if (!outside(v >> 5)) {
+        uint cell = brickCell(v >> 3);
+        if ((cell & TAG_WET) != 0u) {
+          vec4 found = texelFetch(uPalette, ivec2(int(idAt(cell, v)), 1), 0);
+          if (found.a > 0.0) there = found;
+        }
+      }
+      vec2 dir = there.xy * 2.0 - 1.0;
+      if (dot(dir, dir) < 0.2) dir = self;
+      if (dot(dir, dir) < 0.2) dir = vec2(0.7071);
+      dir = normalize(dir);
+      if (dot(abs(dir - drawn), vec2(1.0)) > 0.01) { s = streaks(world.xz, dir); drawn = dir; }
+      float w = (o.x > 0.5 ? f.x : 1.0 - f.x) * (o.y > 0.5 ? f.y : 1.0 - f.y);
+      sum.x += w * s.x;
+      sum.yz += w * (dir * s.y + vec2(-dir.y, dir.x) * s.z);
+      sum.w += w * there.b;
+    }
+    // Espuma alta cobre quase tudo; baixa, so os fios mais fortes. O corte vem depois da mistura: a
+    // beira da espuma sai rasgada pelo proprio ruido, e nao em degrade nem em linha reta.
+    float foam = smoothstep(0.80 - 0.50 * sum.w, 0.95 - 0.27 * sum.w, sum.x) * (0.35 + 0.6 * sum.w);
+    return vec3(foam, sum.yz);
+  }
+
+  /** Espuma de uma face que cai: fios verticais descendo a 4 voxels por passo do automato, 25 passos por segundo. */
+  float fallFoam(vec3 at, int face, float foam) {
+    vec3 world = floor(at) + vec3(uBase) + 0.5;
+    float a = face == 0 ? world.z : face == 2 ? world.x : world.x + world.z, y = world.y;
+    float fine = flowNoise(vec2(a / 1.6, y / 12.5 + uFlowTime * 8.0));
+    float broad = flowNoise(vec2(a / 5.0 + 17.0, y / 25.0 + uFlowTime * 4.0));
+    float slow = flowNoise(vec2(a / 9.0 + 5.0, y / 50.0 + uFlowTime * 2.0));
+    return clamp(0.12 + foam * (0.25 + 0.75 * smoothstep(0.25, 0.72, fine * 0.45 + broad * 0.35 + slow * 0.2)), 0.0, 1.0);
+  }
+
   /** Agua por cima do que o raio viu atras dela: o fundo some com a profundidade (Beer-Lambert). */
   vec3 throughWater(vec3 behind, vec3 ro, vec3 rd, float tSurface, int face, float depth, uint id) {
     vec3 tint = texelFetch(uPalette, ivec2(int(id), 0), 0).rgb;
@@ -436,14 +535,42 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 clear = clamp((exp(-rate * uWaterDensity * depth) - rest) / (1.0 - rest), 0.0, 1.0);
     vec3 color = mix(body, behind, clear);
 
+    // --- Correnteza e espuma, so nas celulas que o automato marcou como agua corrente ---
+    float foam = 0.0;
+    bool falling = false;
+    vec3 ripple = vec3(0.0);
+    vec4 current = texelFetch(uPalette, ivec2(int(id), 1), 0);
+    if (current.a > 0.0 && face >= 0) {
+      vec3 inside = at - n * 0.53;
+      if (current.a > 0.75 || face != 1) {
+        foam = fallFoam(inside, face, max(current.b, 0.35));
+        falling = true;
+      } else {
+        // Um valor por voxel: a espuma anda pela agua no mesmo grao do resto do mundo.
+        vec3 flow = flowAt(vec3(floor(inside.x) + 0.5, inside.y, floor(inside.z) + 0.5), current);
+        foam = flow.x;
+        ripple = vec3(flow.y, 0.0, flow.z) * 0.22;
+      }
+      // Longe, um fio de espuma e menor que o pixel: vira a media dele, em vez de cintilar.
+      foam = mix(foam, max(current.b, 0.05) * 0.55, smoothstep(uFogNear * 0.7, uFogFar, tSurface));
+      // O raio de sombra so serve para pintar a espuma: sem ela, nao sai.
+      float sun = foam > 0.03 && !occluded(at, uSunDirection, uSunShadowLength, 96) ? 1.0 : 0.0;
+      vec3 white = vec3(0.90, 0.96, 1.0) *
+        (uAmbientColor * mix(0.25, 0.8, open) + uSunColor * sun * (0.3 + 0.4 * max(dot(n, uSunDirection), 0.0))) * uDaylight;
+      color = mix(color, max(white, vec3(uMinLight)), foam * 0.92);
+    }
+
     // Superficie: reflexo do mundo ou do ceu, mais forte de raspao. Nascida dentro d'agua, a camera nao a ve.
     if (face >= 0) {
       float facing = clamp(dot(-rd, n), 0.0, 1.0);
       float fresnel = 0.06 + 0.94 * pow(1.0 - facing, 5.0);
-      vec3 mirror = reflect(rd, n);
+      vec3 mirror = reflect(rd, normalize(n + ripple));
+      if (dot(mirror, n) < 0.02) mirror = reflect(rd, n);
       vec3 seen = skyAt(ro, mirror);
       float strength = fresnel * 0.7 * open;
-      if (uReflectLength > 0.0) {
+      // Agua que cai nao espelha nada: e fio e espuma. O reflexo dela seria o raio mais longo do pixel.
+      if (falling) strength *= 0.5;
+      else if (uReflectLength > 0.0) {
         strength = 0.14 + 0.8 * pow(1.0 - facing, 3.0);
         float t; ivec3 v; int axis; uint cell; int steps;
         if (trace(at, mirror, uReflectLength, 128, t, v, axis, cell, steps)) {
@@ -457,7 +584,7 @@ const FRAGMENT_SHADER = /* glsl */ `
           seen *= max(open, 0.1);
         }
       }
-      color = mix(color, seen, strength);
+      color = mix(color, seen, strength * (1.0 - foam));
     }
     return mix(color, skyAt(ro, rd), smoothstep(uFogNear, uFogFar, tSurface));
   }
@@ -526,11 +653,13 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 shadowOrigin = worldHit + n * 0.03;
 
     vec3 lighting = vec3(0.0);
+    // Pedra atras de agua que cai: os fios tapam quase tudo, e ela nao gasta raio de sol nem de ceu.
+    bool veiled = water && texelFetch(uPalette, ivec2(int(waterId), 1), 0).a > 0.75;
 
     // --- Sol, com sombra tracada ---
     if (uDaylight > 0.01) {
       float ndl = max(dot(n, uSunDirection), 0.0);
-      if (ndl > 0.0 && !occluded(shadowOrigin, uSunDirection, uSunShadowLength, 96)) {
+      if (ndl > 0.0 && !veiled && !occluded(shadowOrigin, uSunDirection, uSunShadowLength, 96)) {
         lighting += uSunColor * ndl * uDaylight;
       }
     }
@@ -540,7 +669,10 @@ const FRAGMENT_SHADER = /* glsl */ `
     // bate no teto e o ambiente cai para 'uMinLight', que e a escuridao de fundo da cena.
     vec3 skyDir = normalize(n + vec3(0.0, 1.6, 0.0));
     float skyVis = 0.0;
-    if (uSoftSky > 0.5) {
+    if (veiled) {
+      skyVis = 0.7;
+      lighting += uAmbientColor * 0.75 * uDaylight;
+    } else if (uSoftSky > 0.5) {
       // Dois raios inclinados e opostos em vez de um so para cima: debaixo de uma copa o ceu entra pelos lados; no fundo
       // de uma caverna, nao. O giro por voxel e pequeno: so desfaz a borda da penumbra.
       float turn = 0.6 + hash13(vec3(voxel + uBase) + 5.0) * 0.7;
@@ -627,6 +759,9 @@ const FRAGMENT_SHADER = /* glsl */ `
     pc_fragColor = vec4(color, 1.0);
   }
 `;
+
+/** Volta do relogio da agua corrente, em segundos: 256 celulas de ruido vezes 4. */
+const FLOW_LOOP = 1024;
 
 export interface GlobalRaymarchPassOptions {
   voxelsPerBlock: number;
@@ -732,6 +867,8 @@ export class GlobalRaymarchPass {
         uVoxelEdge: { value: options.voxelEdge },
         uVoxelEdgeFade: { value: options.voxelEdgeFadeBlocks * s },
 
+        uFlowTime: { value: 0 },
+        uVoxelsPerBlock: { value: s },
         uLightCount: { value: 0 },
         uShadowBudget: { value: options.shadowBudget ?? 3 },
         // Sombra de sol curta de proposito: ela existe para dar relevo de contato, nao para
@@ -777,6 +914,7 @@ export class GlobalRaymarchPass {
   public update(camera: PerspectiveCamera): void {
     camera.updateMatrixWorld();
     const u = this.material.uniforms;
+    u.uFlowTime.value = (performance.now() / 1000) % FLOW_LOOP;
 
     // A base anda em passo de regiao, para regioes e bricks relativos seguirem alinhados.
     const base = u.uBase.value as Vector3;

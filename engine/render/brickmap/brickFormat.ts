@@ -304,11 +304,13 @@ export function clusterLights(
   return lights;
 }
 
-/** Indices locais das nascentes do chunk, ou `null`. */
+let emitterIds: Uint8Array | null = null;
+/** Indices locais das nascentes e das bordas que soltam agua no chunk, ou `null`. */
 export function findSprings(blocks: ArrayLike<number>): number[] | null {
   let found: number[] | null = null;
+  emitterIds ??= Uint8Array.from({ length: 1024 }, (_, id) => id > 0 && blockRegistry.isFluidEmitter(id) ? 1 : 0);
   for (let i = 0; i < blocks.length; i++) {
-    if (blocks[i] > 0 && blockRegistry.isSpring(blocks[i])) (found ??= []).push(i);
+    if (blocks[i] > 0 && emitterIds[blocks[i]]) (found ??= []).push(i);
   }
   return found;
 }

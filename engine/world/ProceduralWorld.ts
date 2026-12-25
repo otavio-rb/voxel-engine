@@ -220,6 +220,7 @@ export default class ProceduralWorld extends Group {
   public fluidMode: FluidMode;
   /** Existe quando `createFluidWorker` foi dado e o mundo e desenhado por raymarch. */
   public readonly volumeFluids: VolumeFluids | null = null;
+  private readonly lookDirection = new Vector3();
 
   private lastPlayerChunkX = Infinity;
   private lastPlayerChunkY = Infinity;
@@ -371,7 +372,7 @@ export default class ProceduralWorld extends Group {
       this.renderer = this.meshes;
     }
     if (this.raymarch && config.createFluidWorker) {
-      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker);
+      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker, this.voxelsPerBlock);
     }
     if (this.fluidMode === 'volume' && !this.volumeFluids) {
       console.warn(
@@ -791,8 +792,17 @@ export default class ProceduralWorld extends Group {
 
   private updateVolumeFluids(): void {
     const start = performance.now();
-    this.volumeFluids?.update();
+    this.volumeFluids?.update(this.camera.position, this.camera.getWorldDirection(this.lookDirection), 0);
     this.profiler?.add('fluido:aplicar', performance.now() - start);
+  }
+
+  /** Por quadro desenhado: a parte da agua que cabe a ele. */
+  public renderFluids(frameMs: number): void {
+    if (!this.volumeFluids || this.isTimePaused || this.fluidMode !== 'volume') return;
+    const start = performance.now();
+    this.volumeFluids.flow(frameMs);
+    this.profiler?.add('fluido:aplicar', performance.now() - start);
+    this.raymarch?.sendEdits(this.profiler);
   }
 
   tick(delta: number = 16.6667): void {
