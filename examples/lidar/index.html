@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Lidar em voxels · @voxel/engine</title>
+    <link rel="stylesheet" href="./style.css" />
+  </head>
+  <body>
+    <canvas id="scene"></canvas>
+    <div id="crosshair"></div>
+
+    <section id="panel">
+      <h1>Lidar em voxels</h1>
+      <p id="source">Levantamento fictício</p>
+      <div class="row">
+        <label class="button">Abrir LAS, XYZ ou CSV<input id="file" type="file" accept=".las,.xyz,.csv,.txt" hidden /></label>
+        <button id="sample" type="button">Usar amostra</button>
+      </div>
+      <div class="row">
+        <label>Voxel
+          <select id="cell">
+            <option value="0.5">50 cm</option>
+            <option value="1" selected>1 m</option>
+            <option value="2">2 m</option>
+            <option value="5">5 m</option>
+          </select>
+        </label>
+        <label>Cor
+          <select id="color">
+            <option value="height">Altitude</option>
+            <option value="class">Classe</option>
+          </select>
+        </label>
+      </div>
+      <ul id="legend" hidden></ul>
+      <p id="status" role="status"></p>
+      <p id="measure">Clique na cena para voar com W A S D, espaço e shift. Com a mira num voxel, clique para medir.</p>
+    </section>
+
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>
