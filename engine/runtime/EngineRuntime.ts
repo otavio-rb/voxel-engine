@@ -5,6 +5,7 @@ import PlayerInteraction from '../player/PlayerInteraction';
 import { GameLoop } from '../core/GameLoop';
 import { VoxelParticles } from '../effects/VoxelParticles';
 import { EventEmitter } from '../core/EventEmitter';
+import { SoundStage } from '../audio/SoundStage';
 import { BlockPosition } from '../types';
 import { CommandRegistry } from './CommandRegistry';
 import { registerCoreCommands } from './coreCommands';
@@ -101,6 +102,8 @@ export class EngineContext extends EventEmitter {
   public readonly cinematicPass: CinematicPass;
   /** Graphics shaders on/off (`/shaders`). Effects should fall back to simple materials when off. */
   public shadersEnabled = true;
+  /** O que soa no mundo, e onde. Quem toca e o `SpatialAudio`, na pagina. */
+  public readonly sound: SoundStage;
   /** Voxels por bloco deste mundo. Multiplique por ele qualquer valor escrito em blocos. */
   public get voxelsPerBlock(): number {
     return this.world.voxelsPerBlock;
@@ -119,6 +122,7 @@ export class EngineContext extends EventEmitter {
     public readonly particles: VoxelParticles
   ) {
     super();
+    this.sound = new SoundStage(world, camera.position, (event, payload) => this.emitToMain(event, payload));
     this.postProcessor = new PostProcessor(renderer);
     this.shaders = new ShaderPipeline(this.postProcessor, {
       worldScale: this.world.voxelsPerBlock
@@ -548,6 +552,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       ctx.settleSpawn();
       profiler.measure('particulas', () => ctx.particles.update(deltaMs));
       profiler.measure('plugins:fixed', () => ctx.emit<FixedUpdateEvent>('fixedUpdate', { deltaMs, dtScale }));
+      profiler.measure('som', () => ctx.sound.update(deltaMs));
     },
     onRender: (alpha, frameDeltaMs) => {
       if (ctx.started) {

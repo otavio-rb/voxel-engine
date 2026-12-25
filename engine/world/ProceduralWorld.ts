@@ -19,7 +19,7 @@ import { ShadowMap, SHADOW_LAYER, type ShadowMapOptions } from '../render/Shadow
 import Sky from './Sky';
 import { createTerrainMaterials } from './terrainMaterials';
 import type { ChunkRenderer } from './ChunkRenderer';
-import { ChunkStore, type LoadedChunk } from './ChunkStore';
+import { ChunkStore, type LoadedChunk, type StoredChunkData } from './ChunkStore';
 import { MeshChunks } from './MeshChunks';
 import { RaymarchChunks } from './RaymarchChunks';
 import type { RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
@@ -965,6 +965,12 @@ export default class ProceduralWorld extends Group {
 
   public getWaterLevel(bx: number, by: number, bz: number): number {
     return this.store.getWaterLevel(bx, by, bz);
+  }
+
+  /** Os voxels do chunk que contem este, ou `null` se ele nao carregou ou nunca teve fluido. So para ler. */
+  public fluidChunkAt(bx: number, by: number, bz: number): StoredChunkData | null {
+    const chunk = this.store.loaded.get(this.store.keyForBlock(bx, by, bz));
+    return chunk && !chunk.sharedWater ? chunk.data : null;
   }
 
   getBlock(bx: number, by: number, bz: number): number {
