@@ -7,9 +7,10 @@ export type BrushSizes = Record<BrushAction, number>;
 
 /**
  * Raios do pincel, em metros: o primeiro e um voxel so, os outros cobrem o mesmo volume em
- * qualquer tamanho de voxel. O ultimo e o limite do que se edita sem travar o quadro.
+ * qualquer tamanho de voxel. O ultimo e o limite do que se edita sem travar o quadro:
+ * com voxel de 4 cm a esfera de 3 m tem oito vezes mais voxels que com 8 cm, e trava.
  */
-export const BRUSH_RADII = [0.5 / VOXELS_PER_BLOCK, 0.1, 0.2, 0.35, 0.5, 0.75, 1] as const;
+export const BRUSH_RADII = [0.5 / VOXELS_PER_BLOCK, 0.1, 0.2, 0.35, 0.5, 0.75, 1, 1.25, ...(VOXELS_PER_BLOCK <= 12 ? [1.5] : [])];
 export const DEFAULT_BRUSH = 2;
 
 /** Largura da esfera, como aparece na tela. */
