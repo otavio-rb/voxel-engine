@@ -12,6 +12,8 @@ import {
 } from 'three';
 import type { VoxelColliderWorld } from '../physics/AABBPhysics';
 
+const CUBE = [1, 1, 1] as const;
+
 /** Particle motion is expressed per tick of 50 ms, like the player's movement. */
 const TICK_MS = 50;
 
@@ -38,13 +40,32 @@ export interface ParticleOptions {
   groundFriction?: number;
   /** Stop against solid blocks (default true). */
   collide?: boolean;
+  /** Proporcao em cada eixo, multiplicada por `size`: `[1, 0.2, 1]` e uma folha. Default: um cubo. */
+  shape?: readonly [number, number, number];
+  /** Radianos por tick. Para ao pousar, e a particula deita. Default 0. */
+  spin?: number;
+  /** Balanco de folha caindo, em blocos por tick. Default 0. */
+  flutter?: number;
+  /** Quanto segue `VoxelParticles.wind`, de 0 a 1. Default 0. */
+  drift?: number;
+  /** Pousa na superficie dos fluidos em vez de atravessar. Default false. */
+  floats?: boolean;
   /** Shrink during the last third of the lifetime instead of vanishing (default true). */
   shrink?: boolean;
 }
 
+/** Vento horizontal num ponto, em metros por segundo: escreve em `out.x` e `out.z`. `time` em segundos. */
+export type WindField = (x: number, z: number, time: number, out: { x: number; z: number }) => void;
+
 export interface VoxelParticlesOptions {
   /** Oldest particles are recycled beyond this count (default 2048). */
   maxParticles?: number;
+}
+
+export interface ParticleWorld extends VoxelColliderWorld {
+  /** Unidades por bloco: o vento vem em metros. Default 1. */
+  readonly voxelsPerBlock?: number;
+  isBlockFluid?(x: number, y: number, z: number): boolean;
 }
 
 interface Particle {
@@ -60,6 +81,13 @@ interface Particle {
   collide: boolean;
   shrink: boolean;
   onGround: boolean;
+  shape: readonly [number, number, number];
+  axis: Vector3 | null;
+  spin: number;
+  flutter: number;
+  phase: number;
+  drift: number;
+  floats: boolean;
 }
 
 /**
@@ -74,8 +102,14 @@ export class VoxelParticles {
   private readonly scale = new Vector3();
   private readonly color = new Color();
   private readonly euler = new Euler();
+  private readonly turn = new Quaternion();
+  private readonly gust = { x: 0, z: 0 };
+  private clock = 0;
 
-  constructor(parent: Object3D, private readonly world: VoxelColliderWorld, options: VoxelParticlesOptions = {}) {
+  /** O vento que leva as particulas com `drift`. Sem ele, o ar esta parado. */
+  public wind: WindField | null = null;
+
+  constructor(parent: Object3D, private readonly world: ParticleWorld, options: VoxelParticlesOptions = {}) {
     this.maxParticles = options.maxParticles ?? 2048;
     this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), this.maxParticles);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
@@ -110,7 +144,14 @@ export class VoxelParticles {
       groundFriction: options.groundFriction ?? 0.7,
       collide: options.collide ?? true,
       shrink: options.shrink ?? true,
-      onGround: false
+      onGround: false,
+      shape: options.shape ?? CUBE,
+      axis: options.spin ? new Vector3().randomDirection() : null,
+      spin: options.spin ?? 0,
+      flutter: options.flutter ?? 0,
+      phase: Math.random() * Math.PI * 2,
+      drift: options.drift ?? 0,
+      floats: options.floats ?? false
     });
 
     this.mesh.setColorAt(index, this.color.setHex(options.color));
@@ -122,6 +163,8 @@ export class VoxelParticles {
   public update(deltaMs: number): void {
     if (this.particles.length === 0) return;
     const dt = deltaMs / TICK_MS;
+    this.clock += deltaMs / 1000;
+    const metre = (this.world.voxelsPerBlock ?? 1) * (TICK_MS / 1000);
 
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i];
@@ -132,6 +175,22 @@ export class VoxelParticles {
       }
 
       p.velocity.y -= p.gravity * dt;
+      if (!p.onGround) {
+        if (p.drift > 0 && this.wind) {
+          // O ar arrasta: a particula tende a velocidade do vento, e nao acelera para sempre.
+          this.wind(p.position.x, p.position.z, this.clock, this.gust);
+          const pull = p.drift * (1 - Math.pow(0.9, dt));
+          p.velocity.x += (this.gust.x * metre - p.velocity.x) * pull;
+          p.velocity.z += (this.gust.z * metre - p.velocity.z) * pull;
+        }
+        if (p.flutter > 0) {
+          const t = p.phase + p.age * 0.28, sway = p.flutter * dt * 0.28;
+          p.velocity.x += Math.cos(t) * sway;
+          p.velocity.z += Math.sin(t * 0.8 + p.phase) * sway;
+          p.velocity.y += Math.cos(t * 2) * sway * 0.5;
+        }
+        if (p.axis) p.rotation.multiply(this.turn.setFromAxisAngle(p.axis, p.spin * dt)).normalize();
+      }
       if (p.collide) {
         this.moveWithCollision(p, dt);
       } else {
@@ -176,7 +235,7 @@ export class VoxelParticles {
   }
 
   private moveWithCollision(p: Particle, dt: number): void {
-    const half = p.size / 2;
+    const half = (p.size * p.shape[1]) / 2;
     const pos = p.position;
 
     const nx = pos.x + p.velocity.x * dt;
@@ -189,8 +248,9 @@ export class VoxelParticles {
 
     const ny = pos.y + p.velocity.y * dt;
     const probeY = p.velocity.y < 0 ? ny - half : ny + half;
-    if (this.isSolid(pos.x, probeY, pos.z)) {
+    if (this.isSolid(pos.x, probeY, pos.z) || (p.floats && p.velocity.y < 0 && this.isFluid(pos.x, probeY, pos.z))) {
       if (p.velocity.y < 0) {
+        if (!p.onGround && p.axis) p.rotation.setFromEuler(this.euler.set(0, p.phase, 0));
         p.onGround = true;
         pos.y = Math.floor(probeY) + 1 + half; // assenta rente ao topo do bloco
       }
@@ -205,12 +265,16 @@ export class VoxelParticles {
     return this.world.isBlockSolid(Math.floor(x), Math.floor(y), Math.floor(z));
   }
 
+  private isFluid(x: number, y: number, z: number): boolean {
+    return this.world.isBlockFluid?.(Math.floor(x), Math.floor(y), Math.floor(z)) ?? false;
+  }
+
   private writeInstance(index: number): void {
     const p = this.particles[index];
     const life = p.age / p.lifetime;
     const fade = p.shrink && life > 0.66 ? 1 - (life - 0.66) / 0.34 : 1;
     const s = p.size * Math.max(0.05, fade);
-    this.scale.set(s, s, s);
+    this.scale.set(s * p.shape[0], s * p.shape[1], s * p.shape[2]);
     this.matrix.compose(p.position, p.rotation, this.scale);
     this.mesh.setMatrixAt(index, this.matrix);
   }
