@@ -403,28 +403,26 @@ export class GlobalBrickMap {
   }
 
   /**
-   * Republica UM brick depois de uma edicao de voxel.
+   * Republica UM brick depois de uma edicao. `local` e o indice dele no chunk, x mais rapido.
    *
-   * O caminho de edicao nao pode passar por `uploadChunk`: reclassificar os 64 bricks de um
-   * chunk a cada voxel pintado e 32.768 leituras para mudar uma. Aqui sao 512.
+   * O caminho de edicao nao passa por `uploadChunk`: reclassificar os 64 bricks de um chunk a
+   * cada voxel pintado e 32.768 leituras para mudar uma. Aqui sao 512.
    */
-  public touchVoxel(
+  public uploadBrick(
     key: string,
     startX: number, startY: number, startZ: number,
     blocks: ArrayLike<number>,
-    vx: number, vy: number, vz: number
+    local: number
   ): void {
     if (!this.isAttached) return;
     const slots = this.chunkSlots.get(key);
     if (!slots) return;
 
     const cb = this.chunkBricks;
-    const lbx = (vx / BRICK) | 0;
-    const lby = (vy / BRICK) | 0;
-    const lbz = (vz / BRICK) | 0;
-    if (lbx < 0 || lbx >= cb || lby < 0 || lby >= cb || lbz < 0 || lbz >= cb) return;
+    const lbx = local % cb;
+    const lby = ((local / cb) | 0) % cb;
+    const lbz = (local / (cb * cb)) | 0;
 
-    const local = (lbz * cb + lby) * cb + lbx;
     let value = readBrick(blocks, this.chunkSize, lbx, lby, lbz, this.brickStaging, 0);
     if (value === TAG_MIXED) {
       this.atlas.bindForWrites();

@@ -1,5 +1,5 @@
 import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3 } from 'three';
-import { LIGHT_RADIUS_BLOCKS, clusterLights, type ClusterLight } from './brickFormat';
+import { BRICK, LIGHT_RADIUS_BLOCKS, clusterLights, type ClusterLight } from './brickFormat';
 
 /** Quantas luzes o shader considera por quadro. Cada uma custa um raio de sombra por pixel. */
 export const MAX_ACTIVE_LIGHTS = 48;
@@ -89,6 +89,34 @@ export class EmissiveLightField {
   public setChunk(key: string, lights: ClusterLight[] | null | undefined): void {
     if (lights && lights.length > 0) this.byChunk.set(key, lights);
     else this.byChunk.delete(key);
+  }
+
+  /**
+   * Refaz so as luzes que a edicao destes bricks pode ter mudado. Os vizinhos de face entram
+   * porque abrir ou tapar um voxel expoe ou esconde o emissivo do brick ao lado.
+   */
+  public updateBricks(
+    key: string,
+    startX: number, startY: number, startZ: number,
+    blocks: ArrayLike<number>,
+    chunkSize: number,
+    bricks: Iterable<number>
+  ): void {
+    const cb = chunkSize / BRICK;
+    const affected = new Set<number>();
+    for (const brick of bricks) {
+      const x = brick % cb, y = ((brick / cb) | 0) % cb, z = (brick / (cb * cb)) | 0;
+      affected.add(brick);
+      if (x > 0) affected.add(brick - 1);
+      if (x < cb - 1) affected.add(brick + 1);
+      if (y > 0) affected.add(brick - cb);
+      if (y < cb - 1) affected.add(brick + cb);
+      if (z > 0) affected.add(brick - cb * cb);
+      if (z < cb - 1) affected.add(brick + cb * cb);
+    }
+    const fresh = clusterLights(blocks, chunkSize, startX, startY, startZ, this.maxRadius, affected);
+    const kept = (this.byChunk.get(key) ?? []).filter((light) => !affected.has(light.brick));
+    this.setChunk(key, fresh ? kept.concat(fresh) : kept);
   }
 
   public removeChunk(key: string): void {

@@ -37,6 +37,8 @@ export const LIGHT_RADIUS_BLOCKS = 4;
 /** Uma luz de aglomerado: os emissivos expostos de um brick, somados no centroide. */
 export interface ClusterLight {
   x: number; y: number; z: number;
+  /** Brick do chunk de onde ela veio, no indice local. */
+  brick: number;
   r: number; g: number; b: number;
   /** Raio de alcance, em voxels. */
   radius: number;
@@ -159,81 +161,107 @@ function emissions(): Uint8Array {
   return emissionTable;
 }
 
-/**
- * Agrupa por brick os voxels emissivos expostos do chunk. Ver `EmissiveLightField`.
- * `null` quando nao ha nenhum, que e o caso de quase todo chunk.
- */
-export function clusterLights(
-  blocks: ArrayLike<number>, size: number,
-  startX: number, startY: number, startZ: number,
-  maxRadius: number
-): ClusterLight[] | null {
+/** Acumuladores por brick, 8 por brick: peso, centroide, cor ponderada e pico. */
+type LightSums = Map<number, Float64Array>;
+
+/** Soma em `sums` os emissivos expostos da caixa `[x0, x1) x [y0, y1) x [z0, z1)` do chunk. */
+function sumEmissive(
+  blocks: ArrayLike<number>, size: number, sums: LightSums,
+  x0: number, x1: number, y0: number, y1: number, z0: number, z1: number
+): void {
   const emission = emissions();
   const area = size * size;
   const last = size - 1;
   const cb = size / BRICK;
-  // Acumuladores por brick, 8 por brick: peso, centroide, cor ponderada e pico. So nascem
-  // quando aparece o primeiro emissivo exposto.
-  let acc: Float64Array | null = null;
   const color = new Color();
 
-  for (let at = 0; at < blocks.length; at++) {
-    const id = blocks[at];
-    if (id < 0 || emission[id] === 0) continue;
-    const y = (at / area) | 0;
-    const z = ((at - y * area) / size) | 0;
-    const x = at - y * area - z * size;
+  for (let y = y0; y < y1; y++) {
+    for (let z = z0; z < z1; z++) {
+      const row = y * area + z * size;
+      for (let x = x0; x < x1; x++) {
+        const at = row + x;
+        const id = blocks[at];
+        if (id < 0 || emission[id] === 0) continue;
 
-    // Cristal enterrado nao ilumina nada -- e nao pode custar nada.
-    //
-    // O gerador semeia veios de gema por dentro da rocha macica, e a esmagadora maioria deles
-    // nunca encosta em ar nenhum. Registrados como luz, eram dezenas de milhares de pontos
-    // disputando um orcamento de 48 para iluminar o interior de uma pedra. Medido numa fatia
-    // de 19 chunks: 906 voxels emissivos, zero visiveis. O teste de exposicao e o que torna a
-    // lista de luzes viavel.
-    //
-    // Vizinho fora do chunk conta como solido: perder a luz de um cristal que so aflora na
-    // costura e barato, e o contrario (assumir ar) encheria a lista de luzes fantasmas em
-    // toda face de chunk.
-    const exposed =
-      (x > 0    && blocks[at - 1] < 0) ||
-      (x < last && blocks[at + 1] < 0) ||
-      (z > 0    && blocks[at - size] < 0) ||
-      (z < last && blocks[at + size] < 0) ||
-      (y > 0    && blocks[at - area] < 0) ||
-      (y < last && blocks[at + area] < 0);
-    if (!exposed) continue;
+        // Cristal enterrado nao ilumina nada -- e nao pode custar nada.
+        //
+        // O gerador semeia veios de gema por dentro da rocha macica, e a esmagadora maioria
+        // deles nunca encosta em ar nenhum. Registrados como luz, eram dezenas de milhares de
+        // pontos disputando um orcamento de 48 para iluminar o interior de uma pedra. Medido
+        // numa fatia de 19 chunks: 906 voxels emissivos, zero visiveis. O teste de exposicao e
+        // o que torna a lista de luzes viavel.
+        //
+        // Vizinho fora do chunk conta como solido: perder a luz de um cristal que so aflora na
+        // costura e barato, e o contrario (assumir ar) encheria a lista de luzes fantasmas em
+        // toda face de chunk.
+        const exposed =
+          (x > 0    && blocks[at - 1] < 0) ||
+          (x < last && blocks[at + 1] < 0) ||
+          (z > 0    && blocks[at - size] < 0) ||
+          (z < last && blocks[at + size] < 0) ||
+          (y > 0    && blocks[at - area] < 0) ||
+          (y < last && blocks[at + area] < 0);
+        if (!exposed) continue;
 
-    if (!acc) acc = new Float64Array(cb ** 3 * 8);
-    const o = ((((z / BRICK) | 0) * cb + ((y / BRICK) | 0)) * cb + ((x / BRICK) | 0)) * 8;
-    const w = emission[id] / 15;
-    color.setHex(blockRegistry.getColor(id));
-    acc[o] += w;
-    acc[o + 1] += x * w;
-    acc[o + 2] += y * w;
-    acc[o + 3] += z * w;
-    acc[o + 4] += color.r * w;
-    acc[o + 5] += color.g * w;
-    acc[o + 6] += color.b * w;
-    if (w > acc[o + 7]) acc[o + 7] = w;
+        const brick = (((z / BRICK) | 0) * cb + ((y / BRICK) | 0)) * cb + ((x / BRICK) | 0);
+        let acc = sums.get(brick);
+        if (!acc) sums.set(brick, acc = new Float64Array(8));
+        const w = emission[id] / 15;
+        color.setHex(blockRegistry.getColor(id));
+        acc[0] += w;
+        acc[1] += x * w;
+        acc[2] += y * w;
+        acc[3] += z * w;
+        acc[4] += color.r * w;
+        acc[5] += color.g * w;
+        acc[6] += color.b * w;
+        if (w > acc[7]) acc[7] = w;
+      }
+    }
   }
-  if (!acc) return null;
+}
+
+/**
+ * Agrupa por brick os voxels emissivos expostos do chunk. Ver `EmissiveLightField`.
+ * `null` quando nao ha nenhum, que e o caso de quase todo chunk.
+ *
+ * `bricks` limita a varredura a esses bricks locais: e o que a edicao de um voxel precisa.
+ */
+export function clusterLights(
+  blocks: ArrayLike<number>, size: number,
+  startX: number, startY: number, startZ: number,
+  maxRadius: number,
+  bricks?: Iterable<number>
+): ClusterLight[] | null {
+  const sums: LightSums = new Map();
+  if (bricks) {
+    const cb = size / BRICK;
+    for (const brick of bricks) {
+      const x = (brick % cb) * BRICK;
+      const y = (((brick / cb) | 0) % cb) * BRICK;
+      const z = ((brick / (cb * cb)) | 0) * BRICK;
+      sumEmissive(blocks, size, sums, x, x + BRICK, y, y + BRICK, z, z + BRICK);
+    }
+  } else {
+    sumEmissive(blocks, size, sums, 0, size, 0, size, 0, size);
+  }
+  if (sums.size === 0) return null;
 
   const lights: ClusterLight[] = [];
-  for (let o = 0; o < acc.length; o += 8) {
-    const c = acc[o];
-    if (c === 0) continue;
+  for (const [brick, acc] of sums) {
+    const c = acc[0];
     // A potencia cresce com o aglomerado, mas em raiz: 400 voxels de cristal nao sao 400
     // vezes mais brilhantes que um, sao uma mancha de luz um pouco maior e mais forte.
     const bulk = Math.sqrt(c);
-    const peak = acc[o + 7];
+    const peak = acc[7];
     lights.push({
-      x: startX + acc[o + 1] / c,
-      y: startY + acc[o + 2] / c,
-      z: startZ + acc[o + 3] / c,
-      r: acc[o + 4] / c,
-      g: acc[o + 5] / c,
-      b: acc[o + 6] / c,
+      brick,
+      x: startX + acc[1] / c,
+      y: startY + acc[2] / c,
+      z: startZ + acc[3] / c,
+      r: acc[4] / c,
+      g: acc[5] / c,
+      b: acc[6] / c,
       radius: maxRadius * peak * Math.min(1.3, 0.5 + bulk * 0.04),
       power: peak * Math.min(1.3, 0.3 + bulk * 0.05)
     });

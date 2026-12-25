@@ -60,6 +60,13 @@ const checks = [
     exempt: []
   },
   {
+    file: 'engine/world/ProceduralWorld.ts',
+    // No raymarch as texturas so recebem os bricks anotados: escrita sem anotar nunca aparece.
+    writes: [/\.blocks\[[^\]]*\]\s*=[^=]/, /WaterSimulator\.stepChunk\s*\(/],
+    requires: 'Edited(',
+    exempt: ['materializeBlocks', 'sharedBlocksFor']
+  },
+  {
     file: 'engine/world/LightEngine.ts',
     writes: [/\.light\[[^\]]*\]\s*=[^=]/],
     requires: 'beforeLightWrite',

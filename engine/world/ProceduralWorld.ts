@@ -172,6 +172,9 @@ function slotOf(cx: number, cy: number, cz: number): number {
 /** Teto por tick da copia de chunks novos para as texturas do brickmap. */
 const PUBLISH_BUDGET_MS = 2.5;
 
+/** Teto por tick do envio de bricks editados. Uma explosao grande chega em alguns quadros. */
+const EDIT_BUDGET_MS = 2.0;
+
 /** Luz de todo chunk do raymarch, que nao usa o `LightEngine`: ver `queueLightEdit`. */
 const NO_LIGHT = new Uint8Array(0);
 
@@ -205,6 +208,8 @@ interface LoadedChunk extends LightChunk {
   sharedLight?: boolean;
   /** Saiu do alcance e espera em `unloadQueue`. */
   unloadQueued?: boolean;
+  /** Raymarch: bricks editados que as texturas ainda nao viram. Ver `markEdited`. */
+  editedBricks?: Set<number>;
   /** Raymarch: esta em `publishQueue`. */
   publishQueued?: boolean;
   /** Raymarch: classificacao vinda do worker. Some ao publicar, e na primeira escrita. */
@@ -563,6 +568,8 @@ export default class ProceduralWorld extends Group {
    */
   private readonly publishQueue: LoadedChunk[] = [];
   private publishQueueSorted = true;
+  /** Chunks com `editedBricks`, na ordem em que foram editados. */
+  private readonly editedChunks = new Set<LoadedChunk>();
 
   /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
   public raymarchDebugSteps = false;
@@ -1216,6 +1223,7 @@ export default class ProceduralWorld extends Group {
     this.stitchQueue.length = 0;
     this.unloadQueue.length = 0;
     this.publishQueue.length = 0;
+    this.editedChunks.clear();
     this.claimed.clear();
     this.fluidCA.clear();
     this.loadedChunks.clear();
@@ -1619,6 +1627,10 @@ export default class ProceduralWorld extends Group {
     this.profiler?.add('chunk:descarga', performance.now() - unloadStart);
 
     if (this.chunkRenderer === 'raymarch') {
+      const editStart = performance.now();
+      this.drainEditedBricks(EDIT_BUDGET_MS);
+      this.profiler?.add('chunk:editar', performance.now() - editStart);
+
       const publishStart = performance.now();
       // Depois da descarga, e so com ela em dia: os dois podem disputar o mesmo texel.
       if (this.unloadQueue.length === 0) this.drainPublishQueue(PUBLISH_BUDGET_MS);
@@ -1794,6 +1806,7 @@ export default class ProceduralWorld extends Group {
 
     const oldType = chunk.data.blocks[idx];
     chunk.data.blocks[idx] = blockType;
+    this.markEdited(chunk, lx, ly, lz);
     this.writeWaterLevel(chunk, idx, blockRegistry.isFluid(blockType) ? 255 : 0);
 
     // Se colocou fluido ou removeu bloco adjacente a fluido, acorda chunks para simulação
@@ -1876,6 +1889,7 @@ export default class ProceduralWorld extends Group {
     const idx = ly * s * s + lz * s + lx;
 
     chunk.data.blocks[idx] = type;
+    this.markEdited(chunk, lx, ly, lz);
     this.writeWaterLevel(chunk, idx, level);
 
     if (lx === 0         && chunk.borders.negX) chunk.borders.negX[ly * s + lz] = type;
@@ -1914,6 +1928,7 @@ export default class ProceduralWorld extends Group {
       const result = WaterSimulator.stepChunk(chunk.data as ChunkDataResult, this.chunkSize, waterAccess);
 
       if (result.hasChanged) {
+        this.markAllEdited(chunk);
         this.asyncRebuild(key, chunk);
 
         const [sx, sy, sz] = this.decodeKey(key);
@@ -2053,6 +2068,7 @@ export default class ProceduralWorld extends Group {
           if (!applies) continue;
 
           chunk.data.blocks[idx] = newType;
+          this.markEdited(chunk, lx, ly, lz);
           this.writeWaterLevel(chunk, idx, newIsFluid ? 255 : 0);
           this.queueLightEdit(chunk, idx);
           changed.push({ pos: new Vector3(x, y, z), blockType: currentType });
@@ -2146,6 +2162,7 @@ export default class ProceduralWorld extends Group {
 
     const idx = ly * s * s + lz * s + lx;
     chunk.data.blocks[idx] = type;
+    this.markEdited(chunk, lx, ly, lz);
     this.writeWaterLevel(chunk, idx, blockRegistry.isFluid(type) ? 255 : 0);
 
     if (lx === 0 && chunk.borders.negX) {
@@ -2710,6 +2727,8 @@ export default class ProceduralWorld extends Group {
       return;
     }
     chunk.publishQueued = false;
+    chunk.editedBricks = undefined;
+    this.editedChunks.delete(chunk);
     const { bricks, clusterLights: lights } = chunk;
     chunk.bricks = undefined;
     chunk.clusterLights = undefined;
@@ -2741,6 +2760,57 @@ export default class ProceduralWorld extends Group {
       this.events.emit<ChunkReadyEvent>('chunk:ready', {
         key: chunk.key, data: this.publicData(chunk), chunkSize: this.chunkSize
       });
+    }
+  }
+
+  /** Anota o brick de um voxel que acabou de mudar; `drainEditedBricks` o leva as texturas. */
+  private markEdited(chunk: LoadedChunk, lx: number, ly: number, lz: number): void {
+    if (!this.brickMap) return;
+    const cb = this.brickMap.chunkBricks;
+    const local = (((lz / BRICK) | 0) * cb + ((ly / BRICK) | 0)) * cb + ((lx / BRICK) | 0);
+    (chunk.editedBricks ??= new Set()).add(local);
+    this.editedChunks.add(chunk);
+  }
+
+  /** Para quem reescreve o chunk por dentro e nao sabe dizer onde mexeu. */
+  private markAllEdited(chunk: LoadedChunk): void {
+    if (!this.brickMap) return;
+    const bricks = (chunk.editedBricks ??= new Set());
+    for (let i = 0; i < this.brickMap.chunkBricks ** 3; i++) bricks.add(i);
+    this.editedChunks.add(chunk);
+  }
+
+  /**
+   * Envia os bricks editados, e so eles, ate `budgetMs`. Um voxel custa um brick; o que nao
+   * couber fica para o proximo tick.
+   */
+  private drainEditedBricks(budgetMs: number): void {
+    const brickMap = this.brickMap;
+    if (!brickMap?.isAttached || this.editedChunks.size === 0) return;
+    const start = performance.now();
+    for (const chunk of this.editedChunks) {
+      const bricks = chunk.editedBricks;
+      if (!bricks || this.loadedChunks.get(chunk.key) !== chunk) {
+        this.editedChunks.delete(chunk);
+        continue;
+      }
+      if (!chunk.inBrickMap || bricks.size > brickMap.chunkBricks ** 3 / 2) {
+        // Ainda nao publicado, ou quase todo mudado: sai mais barato inteiro. Um chunk que ainda
+        // nao esta la espera a descarga pelo mesmo motivo de `drainPublishQueue`.
+        if (chunk.inBrickMap || this.unloadQueue.length === 0) this.publishChunk(chunk);
+      } else {
+        const { startX, startY, startZ, blocks } = chunk.data;
+        const sent: number[] = [];
+        for (const brick of bricks) {
+          brickMap.uploadBrick(chunk.key, startX, startY, startZ, blocks, brick);
+          bricks.delete(brick);
+          sent.push(brick);
+          if (performance.now() - start >= budgetMs) break;
+        }
+        this.lightField?.updateBricks(chunk.key, startX, startY, startZ, blocks, this.chunkSize, sent);
+        if (bricks.size === 0) this.editedChunks.delete(chunk);
+      }
+      if (performance.now() - start >= budgetMs) return;
     }
   }
 
@@ -2788,6 +2858,8 @@ export default class ProceduralWorld extends Group {
 
   private unpublishChunk(chunk: LoadedChunk): void {
     chunk.publishQueued = false;
+    chunk.editedBricks = undefined;
+    this.editedChunks.delete(chunk);
     if (!chunk.inBrickMap) return;
     const { startX, startY, startZ } = chunk.data;
     this.brickMap?.removeChunk(chunk.key, startX, startY, startZ);
@@ -2831,10 +2903,8 @@ export default class ProceduralWorld extends Group {
     };
   }
   private asyncRebuild(key: string, chunk: LoadedChunk): void {
-    if (this.chunkRenderer === 'raymarch') {
-      this.publishChunk(chunk);
-      return;
-    }
+    // No raymarch nao ha malha: a escrita ja anotou os bricks que mudaram (`markEdited`).
+    if (this.chunkRenderer === 'raymarch') return;
     if (this.pendingRebuildChunks.has(key)) {
       this.staleRebuildChunks.add(key);
       return;
