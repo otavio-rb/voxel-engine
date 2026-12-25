@@ -121,7 +121,6 @@ export const topbar = (active, searchInput = '') => `
       <a href="/docs/" class="flex items-center gap-3">
         <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
         <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
-        <span class="font-badge-voxel text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">v0.9.4-beta</span>
       </a>
     </div>
     ${searchInput}
@@ -148,35 +147,23 @@ export const topbar = (active, searchInput = '') => `
     </div>
   </header>`;
 
-/**
- * Sidebar do Manual: uma lista única e numerada (capítulo 1..N), na ordem de
- * `docs/pages/registry.ts` — a sequência narrativa é a ordem do array, não dois
- * grupos soltos. Isto é a tabela de capítulos; a navegação da API (por módulo,
- * agrupada por categoria) é outra coisa e vive em `apiSidebar` abaixo, só nas
- * páginas de `/docs/api/`.
- */
-export const sidebar = (pages, active) => {
-  const item = (p, i) => `
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors ${
-          p.id === active
-            ? 'bg-emerald-50 text-emerald-800 font-semibold border-l-2 border-emerald-600 shadow-xs'
-            : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }" href="${p.route}">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">${i + 1}</span><span>${l(p.navLabel)}</span>
-        </a>`;
+/** Sidebar do Manual: os capítulos por grupo, na ordem de `docs/pages/registry.ts`. */
+export const sidebar = (groups, active) => {
+  const item = (href, label, isActive) => `
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors ${
+            isActive ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+          }"${isActive ? ' aria-current="page"' : ''} href="${href}">${l(label)}</a>`;
 
   return `
-  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 flex flex-col gap-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
-    <div class="flex flex-col gap-1.5">
-      <span class="font-label-sm text-[11px] uppercase tracking-wider text-slate-400 font-semibold px-2">${l({ pt: 'MANUAL', en: 'MANUAL' })}</span>
-      <nav class="flex flex-col gap-0.5">
-        <a class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors ${
-          active === 'intro' ? 'bg-emerald-50 text-emerald-800 font-semibold border-l-2 border-emerald-600 shadow-xs' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-        }" href="/docs/">
-          <span class="material-symbols-outlined text-[16px] text-emerald-600">deployed_code</span>${l({ pt: 'Introdução', en: 'Introduction' })}
-        </a>${pages.map(item).join('')}
-      </nav>
-    </div>
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>${item('/docs/', { pt: 'Introdução', en: 'Introduction' }, active === 'intro')}
+      </div>${groups.map((group) => `
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold">${l(group.title)}</span>${
+          group.pages.map((page) => item(`/docs/${page.id}/`, page.title, page.id === active)).join('')}
+      </div>`).join('')}
+    </nav>
   </aside>`;
 };
 
@@ -219,16 +206,16 @@ export const footerPager = (prev, next) => `
       <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between shadow-xs gap-4">
         ${
           prev
-            ? `<a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="${prev.route}">
+            ? `<a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="/docs/${prev.id}/">
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span>${l(prev.navLabel)}</span>
+          <span>${l(prev.title)}</span>
         </a>`
             : '<span></span>'
         }
         ${
           next
-            ? `<a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="${next.route}">
-          <span>${l(next.navLabel)}</span>
+            ? `<a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="/docs/${next.id}/">
+          <span>${l(next.title)}</span>
           <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
         </a>`
             : ''

@@ -3,10 +3,10 @@
 <head>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title data-lang="pt">Desenhando voxels: malhas & volumetria · Manual @voxel/engine</title>
-  <title data-lang="en" hidden>Drawing voxels: meshes & volumetrics · @voxel/engine Manual</title>
-  <meta name="description" data-lang="pt" content="Manual técnico de Desenhando voxels: malhas & volumetria (engine/chunk/ChunkGeometry.ts)."/>
-  <meta name="description" data-lang="en" content="Technical manual for Drawing voxels: meshes & volumetrics (engine/chunk/ChunkGeometry.ts)." hidden/>
+  <title data-lang="pt">Renderização · Manual @voxel/engine</title>
+  <title data-lang="en" hidden>Rendering · @voxel/engine Manual</title>
+  <meta name="description" data-lang="pt" content="Malha ou raymarch, sombras, efeitos e passes próprios."/>
+  <meta name="description" data-lang="en" content="Mesh or raymarch, shadows, effects and custom passes." hidden/>
   <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
@@ -70,6 +70,7 @@
     *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
     *::-webkit-scrollbar-corner { background: #0b0f17; }
   </style>
+  <link rel="stylesheet" href="/docs/src/manual.css"/>
 </head>
 <body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
 
@@ -81,7 +82,6 @@
       <a href="/docs/" class="flex items-center gap-3">
         <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
         <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
-        <span class="font-badge-voxel text-[10px] bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded border border-emerald-200">v0.9.4-beta</span>
       </a>
     </div>
     
@@ -106,53 +106,60 @@
     </div>
   </header>
 
-  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 flex flex-col gap-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
-    <div class="flex flex-col gap-1.5">
-      <span class="font-label-sm text-[11px] uppercase tracking-wider text-slate-400 font-semibold px-2"><span data-lang="pt" class="">MANUAL</span><span data-lang="en" class="" hidden>MANUAL</span></span>
-      <nav class="flex flex-col gap-0.5">
-        <a class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/">
-          <span class="material-symbols-outlined text-[16px] text-emerald-600">deployed_code</span><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">1</span><span><span data-lang="pt" class="">A ponte: Main Thread & VoxelEngine</span><span data-lang="en" class="" hidden>The bridge: Main Thread & VoxelEngine</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">2</span><span><span data-lang="pt" class="">Onde o mundo roda: Engine Worker & plugins</span><span data-lang="en" class="" hidden>Where the world runs: Engine Worker & plugins</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">3</span><span><span data-lang="pt" class="">Gerando o mundo: Chunk Worker</span><span data-lang="en" class="" hidden>Generating the world: Chunk Worker</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">4</span><span><span data-lang="pt" class="">Terreno sem dor: abstração de geração</span><span data-lang="en" class="" hidden>Terrain without pain: generation abstraction</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">5</span><span><span data-lang="pt" class="">Definindo blocos: BlockRegistry</span><span data-lang="en" class="" hidden>Defining blocks: BlockRegistry</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors bg-emerald-50 text-emerald-800 font-semibold border-l-2 border-emerald-600 shadow-xs" href="/docs/rendering/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">6</span><span><span data-lang="pt" class="">Desenhando voxels: malhas & volumetria</span><span data-lang="en" class="" hidden>Drawing voxels: meshes & volumetrics</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">7</span><span><span data-lang="pt" class="">Movimento & colisão: física cinemática</span><span data-lang="en" class="" hidden>Movement & collision: kinematic physics</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">8</span><span><span data-lang="pt" class="">Água e lava: simulação de fluidos</span><span data-lang="en" class="" hidden>Water and lava: fluid simulation</span></span>
-        </a>
-        <a class="flex items-start gap-2.5 px-3 py-1.5 rounded-lg text-xs transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/">
-          <span class="font-mono text-[10px] text-slate-400 mt-0.5 w-4 shrink-0 text-right">9</span><span><span data-lang="pt" class="">Múltiplos mundos: dimensões & atmosfera</span><span data-lang="en" class="" hidden>Multiple worlds: dimensions & atmosphere</span></span>
-        </a>
-      </nav>
-    </div>
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+      </div>
+    </nav>
   </aside>
 
     <aside class="fixed right-0 top-16 bottom-0 w-60 bg-white border-l border-slate-200 z-40 hidden xl:flex flex-col px-4 py-6 overflow-y-auto">
-      <div class="flex items-center gap-1.5 mb-3 text-slate-900 font-label-sm text-[11px] uppercase tracking-wider font-semibold">
-        <span class="material-symbols-outlined text-[16px] text-emerald-600">toc</span>
-        <span><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
-      </div>
-      <nav class="flex flex-col gap-1 border-l border-slate-200 pl-2 text-xs text-slate-600">
-        <a class="hover:text-emerald-700 py-0.5 pl-2 transition-colors" href="#overview"><span data-lang="pt" class="">Qual caminho escolher?</span><span data-lang="en" class="" hidden>Which path to pick?</span></a>
-        <a class="hover:text-emerald-700 py-0.5 pl-2 transition-colors" href="#reference"><span data-lang="pt" class="">Referência completa</span><span data-lang="en" class="" hidden>Full reference</span></a>
-      </nav>
+      <span class="mb-3 text-slate-900 text-xs font-semibold"><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
+      <nav data-lang="pt" class="text-xs text-slate-600"><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#malha-ou-raymarch">Malha ou raymarch</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#qualidade-dos-efeitos">Qualidade dos efeitos</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#resolucao-dinamica">Resolução dinâmica</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#passes-proprios">Passes próprios</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#objetos-three-js">Objetos Three.js</a></nav>
+<nav data-lang="en" class="text-xs text-slate-600" lang="en" hidden><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-mesh-or-raymarch">Mesh or raymarch</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-effect-quality">Effect quality</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-dynamic-resolution">Dynamic resolution</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-custom-passes">Custom passes</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-three-js-objects">Three.js objects</a></nav>
     </aside>
   <div class="md:pl-72 xl:pr-60">
     <main class="w-full min-h-screen pt-20 bg-white px-6 lg:px-12 max-w-[900px] mx-auto pb-20">
@@ -162,39 +169,109 @@
           <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
         </a>
         <span class="text-slate-300">/</span>
-        <span class="text-emerald-700 font-semibold">Desenhando voxels: malhas & volumetria</span>
+        <span class="text-emerald-700 font-semibold">Renderização</span>
       </section>
       <section data-lang="en" hidden class="flex items-center gap-2 text-slate-500 text-xs mb-4">
         <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
           <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
         </a>
         <span class="text-slate-300">/</span>
-        <span class="text-emerald-700 font-semibold">Drawing voxels: meshes & volumetrics</span>
+        <span class="text-emerald-700 font-semibold">Rendering</span>
       </section>
-      <header class="flex flex-col gap-3 mb-8">
-        <span class="px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono text-[11px] tracking-widest uppercase font-bold w-fit"><span data-lang="pt" class="">Capítulo 6</span><span data-lang="en" class="" hidden>Chapter 6</span></span>
-        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">Desenhando Voxels: Malhas & Volumetria</span><span data-lang="en" class="" hidden>Drawing Voxels: Meshes & Volumetrics</span></h1>
-        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Com os blocos definidos, dois caminhos de renderização coexistem: malhas poligonais fundidas por Greedy Meshing na CPU (<code>ChunkGeometry</code>), e raymarching volumétrico em GPU sobre uma hierarquia <code>BrickMap</code> para micro-voxels.</span><span data-lang="en" class="" hidden>With blocks defined, two rendering paths coexist: polygon meshes fused by CPU-side Greedy Meshing (<code>ChunkGeometry</code>), and GPU volumetric raymarching over a <code>BrickMap</code> hierarchy for micro-voxels.</span></p>
+      <header class="flex flex-col gap-3 mb-10">
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></h1>
+        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Malha ou raymarch, sombras, efeitos e passes próprios.</span><span data-lang="en" class="" hidden>Mesh or raymarch, shadows, effects and custom passes.</span></p>
       </header>
+<article data-lang="pt" class="manual"><h2 id="malha-ou-raymarch">Malha ou raymarch</h2>
+<p>A opção <code>world.chunkRenderer</code> escolhe como o mundo é desenhado. O resto do código não muda.</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th></th><th><code>'mesh'</code></th><th><code>'raymarch'</code></th></tr></thead><tbody><tr><td>Como desenha</td><td>Uma malha por chunk</td><td>Um raio por pixel, em um único desenho</td></tr><tr><td>Melhor para</td><td>Voxels grandes e superfícies planas</td><td>Voxels de poucos centímetros</td></tr><tr><td>Custo cresce com</td><td>Quantidade de geometria</td><td>Quantidade de pixels</td></tr><tr><td>Luz</td><td>Calculada nos workers, em 15 níveis</td><td>Traçada por pixel, colorida</td></tr><tr><td>Formas próprias (<code>meshBuilder</code>)</td><td>Sim</td><td>Não</td></tr><tr><td>Detalhe menor ao longe (<code>lodRings</code>)</td><td>Sim</td><td>Não</td></tr><tr><td>Fluido por volume</td><td>Não</td><td>Sim</td></tr></tbody></table></div>
+<p>Comece pela malha. Mude para o raymarch quando o voxel ficar menor que uns 10 cm, porque nesse tamanho as faces quase não se unem e a malha fica maior que os próprios dados.</p>
+<p>No raymarch, só os blocos de 8³ com mais de um material ocupam a memória de vídeo. Se <code>ctx.world.brickMapStats().allocFailures</code> passar de zero, aumente <code>brickAtlasSlots</code>. O sintoma são manchas de um só material.</p>
+<h2 id="qualidade-dos-efeitos">Qualidade dos efeitos</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Nível</th><th>Inclui</th></tr></thead><tbody><tr><td><code>off</code></td><td>Sem efeitos</td></tr><tr><td><code>low</code></td><td>Ajuste de tom e cor</td></tr><tr><td><code>medium</code></td><td>Mais brilho e suavização de bordas</td></tr><tr><td><code>high</code></td><td>Mais sombras do sol e raios de luz</td></tr><tr><td><code>ultra</code></td><td>Mais oclusão de ambiente e sombras em resolução maior</td></tr></tbody></table></div>
+<p>Troque com o comando <code>/shaders high</code> ou, em um plugin, com <code>ctx.setShaderQuality('high')</code>. O padrão é <code>high</code>. Os <a href="/docs/commands/#imagem">comandos</a> ajustam cada efeito em separado.</p>
+<h2 id="resolucao-dinamica">Resolução dinâmica</h2>
+<p>Com <code>dynamicResolution: true</code> em <code>runEngineWorker</code>, a engine reduz a resolução interna quando a GPU passa de 7 ms por quadro. O limite é 60% por eixo. Os dois valores são ajustáveis:</p>
+<figure class="code"><pre tabindex="0"><code>dynamicResolution: { targetMs: 10, minScale: 0.5 }</code></pre></figure>
+<h2 id="passes-proprios">Passes próprios</h2>
+<p>Um passe de tela recebe a imagem anterior em <code>tDiffuse</code> e desenha por cima:</p>
+<figure class="code"><figcaption>Imagem em cores falsas</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">EnginePlugin</span><span class="tok-pun">,</span> <span class="tok-cls">ScreenPass</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">ShaderMaterial</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
 
-      <section class="flex flex-col gap-3 my-8" id="overview">
-        <h2 class="text-xl font-bold text-slate-900 border-b border-slate-200 pb-2"><span data-lang="pt" class="">Qual caminho escolher?</span><span data-lang="en" class="" hidden>Which path to pick?</span></h2>
-        <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class=""><code>ChunkGeometry</code> funde faces coplanares adjacentes em quads maiores — ótimo para blocos regulares de 1m³, onde a contagem de triângulos importa mais que resolução. <code>BrickMap</code> faz DDA 3D direto sobre uma textura esparsa — a escolha certa quando <code>voxelsPerBlock</code> é alto (escultura destrutiva em micro-voxel) e gerar malha a cada edição seria caro demais.</span><span data-lang="en" class="" hidden><code>ChunkGeometry</code> fuses adjacent coplanar faces into larger quads — great for regular 1m³ blocks, where triangle count matters more than resolution. <code>BrickMap</code> does 3D DDA directly over a sparse texture — the right choice when <code>voxelsPerBlock</code> is high (destructible micro-voxel sculpting) and remeshing on every edit would be too expensive.</span></p>
-      </section>
-      <section class="my-8" id="reference">
-        <div class="rounded-lg border-l-4 border-emerald-400 bg-emerald-50 text-emerald-900 p-4 text-xs leading-relaxed">
-          <div class="font-bold mb-1"><span data-lang="pt" class="">Referência completa</span><span data-lang="en" class="" hidden>Full reference</span></div>
-          <span data-lang="pt" class="">Greedy meshing, cálculo de AO por vértice, e a hierarquia DDA do BrickMap, cada um com demo ao vivo:</span><span data-lang="en" class="" hidden>Greedy meshing, per-vertex AO, and the BrickMap DDA hierarchy, each with a live demo:</span>
-        </div>
-      </section>
+<span class="tok-kw">const</span> thermal<span class="tok-pun">:</span> <span class="tok-cls">ScreenPass</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  enabled<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span>
+  order<span class="tok-pun">:</span> <span class="tok-num">100</span><span class="tok-pun">,</span>
+  material<span class="tok-pun">:</span> <span class="tok-kw">new</span> <span class="tok-fn">ShaderMaterial</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    uniforms<span class="tok-pun">:</span> <span class="tok-pun">{</span> tDiffuse<span class="tok-pun">:</span> <span class="tok-pun">{</span> value<span class="tok-pun">:</span> <span class="tok-kw">null</span> <span class="tok-pun">}</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
+    vertexShader<span class="tok-pun">:</span> <span class="tok-str">'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'</span><span class="tok-pun">,</span>
+    fragmentShader<span class="tok-pun">:</span> <span class="tok-str">`
+      varying vec2 vUv;
+      uniform sampler2D tDiffuse;
+      void main() {
+        float light = dot(texture2D(tDiffuse, vUv).rgb, vec3(0.3, 0.6, 0.1));
+        gl_FragColor = vec4(light, light * light, 1.0 - light, 1.0);
+        #include &lt;colorspace_fragment&gt;
+      }`</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> thermalPlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'thermal'</span><span class="tok-pun">,</span>
+  setup<span class="tok-pun">:</span> <span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> ctx<span class="tok-pun">.</span>postProcessor<span class="tok-pun">.</span><span class="tok-fn">add</span><span class="tok-pun">(</span>thermal<span class="tok-pun">)</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Passes rodam em ordem crescente de <code>order</code>. Com <code>needsDepth: true</code>, o passe também recebe a profundidade em <code>tDepth</code>. Uniforms como <code>uTime</code>, <code>uResolution</code>, <code>uSunDirection</code> e <code>uCameraPos</code> são preenchidos quando o material os declara.</p>
+<h2 id="objetos-three-js">Objetos Three.js</h2>
+<p><code>ctx.scene</code> é uma cena comum. Malhas, linhas e luzes adicionadas por um plugin aparecem junto com o mundo, nos dois modos. As posições são em voxels.</p>
+<p>As partículas de voxel saem de <code>ctx.particles.emit</code>, com posição, velocidade, cor, tamanho e duração. Elas colidem com o mundo.</p></article>
+<article data-lang="en" class="manual" lang="en" hidden><h2 id="en-mesh-or-raymarch">Mesh or raymarch</h2>
+<p>The <code>world.chunkRenderer</code> option chooses how the world is drawn. The rest of the code stays the same.</p>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th></th><th><code>'mesh'</code></th><th><code>'raymarch'</code></th></tr></thead><tbody><tr><td>How it draws</td><td>One mesh per chunk</td><td>One ray per pixel, in a single draw</td></tr><tr><td>Best for</td><td>Large voxels and flat surfaces</td><td>Voxels of a few centimetres</td></tr><tr><td>Cost grows with</td><td>Amount of geometry</td><td>Number of pixels</td></tr><tr><td>Light</td><td>Computed in the workers, in 15 levels</td><td>Traced per pixel, coloured</td></tr><tr><td>Custom shapes (<code>meshBuilder</code>)</td><td>Yes</td><td>No</td></tr><tr><td>Less detail in the distance (<code>lodRings</code>)</td><td>Yes</td><td>No</td></tr><tr><td>Volume fluid</td><td>No</td><td>Yes</td></tr></tbody></table></div>
+<p>Start with the mesh. Move to raymarch when voxels get smaller than about 10 cm, because at that size faces barely merge and the mesh becomes larger than the data itself.</p>
+<p>In raymarch mode, only 8³ bricks with more than one material take video memory. If <code>ctx.world.brickMapStats().allocFailures</code> goes above zero, raise <code>brickAtlasSlots</code>. The symptom is patches of a single material.</p>
+<h2 id="en-effect-quality">Effect quality</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Level</th><th>Includes</th></tr></thead><tbody><tr><td><code>off</code></td><td>No effects</td></tr><tr><td><code>low</code></td><td>Tone and colour grading</td></tr><tr><td><code>medium</code></td><td>Plus bloom and edge smoothing</td></tr><tr><td><code>high</code></td><td>Plus sun shadows and light shafts</td></tr><tr><td><code>ultra</code></td><td>Plus ambient occlusion and higher resolution shadows</td></tr></tbody></table></div>
+<p>Switch with the command <code>/shaders high</code> or, in a plugin, with <code>ctx.setShaderQuality('high')</code>. The default is <code>high</code>. The <a href="/docs/commands/#en-image">commands</a> adjust each effect separately.</p>
+<h2 id="en-dynamic-resolution">Dynamic resolution</h2>
+<p>With <code>dynamicResolution: true</code> in <code>runEngineWorker</code>, the engine lowers the internal resolution when the GPU goes over 7 ms per frame. The floor is 60% per axis. Both values can be changed:</p>
+<figure class="code"><pre tabindex="0"><code>dynamicResolution: { targetMs: 10, minScale: 0.5 }</code></pre></figure>
+<h2 id="en-custom-passes">Custom passes</h2>
+<p>A screen pass receives the previous image in <code>tDiffuse</code> and draws over it:</p>
+<figure class="code"><figcaption>False-colour image</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">EnginePlugin</span><span class="tok-pun">,</span> <span class="tok-cls">ScreenPass</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">ShaderMaterial</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> thermal<span class="tok-pun">:</span> <span class="tok-cls">ScreenPass</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  enabled<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span>
+  order<span class="tok-pun">:</span> <span class="tok-num">100</span><span class="tok-pun">,</span>
+  material<span class="tok-pun">:</span> <span class="tok-kw">new</span> <span class="tok-fn">ShaderMaterial</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    uniforms<span class="tok-pun">:</span> <span class="tok-pun">{</span> tDiffuse<span class="tok-pun">:</span> <span class="tok-pun">{</span> value<span class="tok-pun">:</span> <span class="tok-kw">null</span> <span class="tok-pun">}</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
+    vertexShader<span class="tok-pun">:</span> <span class="tok-str">'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }'</span><span class="tok-pun">,</span>
+    fragmentShader<span class="tok-pun">:</span> <span class="tok-str">`
+      varying vec2 vUv;
+      uniform sampler2D tDiffuse;
+      void main() {
+        float light = dot(texture2D(tDiffuse, vUv).rgb, vec3(0.3, 0.6, 0.1));
+        gl_FragColor = vec4(light, light * light, 1.0 - light, 1.0);
+        #include &lt;colorspace_fragment&gt;
+      }`</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> thermalPlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'thermal'</span><span class="tok-pun">,</span>
+  setup<span class="tok-pun">:</span> <span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> ctx<span class="tok-pun">.</span>postProcessor<span class="tok-pun">.</span><span class="tok-fn">add</span><span class="tok-pun">(</span>thermal<span class="tok-pun">)</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>Passes run in ascending <code>order</code>. With <code>needsDepth: true</code>, the pass also gets the depth in <code>tDepth</code>. Uniforms such as <code>uTime</code>, <code>uResolution</code>, <code>uSunDirection</code> and <code>uCameraPos</code> are filled in when the material declares them.</p>
+<h2 id="en-three-js-objects">Three.js objects</h2>
+<p><code>ctx.scene</code> is an ordinary scene. Meshes, lines and lights added by a plugin appear together with the world, in both modes. Positions are in voxels.</p>
+<p>Voxel particles come from <code>ctx.particles.emit</code>, with position, velocity, colour, size and lifetime. They collide with the world.</p></article>
 
       <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between shadow-xs gap-4">
-        <a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="/docs/blocks/">
+        <a class="text-xs text-slate-600 hover:text-slate-900 flex items-center gap-1 font-mono" href="/docs/dimensions/">
           <span class="material-symbols-outlined text-[16px]">arrow_back</span>
-          <span><span data-lang="pt" class="">Definindo blocos: BlockRegistry</span><span data-lang="en" class="" hidden>Defining blocks: BlockRegistry</span></span>
+          <span><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></span>
         </a>
         <a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="/docs/physics/">
-          <span><span data-lang="pt" class="">Movimento & colisão: física cinemática</span><span data-lang="en" class="" hidden>Movement & collision: kinematic physics</span></span>
+          <span><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></span>
           <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
         </a>
       </footer>

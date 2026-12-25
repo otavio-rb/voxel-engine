@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html class="light" lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+  <title data-lang="pt">Primeiros passos · Manual @voxel/engine</title>
+  <title data-lang="en" hidden>Getting started · @voxel/engine Manual</title>
+  <meta name="description" data-lang="pt" content="Um mundo voxel completo em cinco arquivos pequenos."/>
+  <meta name="description" data-lang="en" content="A complete voxel world in five small files." hidden/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "on-surface-variant": "#475569",
+            "outline-variant": "#e2e8f0",
+            "on-surface": "#0f172a",
+            "tertiary": "#7c3aed",
+            "surface-variant": "#f8fafc",
+            "primary": "#059669",
+            "surface": "#ffffff"
+          },
+          fontFamily: {
+            "display": ["Plus Jakarta Sans", "Inter", "sans-serif"],
+            "body-md": ["Inter", "sans-serif"],
+            "code-inline": ["JetBrains Mono", "monospace"],
+            "label-sm": ["JetBrains Mono", "monospace"],
+            "badge-voxel": ["JetBrains Mono", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @layer base { html, body { margin: 0; padding: 0; } }
+  </style>
+  <style>
+    html, body { background-color: #0b0f17; }
+    .bg-white, .bg-white\/85, .bg-white\/95 { background-color: #0b0f17 !important; }
+    .bg-slate-50 { background-color: #121826 !important; }
+    .bg-slate-100, .hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover { background-color: #1a2232 !important; }
+    .bg-slate-200 { background-color: #263044 !important; }
+    .border-slate-200 { border-color: #232c3d !important; }
+    .border-slate-300, .hover\:border-slate-300:hover { border-color: #2e3a4e !important; }
+    .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #232c3d !important; }
+    .text-slate-900, .hover\:text-slate-900:hover { color: #f1f5f9 !important; }
+    .text-slate-800, .hover\:text-slate-800:hover { color: #dce3ec !important; }
+    .text-slate-700 { color: #c3ccd9 !important; }
+    .text-slate-600 { color: #a3aec0 !important; }
+    .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14) !important; }
+    .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35) !important; }
+    .text-emerald-700, .hover\:text-emerald-700:hover { color: #34d399 !important; }
+    .text-emerald-800, .hover\:text-emerald-800:hover { color: #6ee7b7 !important; }
+    .text-emerald-900 { color: #6ee7b7 !important; }
+    .bg-sky-50 { background-color: rgba(56, 189, 248, 0.14) !important; }
+    .border-sky-200 { border-color: rgba(56, 189, 248, 0.4) !important; }
+    .text-sky-800, .text-sky-900 { color: #7dd3fc !important; }
+    .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; }
+    .text-amber-900 { color: #fcd34d !important; }
+
+    html { scrollbar-width: thin; scrollbar-color: #2e3a4e #0b0f17; }
+    *::-webkit-scrollbar { width: 10px; height: 10px; }
+    *::-webkit-scrollbar-track { background: transparent; }
+    *::-webkit-scrollbar-thumb { background-color: #2e3a4e; border-radius: 6px; border: 2px solid #0b0f17; }
+    *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
+    *::-webkit-scrollbar-corner { background: #0b0f17; }
+  </style>
+  <link rel="stylesheet" href="/docs/src/manual.css"/>
+</head>
+<body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
+
+  <header class="fixed top-0 left-0 right-0 h-16 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 z-50 flex items-center justify-between px-6 shadow-sm">
+    <div class="flex items-center gap-4">
+      <button id="mobile-menu-btn" class="md:hidden text-slate-800 p-1 hover:bg-slate-100 rounded" aria-label="Abrir Menu">
+        <span class="material-symbols-outlined text-[22px]">menu</span>
+      </button>
+      <a href="/docs/" class="flex items-center gap-3">
+        <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
+        <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
+      </a>
+    </div>
+    
+    <div class="flex items-center gap-4">
+      <nav class="hidden lg:flex items-center gap-4 text-xs font-medium">
+        <a class="text-emerald-700 font-semibold" href="/docs/"><span data-lang="pt" class="">Manual</span><span data-lang="en" class="" hidden>Manual</span></a>
+        <a class="text-slate-600 hover:text-slate-900 transition-colors" href="/docs/api/"><span data-lang="pt" class="">Docs</span><span data-lang="en" class="" hidden>Docs</span></a>
+        <a class="text-slate-600 hover:text-emerald-700 transition-colors flex items-center gap-1" href="https://voxel-engine-js.vercel.app" target="_blank" rel="noreferrer">
+          <span data-lang="pt" class="">Demo Online</span><span data-lang="en" class="" hidden>Live Demo</span><span class="material-symbols-outlined text-[14px]">open_in_new</span>
+        </a>
+      </nav>
+      <div class="h-4 w-px bg-slate-200 hidden lg:block"></div>
+      <div class="flex items-center gap-2">
+        <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-mono" id="docs-lang-toggle" title="Alterar idioma / Switch language">
+          <button type="button" data-lang="pt" class="px-2 py-0.5 rounded font-semibold transition-all bg-slate-700 text-emerald-400 shadow-xs">PT</button>
+          <button type="button" data-lang="en" class="px-2 py-0.5 rounded font-semibold transition-all text-slate-500 hover:text-slate-200">EN</button>
+        </div>
+        <a class="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 font-code-inline text-xs text-slate-700 hover:bg-slate-100 transition-colors" href="https://github.com/otavio-rb/voxel-engine" target="_blank" rel="noreferrer">
+          <span class="material-symbols-outlined text-[16px]">code</span><span>GitHub</span>
+        </a>
+      </div>
+    </div>
+  </header>
+
+  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
+    <nav class="flex flex-col gap-5">
+      <div>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
+      </div>
+      <div>
+        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
+          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
+      </div>
+    </nav>
+  </aside>
+
+    <aside class="fixed right-0 top-16 bottom-0 w-60 bg-white border-l border-slate-200 z-40 hidden xl:flex flex-col px-4 py-6 overflow-y-auto">
+      <span class="mb-3 text-slate-900 text-xs font-semibold"><span data-lang="pt" class="">Nesta página</span><span data-lang="en" class="" hidden>On this page</span></span>
+      <nav data-lang="pt" class="text-xs text-slate-600"><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#instalacao">Instalação</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#os-cinco-arquivos-de-um-mundo">Os cinco arquivos de um mundo</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#1-a-pagina">1. A página</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#2-a-thread-principal">2. A thread principal</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#3-o-engine-worker">3. O engine worker</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#4-o-chunk-worker">4. O chunk worker</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#5-o-conteudo">5. O conteúdo</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#controles">Controles</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#proximo-passo">Próximo passo</a></nav>
+<nav data-lang="en" class="text-xs text-slate-600" lang="en" hidden><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-installation">Installation</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-the-five-files-of-a-world">The five files of a world</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#en-1-the-page">1. The page</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#en-2-the-main-thread">2. The main thread</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#en-3-the-engine-worker">3. The engine worker</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#en-4-the-chunk-worker">4. The chunk worker</a>
+<a class="block hover:text-emerald-700 py-1 pl-5 transition-colors" href="#en-5-the-content">5. The content</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-controls">Controls</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-next-step">Next step</a></nav>
+    </aside>
+  <div class="md:pl-72 xl:pr-60">
+    <main class="w-full min-h-screen pt-20 bg-white px-6 lg:px-12 max-w-[900px] mx-auto pb-20">
+
+      <section data-lang="pt"  class="flex items-center gap-2 text-slate-500 text-xs mb-4">
+        <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
+          <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-emerald-700 font-semibold">Primeiros passos</span>
+      </section>
+      <section data-lang="en" hidden class="flex items-center gap-2 text-slate-500 text-xs mb-4">
+        <a class="hover:text-emerald-700 transition-colors flex items-center gap-1" href="/docs/">
+          <span class="material-symbols-outlined text-[14px]">home</span><span>Manual</span>
+        </a>
+        <span class="text-slate-300">/</span>
+        <span class="text-emerald-700 font-semibold">Getting started</span>
+      </section>
+      <header class="flex flex-col gap-3 mb-10">
+        <h1 class="text-3xl font-extrabold tracking-tight text-slate-900 font-display"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></h1>
+        <p class="text-base text-slate-600 leading-relaxed"><span data-lang="pt" class="">Um mundo voxel completo em cinco arquivos pequenos.</span><span data-lang="en" class="" hidden>A complete voxel world in five small files.</span></p>
+      </header>
+<article data-lang="pt" class="manual"><h2 id="instalacao">Instalação</h2>
+<p>A engine ainda não está publicada no npm. Use o repositório direto:</p>
+<figure class="code"><pre tabindex="0"><code>git clone https://github.com/otavio-rb/voxel-engine.git
+cd voxel-engine
+npm install
+npm run dev</code></pre></figure>
+<p>O jogo de exemplo abre em <code>http://localhost:5173/</code> e este manual em <code>http://localhost:5173/docs/</code>. É preciso Node.js 18 ou mais novo e um navegador com WebGL 2 e <code>OffscreenCanvas</code>.</p>
+<p>Para usar a engine em outro projeto, aponte a dependência para a pasta <code>engine/</code>, que é um pacote com três entradas:</p>
+<figure class="code"><pre tabindex="0"><code>"dependencies": { "@voxel/engine": "file:../voxel-engine/engine" }</code></pre></figure>
+<p>O pacote expõe TypeScript, sem etapa de build. No Vite, inclua <code>@voxel/engine</code> em <code>optimizeDeps.exclude</code> e libere a pasta em <code>server.fs.allow</code>.</p>
+<h2 id="os-cinco-arquivos-de-um-mundo">Os cinco arquivos de um mundo</h2>
+<p>Um mundo precisa de uma página, dois workers e um arquivo de conteúdo que os dois workers dividem. Os arquivos abaixo estão completos: copie os cinco para uma pasta e o mundo abre.</p>
+<h3 id="1-a-pagina">1. A página</h3>
+<figure class="code"><figcaption>index.html</figcaption><pre tabindex="0"><code>&lt;!doctype html&gt;
+&lt;html&gt;
+  &lt;head&gt;
+    &lt;style&gt;body { margin: 0; overflow: hidden; } canvas { display: block; }&lt;/style&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;canvas&gt;&lt;/canvas&gt;
+    &lt;script type="module" src="./main.ts"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre></figure>
+<p>O canvas ocupa sempre a janela inteira. A engine o redimensiona sozinha.</p>
+<h3 id="2-a-thread-principal">2. A thread principal</h3>
+<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<p><code>start</code> liga a simulação e tenta prender o ponteiro. O navegador só permite isso depois de um clique, e por isso o clique no canvas chama <code>lockPointer</code> de novo.</p>
+<h3 id="3-o-engine-worker">3. O engine worker</h3>
+<figure class="code"><figcaption>engine.worker.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runEngineWorker <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerContent <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./content'</span><span class="tok-pun">;</span>
+
+<span class="tok-fn">runEngineWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+  setup<span class="tok-pun">:</span> registerContent<span class="tok-pun">,</span>
+  createChunkWorker<span class="tok-pun">:</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./chunk.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">,</span>
+  hotbar<span class="tok-pun">:</span> <span class="tok-pun">[</span><span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">]</span><span class="tok-pun">,</span>
+  spawnPoint<span class="tok-pun">:</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">60</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<h3 id="4-o-chunk-worker">4. O chunk worker</h3>
+<figure class="code"><figcaption>chunk.worker.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runChunkWorker <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerContent <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./content'</span><span class="tok-pun">;</span>
+
+<span class="tok-fn">runChunkWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span> setup<span class="tok-pun">:</span> registerContent <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<h3 id="5-o-conteudo">5. O conteúdo</h3>
+<figure class="code"><figcaption>content.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry<span class="tok-pun">,</span> worldGeneratorRegistry<span class="tok-pun">,</span> type <span class="tok-cls">ChunkContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">registerContent</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">1</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'stone'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x8a8d93</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">2</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'grass'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x6aa84f</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    id<span class="tok-pun">:</span> <span class="tok-num">3</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'water'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x2f86d8</span><span class="tok-pun">,</span>
+    solid<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> opaque<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> transparent<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> fluid<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> flows<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> swimmable<span class="tok-pun">:</span> <span class="tok-kw">true</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
+    <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">ChunkContext</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">const</span> height <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span><span class="tok-num">24</span> <span class="tok-pun">+</span> ctx<span class="tok-pun">.</span><span class="tok-fn">octaveBaseNoise</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">4</span><span class="tok-pun">)</span> <span class="tok-pun">*</span> <span class="tok-num">14</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+            <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span> height<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">=</span><span class="tok-pun">=</span><span class="tok-pun">=</span> height<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> <span class="tok-num">20</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+          <span class="tok-pun">}</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre></figure>
+<aside class="warning">Os registros de blocos e geradores existem uma vez <strong>por thread</strong>. Chame a mesma função <code>setup</code> nos dois workers. Se o engine worker não conhecer os blocos, o mundo aparece, mas colisão, mira e fluidos não funcionam.</aside>
+<p>O gerador se chama <code>default</code> porque é o nome que a dimensão padrão procura. Para usar outro nome, registre uma <a href="/docs/dimensions/">dimensão</a> que aponte para ele.</p>
+<h2 id="controles">Controles</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Entrada</th><th>Efeito</th></tr></thead><tbody><tr><td>W, A, S, D</td><td>Andar ou voar</td></tr><tr><td>Espaço</td><td>Pular, ou subir em voo</td></tr><tr><td>Shift</td><td>Agachar, ou descer em voo</td></tr><tr><td>Ctrl, ou W duas vezes</td><td>Correr</td></tr><tr><td>Botão esquerdo e direito</td><td>Quebrar e colocar bloco</td></tr><tr><td>1 a 9 e roda do mouse</td><td>Escolher o bloco da <code>hotbar</code></td></tr></tbody></table></div>
+<p>A engine não traz interface. Menu, chat e inventário são da sua aplicação, e há uma versão pronta em <code>examples/game/ui/</code>.</p>
+<h2 id="proximo-passo">Próximo passo</h2>
+<p>Leia <a href="/docs/architecture/">Arquitetura</a> para entender o que pode rodar em cada thread. Depois, escolha entre <a href="/docs/procedural-generation/">gerar o mundo</a> e <a href="/docs/async-loading/">carregá-lo de fora</a>.</p></article>
+<article data-lang="en" class="manual" lang="en" hidden><h2 id="en-installation">Installation</h2>
+<p>The engine is not published on npm yet. Use the repository directly:</p>
+<figure class="code"><pre tabindex="0"><code>git clone https://github.com/otavio-rb/voxel-engine.git
+cd voxel-engine
+npm install
+npm run dev</code></pre></figure>
+<p>The sample game opens at <code>http://localhost:5173/</code> and this manual at <code>http://localhost:5173/docs/</code>. You need Node.js 18 or newer and a browser with WebGL 2 and <code>OffscreenCanvas</code>.</p>
+<p>To use the engine in another project, point the dependency at the <code>engine/</code> folder, which is a package with three entry points:</p>
+<figure class="code"><pre tabindex="0"><code>"dependencies": { "@voxel/engine": "file:../voxel-engine/engine" }</code></pre></figure>
+<p>The package exposes TypeScript, with no build step. In Vite, add <code>@voxel/engine</code> to <code>optimizeDeps.exclude</code> and allow the folder in <code>server.fs.allow</code>.</p>
+<h2 id="en-the-five-files-of-a-world">The five files of a world</h2>
+<p>A world needs a page, two workers and one content file that both workers share. The files below are complete: copy all five into a folder and the world opens.</p>
+<h3 id="en-1-the-page">1. The page</h3>
+<figure class="code"><figcaption>index.html</figcaption><pre tabindex="0"><code>&lt;!doctype html&gt;
+&lt;html&gt;
+  &lt;head&gt;
+    &lt;style&gt;body { margin: 0; overflow: hidden; } canvas { display: block; }&lt;/style&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;canvas&gt;&lt;/canvas&gt;
+    &lt;script type="module" src="./main.ts"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre></figure>
+<p>The canvas always fills the whole window. The engine resizes it for you.</p>
+<h3 id="en-2-the-main-thread">2. The main thread</h3>
+<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<p><code>start</code> turns the simulation on and tries to lock the pointer. The browser only allows that after a click, which is why clicking the canvas calls <code>lockPointer</code> again.</p>
+<h3 id="en-3-the-engine-worker">3. The engine worker</h3>
+<figure class="code"><figcaption>engine.worker.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runEngineWorker <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerContent <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./content'</span><span class="tok-pun">;</span>
+
+<span class="tok-fn">runEngineWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+  setup<span class="tok-pun">:</span> registerContent<span class="tok-pun">,</span>
+  createChunkWorker<span class="tok-pun">:</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./chunk.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">,</span>
+  hotbar<span class="tok-pun">:</span> <span class="tok-pun">[</span><span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">]</span><span class="tok-pun">,</span>
+  spawnPoint<span class="tok-pun">:</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">60</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<h3 id="en-4-the-chunk-worker">4. The chunk worker</h3>
+<figure class="code"><figcaption>chunk.worker.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runChunkWorker <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerContent <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./content'</span><span class="tok-pun">;</span>
+
+<span class="tok-fn">runChunkWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span> setup<span class="tok-pun">:</span> registerContent <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
+<h3 id="en-5-the-content">5. The content</h3>
+<figure class="code"><figcaption>content.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry<span class="tok-pun">,</span> worldGeneratorRegistry<span class="tok-pun">,</span> type <span class="tok-cls">ChunkContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">registerContent</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">1</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'stone'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x8a8d93</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">2</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'grass'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x6aa84f</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    id<span class="tok-pun">:</span> <span class="tok-num">3</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'water'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x2f86d8</span><span class="tok-pun">,</span>
+    solid<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> opaque<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> transparent<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> fluid<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> flows<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> swimmable<span class="tok-pun">:</span> <span class="tok-kw">true</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
+    <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">ChunkContext</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">const</span> height <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span><span class="tok-num">24</span> <span class="tok-pun">+</span> ctx<span class="tok-pun">.</span><span class="tok-fn">octaveBaseNoise</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">4</span><span class="tok-pun">)</span> <span class="tok-pun">*</span> <span class="tok-num">14</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+            <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span> height<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">=</span><span class="tok-pun">=</span><span class="tok-pun">=</span> height<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> <span class="tok-num">20</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+          <span class="tok-pun">}</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre></figure>
+<aside class="warning">The block and generator registries exist once <strong>per thread</strong>. Call the same <code>setup</code> function in both workers. If the engine worker does not know the blocks, the world shows up, but collision, targeting and fluids do not work.</aside>
+<p>The generator is called <code>default</code> because that is the name the default dimension looks for. To use another name, register a <a href="/docs/dimensions/">dimension</a> that points to it.</p>
+<h2 id="en-controls">Controls</h2>
+<div class="table-scroll" tabindex="0"><table><thead><tr><th>Input</th><th>Effect</th></tr></thead><tbody><tr><td>W, A, S, D</td><td>Walk or fly</td></tr><tr><td>Space</td><td>Jump, or go up while flying</td></tr><tr><td>Shift</td><td>Sneak, or go down while flying</td></tr><tr><td>Ctrl, or W twice</td><td>Sprint</td></tr><tr><td>Left and right button</td><td>Break and place a block</td></tr><tr><td>1 to 9 and mouse wheel</td><td>Pick a block from the <code>hotbar</code></td></tr></tbody></table></div>
+<p>The engine ships no interface. Menus, chat and inventory belong to your application, and a ready-made version lives in <code>examples/game/ui/</code>.</p>
+<h2 id="en-next-step">Next step</h2>
+<p>Read <a href="/docs/architecture/">Architecture</a> to learn what can run on each thread. Then choose between <a href="/docs/procedural-generation/">generating the world</a> and <a href="/docs/async-loading/">loading it from outside</a>.</p></article>
+
+      <footer class="mt-12 p-6 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between shadow-xs gap-4">
+        <span></span>
+        <a class="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 transition-colors flex items-center gap-1.5 text-xs shadow-sm ml-auto" href="/docs/architecture/">
+          <span><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></span>
+          <span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+        </a>
+      </footer>
+    </main>
+  </div>
+
+  <script>
+    document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
+      document.getElementById('docs-sidebar')?.classList.toggle('-translate-x-full');
+    });
+  </script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>
