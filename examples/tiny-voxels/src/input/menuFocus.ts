@@ -1,8 +1,8 @@
 export interface Box { x: number; y: number; w: number; h: number }
 
 /**
- * O proximo item na direcao (dx, dy): o mais perto na mesma linha ou coluna, e so sem ninguem nela o
- * mais perto na diagonal. -1 quando nao ha nada para la.
+ * O proximo item na direcao (dx, dy). Para os lados, so na mesma linha; para cima e para baixo, o mais
+ * perto na mesma coluna e, sem ninguem nela, na diagonal. -1 quando nao ha nada para la.
  */
 export function nextInDirection(from: Box, items: Box[], dx: number, dy: number): number {
   let best = -1, bestCost = Infinity;
@@ -14,6 +14,7 @@ export function nextInDirection(from: Box, items: Box[], dx: number, dy: number)
     if (ahead < 2 || ahead < ((dx ? item.w : item.h) / 2) * 0.5) return;
     // Itens que se sobrepoem na outra direcao estao na mesma linha ou coluna.
     const gap = dx ? Math.max(0, Math.abs(iy) - (item.h + from.h) / 2) : Math.max(0, Math.abs(ix) - (item.w + from.w) / 2);
+    if (dx && gap > 0) return;
     const cost = ahead + (gap > 0 ? 1000 + gap * 4 : 0) + Math.abs(dx ? iy : ix) * 0.3;
     if (cost < bestCost) [best, bestCost] = [i, cost];
   });
@@ -75,7 +76,7 @@ export class MenuFocus {
     if (this.menu === menu && this.current?.isConnected && this.items(menu).includes(this.current)) return this.current;
     const items = this.items(menu);
     if (items.length === 0) return null;
-    let next = menu.querySelector<HTMLElement>('[data-first]:not(:disabled)') ?? items[0];
+    let next = menu.querySelector<HTMLElement>('[data-first]:not(:disabled), .inv-catalog-slot') ?? items[0];
     if (this.menu === menu) {
       const far = (el: Element) => { const b = boxOf(el); return Math.hypot(b.x - this.box.x, b.y - this.box.y); };
       next = items.reduce((a, b) => (far(b) < far(a) ? b : a));

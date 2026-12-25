@@ -109,6 +109,8 @@ test('menus: o foco vai para o vizinho da mesma linha antes do mais perto em dia
   assert.equal(nextInDirection(items[2], items, 0, 1), 3);
   assert.equal(nextInDirection(items[3], items, 0, 1), 4);
   assert.equal(nextInDirection(items[0], items, 0, -1), -1);
+  // De um botao largo, para o lado nao pula para outra linha.
+  assert.equal(nextInDirection(items[3], items, 1, 0), -1);
 });
 
 test('escolhas: o celular nasce com voxel de 8 cm, e lixo guardado nao quebra nada', async (t) => {

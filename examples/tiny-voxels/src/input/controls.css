@@ -152,6 +152,14 @@ body[data-device='touch'] .mc-desc-box { justify-content: center; }
 body[data-device='touch'] .mc-btn { min-height: 44px; }
 body[data-device='touch'] .mc-options-grid { margin-bottom: 12px; }
 
+/* Controle numa tela de celular: Jogar tambem vem primeiro, sem precisar rolar ate o fim. */
+@media (max-height: 500px), (max-width: 599px) {
+  body[data-device='pad'] .mc-panel { display: flex; flex-direction: column; max-height: calc(100% - var(--t) - var(--b)); padding: 14px; overflow-y: auto; }
+  body[data-device='pad'] .mc-panel > * { order: 2; flex-shrink: 0; }
+  body[data-device='pad'] .mc-title { order: 0; margin-bottom: 10px; }
+  body[data-device='pad'] .mc-actions { order: 1; margin-bottom: 12px; }
+}
+
 /* Inventario: a lista fica com o espaco que sobrar. */
 body[data-device='touch'] .inventory-panel { width: calc(100% - var(--l) - var(--r)); max-height: calc(100% - var(--t) - var(--b)); }
 body[data-device='touch'] .inventory-title { display: none; }
