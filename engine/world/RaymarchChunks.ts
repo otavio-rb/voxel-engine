@@ -366,6 +366,15 @@ export class RaymarchChunks implements ChunkRenderer {
     this.brickMap.assertWindowCoversView(view.xz, view.down, view.up);
   }
 
+  /** As texturas morreram com o contexto WebGL: cria outras e poe todo chunk carregado na fila. */
+  public restore(renderer: WebGLRenderer): void {
+    this.brickMap.restore(renderer);
+    for (const chunk of this.store.loaded.values()) {
+      chunk.inBrickMap = false;
+      this.queuePublish(chunk);
+    }
+  }
+
   /** Numeros do brickmap para o relatorio de memoria e para o HUD de depuracao. */
   public stats(): {
     slotsUsed: number; totalSlots: number; peakSlotsUsed: number;

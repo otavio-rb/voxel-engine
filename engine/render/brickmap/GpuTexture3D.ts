@@ -97,11 +97,19 @@ export class GpuTexture3D {
       bindTexture: (type: number, tex: WebGLTexture | null) => void;
     };
 
+    const limit = gl.getParameter(gl.MAX_3D_TEXTURE_SIZE) as number;
+    if (Math.max(this.width, this.height, this.depth) > limit) {
+      throw new Error(`GpuTexture3D: ${this.width}x${this.height}x${this.depth} passa do limite da placa (${limit})`);
+    }
     const tex = gl.createTexture();
     if (!tex) throw new Error('GpuTexture3D: gl.createTexture falhou');
 
     state.bindTexture(gl.TEXTURE_3D, tex);
     gl.texStorage3D(gl.TEXTURE_3D, 1, gl[this.internalFormat], this.width, this.height, this.depth);
+    // Sem memoria de video o WebGL nao lanca nada, e o mundo inteiro sairia preto.
+    if (gl.getError() === gl.OUT_OF_MEMORY) {
+      throw new Error(`GpuTexture3D: sem memoria de video para ${Math.round(this.byteLength / 1048576)} MB`);
+    }
     // Textura inteira: filtro tem de ser NEAREST, e o wrap evita amostrar a face oposta
     // quando o DDA passa um texel do limite.
     gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);

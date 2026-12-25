@@ -27,6 +27,8 @@ export function fakeRenderer() {
     writes: [],
     createTexture: () => ({}),
     deleteTexture() {},
+    getParameter: () => 2048,
+    getError: () => 0,
     texStorage3D(_target, _levels, format, w, h, d) {
       const n = CHANNELS[format];
       Object.assign(bound, { format, w, h, d, n, data: new Uint32Array(w * h * d * n) });

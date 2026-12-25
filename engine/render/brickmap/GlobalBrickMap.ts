@@ -165,6 +165,18 @@ export class GlobalBrickMap {
     this.regions.attach(renderer);
   }
 
+  /** Texturas novas e vazias, depois que o contexto WebGL antigo se perdeu. */
+  public restore(renderer: WebGLRenderer): void {
+    for (const texture of [this.indirection, this.atlas, this.masks, this.regions]) texture.dispose();
+    this.grid.fill(TAG_EMPTY);
+    this.regionBits.fill(0);
+    this.dirtyRegions.clear();
+    this.chunkSlots.clear();
+    this.freeCount = this.freeSlots.length;
+    for (let i = 0; i < this.freeCount; i++) this.freeSlots[i] = this.freeCount - 1 - i;
+    this.attach(renderer);
+  }
+
   public get isAttached(): boolean {
     return this.indirection.isAttached && this.atlas.isAttached;
   }

@@ -1221,6 +1221,11 @@ export default class ProceduralWorld extends Group {
     });
   }
 
+  /** Depois de a placa perder o contexto WebGL e devolver: reenvia os voxels que estao na memoria. */
+  public restoreRenderer(renderer: WebGLRenderer): void {
+    this.raymarch?.restore(renderer);
+  }
+
   /** Numeros do brickmap para o relatorio de memoria e para o HUD; `null` no modo de malha. */
   public brickMapStats(): ReturnType<RaymarchChunks['stats']> | null {
     return this.raymarch?.stats() ?? null;

@@ -142,6 +142,8 @@ export default class Player {
   public readonly body: KinematicBody;
 
   private readonly keys: Record<string, boolean> = {};
+  /** Direcao de um controle analogico, somada as teclas: `x` para a direita, `z` para a frente. */
+  private readonly analog = { x: 0, z: 0 };
   /** Voxels por bloco; 1 no voxel classico. Ver PlayerOptions.voxelsPerBlock. */
   public readonly voxelsPerBlock: number;
   /** Escala relativa do corpo do jogador. */
@@ -373,6 +375,13 @@ export default class Player {
     this.keys[key.toLowerCase()] = false;
   }
 
+  /** Andar com intensidade, de -1 a 1 por eixo. Vale ate a proxima chamada ou ate soltar a trava. */
+  public setMove(x: number, z: number): void {
+    const size = Math.max(1, Math.hypot(x, z));
+    this.analog.x = Number.isFinite(x) ? x / size : 0;
+    this.analog.z = Number.isFinite(z) ? z / size : 0;
+  }
+
   public onMouseMove(movementX: number, movementY: number): void {
     this.controls.onMouseMove(movementX, movementY);
   }
@@ -384,6 +393,7 @@ export default class Player {
     } else {
       this.controls.unlock();
       Object.keys(this.keys).forEach((k) => (this.keys[k] = false));
+      this.setMove(0, 0);
       this.sprinting = false;
     }
   }
@@ -549,9 +559,9 @@ export default class Player {
   private tickFlying(): void {
     const { forward, right } = this.horizontalAxes();
     const dir = new Vector3()
-      .addScaledVector(forward, this.axis('w', 's'))
-      .addScaledVector(right, this.axis('d', 'a'));
-    if (dir.lengthSq() > 0) dir.normalize();
+      .addScaledVector(forward, this.moveForward())
+      .addScaledVector(right, this.moveRight());
+    if (dir.lengthSq() > 1) dir.normalize();
 
     const pos = this.body.position;
     pos.addScaledVector(dir, this.flySpeed).add(this.pendingExternal);
@@ -573,8 +583,8 @@ export default class Player {
 
     // ── Input ──────────────────────────────────────────────────────────────
     this.sneaking = !!this.keys['shift'];
-    let forward = this.axis('w', 's');
-    let strafe = this.axis('d', 'a');
+    let forward = this.moveForward();
+    let strafe = this.moveRight();
     if (this.sneaking) {
       forward *= this.mv.SNEAK_MULTIPLIER;
       strafe *= this.mv.SNEAK_MULTIPLIER;
@@ -742,5 +752,13 @@ export default class Player {
 
   private axis(positive: string, negative: string): number {
     return (this.keys[positive] ? 1 : 0) - (this.keys[negative] ? 1 : 0);
+  }
+
+  private moveForward(): number {
+    return Math.max(-1, Math.min(1, this.axis('w', 's') + this.analog.z));
+  }
+
+  private moveRight(): number {
+    return Math.max(-1, Math.min(1, this.axis('d', 'a') + this.analog.x));
   }
 }

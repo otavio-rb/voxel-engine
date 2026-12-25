@@ -26,3 +26,15 @@ export {
   type MicrovoxelBuilderContext,
   type MicrovoxelMeshBuilder
 } from './blocks/BlockRegistry';
+export {
+  GamepadInput,
+  PAD_BUTTONS,
+  padBrand,
+  shapeStick,
+  type GamepadInputOptions,
+  type PadBrand,
+  type PadButton,
+  type PadFrame,
+  type PadLike,
+  type StickOptions
+} from './input/GamepadInput';

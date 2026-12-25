@@ -274,6 +274,7 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
       case 'resize':
         camera.aspect = payload.width / payload.height;
         camera.updateProjectionMatrix();
+        if (payload.pixelRatio) renderer.setPixelRatio(payload.pixelRatio);
         renderer.setSize(payload.width, payload.height, false);
         break;
       case 'keydown':
@@ -284,6 +285,9 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
       case 'keyup':
         player?.onKeyUp(payload.key);
         ctx.emit('keyup', payload.key);
+        break;
+      case 'move':
+        player?.setMove(payload.x, payload.z);
         break;
       case 'mousemove':
         player?.onMouseMove(payload.movementX, payload.movementY);
@@ -342,6 +346,13 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   renderer.setSize(init.width, init.height, false);
   renderer.setPixelRatio(init.pixelRatio);
   renderer.info.autoReset = true;
+  // Um shader que a placa recusa deixa a tela preta sem lancar nada: a pagina precisa saber.
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    const log = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)]
+      .filter(Boolean).join('\n').trim();
+    console.error('[EngineWorker:SHADER]', log);
+    self.postMessage({ type: 'event', event: 'engine:shader_error', payload: log });
+  };
 
   function detectGpuVram(gpuName: string, gl: WebGLRenderingContext | WebGL2RenderingContext): string {
     try {
@@ -501,14 +512,26 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   const profiler = new FrameProfiler();
   world.profiler = profiler;
 
-  const gpuTimer = new GpuTimer(renderer);
-  gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
-  ctx.postProcessor.gpuTimer = gpuTimer;
+  const startGpuTimer = () => {
+    const gpuTimer = new GpuTimer(renderer);
+    gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
+    ctx.postProcessor.gpuTimer = gpuTimer;
+    world.setGpuTimer(gpuTimer);
+  };
+  startGpuTimer();
   if (options.dynamicResolution) {
     ctx.postProcessor.dynamicResolution = new DynamicResolution(
       options.dynamicResolution === true ? {} : options.dynamicResolution);
   }
-  world.setGpuTimer(gpuTimer);
+
+  // O celular tira a placa de video de uma aba em segundo plano. O three refaz o que e dele; os
+  // voxels sao reenviados a partir da memoria, com tudo o que o jogador construiu.
+  init.canvas.addEventListener('webglcontextlost', () => ctx.emitToMain('engine:context', { lost: true }));
+  init.canvas.addEventListener('webglcontextrestored', () => {
+    startGpuTimer();
+    world.restoreRenderer(renderer);
+    ctx.emitToMain('engine:context', { lost: false });
+  });
 
   // Reutilizados a cada quadro: o estado do ceu vai para os passes de tela sem alocar.
   const sunDirection = new Vector3();
