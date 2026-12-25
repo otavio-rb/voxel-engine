@@ -21,6 +21,9 @@ import { DEFAULT_DIMENSION } from '../../engine/dimension/Dimension';
 import { KinematicBody } from '../../engine/physics/AABBPhysics';
 import { raycastVoxel } from '../../engine/physics/VoxelRaycaster';
 import FluidCellularAutomata, { packCoord, unpackCoord } from '../../engine/physics/FluidCellularAutomata';
+import { FluidVolume } from '../../engine/physics/FluidVolume';
+import { DynamicResolution } from '../../engine/render/DynamicResolution';
+import { createOrbitCameraRig } from '../../engine/camera/OrbitCameraRig';
 import { VoxelParticles } from '../../engine/effects/VoxelParticles';
 import { MOVEMENT, scaleMovement } from '../../engine/player/Player';
 import RNG from '../../engine/utils/rng';
@@ -228,6 +231,10 @@ class Playground {
     this.current = handle;
     document.querySelector('.pg-stop')?.classList.remove('hidden');
 
+    if (this.module.example.visual === 'webgl') {
+      this.stage.show();
+      this.stage.resize();
+    }
     if (this.module.example.visual === '2d') {
       this.stage.show();
       this.stage.resize(2);
@@ -280,6 +287,9 @@ class Playground {
       FluidCellularAutomata,
       packCoord,
       unpackCoord,
+      FluidVolume,
+      DynamicResolution,
+      createOrbitCameraRig,
       VoxelParticles,
       MOVEMENT,
       scaleMovement,
