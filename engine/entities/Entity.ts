@@ -13,9 +13,19 @@ export abstract class Entity {
   public mesh: Mesh;
   protected readonly world: ProceduralWorld;
 
-  constructor(world: ProceduralWorld, dimensions: EntityDimensions, color: number = 0xffffff) {
+  /** Marcada para sair do mundo: o `EntityManager` a remove no fim do tick. */
+  public expired = false;
+
+  /** `color: null` para uma entidade que nao usa `mesh`, como as de `VoxelEntity`. */
+  constructor(world: ProceduralWorld, dimensions: EntityDimensions, color: number | null = 0xffffff) {
     this.world = world;
     this.body = new KinematicBody({ dimensions });
+
+    if (color === null) {
+      this.mesh = new Mesh();
+      this.mesh.visible = false;
+      return;
+    }
 
     const geo = new BoxGeometry(dimensions.width, dimensions.height, dimensions.depth ?? dimensions.width);
     const mat = new MeshStandardMaterial({ color });
@@ -61,6 +71,9 @@ export abstract class Entity {
   }
 
   public abstract update(deltaTime: number): void;
+
+  /** Uma vez por quadro. `alpha`: quanto do proximo tick ja passou, de 0 a 1. */
+  public render(_alpha: number, _frameDeltaMs: number): void {}
 
   protected applyPhysics(dtScale: number = 1.0): void {
     this.body.stepPhysics(this.world, dtScale, true, (axis) => this.onCollision(axis));

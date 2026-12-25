@@ -1,5 +1,6 @@
 import { blockRegistry } from '@voxel/engine/chunk-worker';
 import { registerWorldPalette } from './world/palette';
+import { registerCurrents } from './currents';
 
 export enum TinyBlockType {
   // Geological & Earth
@@ -181,6 +182,9 @@ export function registerBlocks(): void {
         }
       }
     }
+  });
+  registerCurrents({
+    [TinyBlockType.LavaCore]: { resultBlockId: TinyBlockType.Basalt, otherResultBlockId: -1, particleColor: 0xEEF2F7 }
   });
   blockRegistry.register({
     id: TinyBlockType.WaterSpring,

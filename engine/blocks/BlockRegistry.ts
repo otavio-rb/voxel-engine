@@ -35,7 +35,38 @@ export interface FluidReactionRule {
   particleColor?: number;
 }
 
+/**
+ * Agua em regime constante: a celula esta cheia, e o que entra nela e o que sai.
+ *
+ * Por isso nao precisa ser refeita a cada passo. O automato guarda para onde ela corre e so volta
+ * a olhar quando algo em volta muda. Ver `FluidVolume.steady`.
+ */
+export interface FluidCurrent {
+  /** O fluido comum de que ela e feita, e no que vira quando deixa de correr. */
+  fluid: number;
+  /**
+   * `run` corre para o lado; `still` e a mesma agua, parada por falta de quem a alimente; `source`
+   * alimenta sem ser alimentada; `fall` desce; `drop` e uma porcao solta, que cai de verdade.
+   */
+  role: 'run' | 'still' | 'source' | 'fall' | 'drop';
+  /** `run` e `still`: direcao no plano, de 0 a 7, em oitavos de volta a partir de +X para +Z. */
+  heading?: number;
+  /** `run` -> a sua `still`, e o contrario. */
+  twin?: number;
+  /** `run` e `source`: as oito `run`, por direcao, para abrir um canal novo. */
+  runs?: readonly number[];
+  /** O que nasce no ar abaixo dela, e no degrau ao lado. */
+  below?: number;
+  ledge?: number;
+  /** `fall`: solta porcoes deste id no ar em volta, enquanto houver alguem por perto. */
+  pours?: number;
+  /** Quanto espuma, de 0 a 1. So para o desenho. */
+  foam?: number;
+}
+
 export interface FluidBlockConfig {
+  /** Trecho de agua corrente em regime constante. */
+  current?: FluidCurrent;
   /** Viscosity in simulation ticks (1 = flows every tick like water, 3 = flows every 3rd tick like lava). */
   viscosity?: number;
   /** True if this block acts as a continuous fluid source/spring. */
@@ -276,6 +307,15 @@ export class BlockRegistry {
 
   public getFluidReactions(id: number): Record<number, FluidReactionRule> | undefined {
     return this.blocks.get(id)?.fluidConfig?.reactions;
+  }
+
+  public getFluidCurrent(id: number): FluidCurrent | undefined {
+    return this.blocks.get(id)?.fluidConfig?.current;
+  }
+
+  /** Celula que precisa estar na simulacao para fazer efeito: nascente, ou borda que solta agua. */
+  public isFluidEmitter(id: number): boolean {
+    return this.isSpring(id) || this.getFluidCurrent(id)?.pours !== undefined;
   }
 
   public getSurfaceTypeId(id: number): number {

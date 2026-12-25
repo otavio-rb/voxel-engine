@@ -38,3 +38,5 @@ export {
   type PadLike,
   type StickOptions
 } from './input/GamepadInput';
+export { SpatialAudio, type SoundDesign, type SpatialAudioOptions } from './audio/SpatialAudio';
+export * as synth from './audio/synth';

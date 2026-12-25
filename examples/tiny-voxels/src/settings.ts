@@ -9,12 +9,14 @@ export type ControlMode = 'auto' | 'touch' | 'keyboard';
 export type Resolution = 'auto' | 'low' | 'medium' | 'high';
 export type Distance = 'near' | 'medium' | 'far';
 export type Effects = 'low' | 'medium' | 'high';
+export type Animals = 'off' | 'few' | 'many';
+export type SoundVolume = 'off' | 'low' | 'medium' | 'high';
 export type WindChoice = 'off' | 'breeze' | 'strong';
 
 export interface Settings {
   /** Perfil de celular: mundo menor, menos raios por pixel e menos workers. */
   phone: boolean;
-  /** Voxels por metro; 0 e o padrao de config.ts. */
+  /** Voxels por metro: 12 (8,3 cm) ou 25 (4 cm). */
   voxels: number;
   distance: Distance;
   resolution: Resolution;
@@ -28,21 +30,37 @@ export interface Settings {
   deadzone: number;
   /** Altura do personagem, em metros. */
   playerHeight: number;
+  sound: SoundVolume;
+  animals: Animals;
+  /** Folhas que se soltam das copas. */
+  leaves: boolean;
   wind: WindChoice;
 }
 
 export const DEFAULT_PLAYER_HEIGHT = 1.1;
 
-const DEFAULTS: Settings = {
-  phone: false, voxels: 0, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
-  sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
-  playerHeight: DEFAULT_PLAYER_HEIGHT, wind: 'breeze'
-};
 /** Voxel de 8,3 cm: com 4 cm o mesmo alcance em metros custa oito vezes mais memoria. */
 export const PHONE_VOXELS = 12;
+/**
+ * O tamanho do voxel no PC para quem nunca escolheu: 12 (8,3 cm, ve a 62 m) ou 25 (4 cm, ve a 30 m).
+ * `VITE_VOXELS_PER_METER` troca no build; `?voxel=4` ou `?voxel=8`, no endereco; e ha a pausa.
+ */
+export const DESKTOP_VOXELS = fromBuild() ?? 12;
+
+function fromBuild(): number | null {
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  const asked = Math.round(Number(env?.VITE_VOXELS_PER_METER));
+  return asked >= 8 && asked <= 32 ? asked : null;
+}
+
+const DEFAULTS: Settings = {
+  phone: false, voxels: DESKTOP_VOXELS, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
+  sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
+  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze'
+};
 
 const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
-  voxels: [0, 12, 25],
+  voxels: [12, 25],
   distance: ['near', 'medium', 'far'],
   resolution: ['auto', 'low', 'medium', 'high'],
   effects: ['low', 'medium', 'high'],
@@ -52,18 +70,19 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   gestures: [true, false],
   deadzone: [0.08, 0.15, 0.25],
   playerHeight: [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.55],
+  sound: ['off', 'low', 'medium', 'high'],
+  animals: ['many', 'few', 'off'],
+  leaves: [true, false],
   wind: ['breeze', 'strong', 'off']
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
 /** Le o que foi guardado, ignorando o que nao for uma escolha conhecida. */
 export function parseSettings(text: string | null | undefined, phone: boolean): Settings {
-  const out: Settings = { ...DEFAULTS, phone, voxels: phone ? PHONE_VOXELS : 0 };
+  const out: Settings = { ...DEFAULTS, phone, voxels: phone ? PHONE_VOXELS : DESKTOP_VOXELS };
   let saved: Partial<Record<keyof Settings, unknown>> = {};
   try { saved = JSON.parse(text || '{}') ?? {}; } catch { /* guardado por outra versao */ }
   for (const key of Object.keys(CHOICES) as Array<keyof Settings>) {
-    // Fora do celular o tamanho do voxel e o do build.
-    if (key === 'voxels' && (!phone || !saved.voxels)) continue;
     if ((choicesOf(key) as readonly unknown[]).includes(saved[key])) (out as unknown as Record<string, unknown>)[key] = saved[key];
   }
   return out;
@@ -79,11 +98,27 @@ function load(): Settings {
   if (inPage) {
     let text: string | null = null;
     try { text = localStorage.getItem(KEY); } catch { /* navegacao privada */ }
-    return parseSettings(text, isPhone());
+    const settings = parseSettings(text, isPhone());
+    settings.voxels = voxelsFromAddress(location.search) ?? settings.voxels;
+    return settings;
   }
   const name = (globalThis as { name?: unknown }).name;
   if (typeof name !== 'string' || !name.startsWith('{')) return parseSettings(null, false);
   return parseSettings(name, (JSON.parse(name) as Settings).phone === true);
+}
+
+/** `?voxel=4` ou `?voxel=8`, em centimetros: vale para esta visita e ganha do que estava guardado. */
+export function voxelsFromAddress(search: string): number | null {
+  const size = new URLSearchParams(search).get('voxel');
+  return size === '4' ? 25 : size === '8' ? 12 : null;
+}
+
+/** Recarrega com o que foi escolhido na pausa, que agora vale mais que o endereco. */
+export function reloadWithSettings(): void {
+  const url = new URL(location.href);
+  if (!url.searchParams.has('voxel')) return location.reload();
+  url.searchParams.set('voxel', SETTINGS.voxels === 25 ? '4' : '8');
+  location.replace(url);
 }
 
 export const SETTINGS: Settings = load();
@@ -127,4 +162,6 @@ export const PHONE_RESOLUTION: Record<Resolution, { pixelRatio: number; dynamic:
   medium: { pixelRatio: 1, dynamic: false },
   high: { pixelRatio: 2, dynamic: false }
 };
+/** Volume geral de cada escolha. */
+export const SOUND_VOLUME: Record<SoundVolume, number> = { off: 0, low: 0.3, medium: 0.65, high: 1 };
 export const PHONE_DYNAMIC = { targetMs: 14, minScale: 0.45, frameMs: 24 };

@@ -3,23 +3,16 @@ import { DEFAULT_PLAYER_HEIGHT, SETTINGS } from './settings';
 /**
  * Escala do mundo, compartilhada entre a pagina e os workers.
  *
- * **1 metro = 25 voxels = 4 cm por voxel.** Mais fino que os 10 cm do Teardown.
+ * 1 metro = 12 voxels de 8,3 cm, ou 25 de 4 cm. Os dois sao mais finos que os 10 cm do Teardown.
  *
  * ## O que esse numero custa
  *
  * A distancia de visao custa VOXELS, nao metros: resolucao linear 2x mais fina sao 8x mais voxels
  * por volume, e o alcance paga. Com 4 cm se enxerga 30 m; com 8,3 cm (12 voxels por metro), 62 m.
- * Este numero e o unico lugar a mexer: o gerador e as distancias estao escritos em metros.
+ * O gerador e as distancias estao escritos em metros, entao trocar este numero basta: quem escolhe e
+ * settings.ts, onde esta tambem o padrao do PC (`DESKTOP_VOXELS`).
  */
-export const VOXELS_PER_BLOCK = voxelsPerMeter();
-
-/** `VITE_VOXELS_PER_METER=12` troca o tamanho do voxel sem editar codigo; o celular tem o seu. */
-function voxelsPerMeter(): number {
-  if (SETTINGS.voxels > 0) return SETTINGS.voxels;
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  const asked = Math.round(Number(env?.VITE_VOXELS_PER_METER));
-  return asked >= 8 && asked <= 32 ? asked : 25;
-}
+export const VOXELS_PER_BLOCK: number = SETTINGS.voxels;
 
 /** Altura media do terreno, em metros (ver content/world/shape.ts). */
 export const SURFACE_BLOCK_Y = 64;
