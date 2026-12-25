@@ -93,12 +93,13 @@ test('os lagos nascem contidos: so ha ar ao lado da agua onde um riacho cai', as
 
 test('o nascimento e em chao firme, com espaco para o corpo e agua por perto', async (t) => {
   const s = 25;
-  for (const seed of [7, 4242, 1001]) {
+  for (const seed of [7, 4242, 1001, 31337, 90210]) {
     const { open, shape, findSpawn } = await world(t, seed, s), w = open(), p = findSpawn(seed, s);
     let y = p.y;
     while (w.at(p.x, y, p.z) < 0) y--;
     assert.ok(Math.abs(y / s - shape.ground((p.x + .5) / s, (p.z + .5) / s)) < 0.15, 'nao caiu no chao');
-    for (let k = 1; k <= 2.4 * s; k++) assert.equal(w.at(p.x, y + k, p.z), -1, `semente ${seed}: algo no corpo`);
+    // Ate 13 m: a engine procura o chao descendo, e uma copa em cima viraria o chao.
+    for (let k = 1; k <= 13 * s; k++) assert.equal(w.at(p.x, y + k, p.z), -1, `semente ${seed}: algo em cima do jogador`);
     assert.ok(shape.pondsNear(p.x / s, p.z / s, p.x / s, p.z / s, 12).length > 0);
   }
 });

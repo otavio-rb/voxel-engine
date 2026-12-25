@@ -32,6 +32,8 @@ export function findSpawn(seed: number, s: number): Spawn {
       const eye = c.ground + EYE;
       // Do olho ate o meio do lago, e um passo para tras: nada na frente do rosto.
       let clear = !inside(plans, s, x + Math.cos(a) * 0.8, eye, z + Math.sin(a) * 0.8);
+      // Ceu aberto em cima: a engine procura o chao de cima para baixo, e pararia numa copa.
+      for (let h = 0; h < 13 && clear; h += 0.4) clear = !inside(plans, s, x, eye + h, z, 0.8);
       for (let k = 0; k <= 10 && clear; k++) {
         const t = k / 10, px = x + (p.x - x) * t, pz = z + (p.z - z) * t, py = eye + (p.level + 0.8 - eye) * t;
         clear = !inside(plans, s, px, py, pz) && (k > 3 || !inside(plans, s, px, c.ground + 0.8, pz)) && shape.ground(px, pz) < c.ground + 0.2;
@@ -66,4 +68,4 @@ function plansAround(shape: WorldShape, s: number, p: Pond): Plan[] {
   return plans;
 }
 
-const inside = (plans: Plan[], s: number, x: number, y: number, z: number) => plans.some(p => p.covers(x * s, y * s, z * s, 0.35 * s));
+const inside = (plans: Plan[], s: number, x: number, y: number, z: number, margin = 0.35) => plans.some(p => p.covers(x * s, y * s, z * s, margin * s));
