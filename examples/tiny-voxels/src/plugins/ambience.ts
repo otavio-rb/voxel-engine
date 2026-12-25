@@ -56,13 +56,13 @@ export class AmbiencePlugin implements EnginePlugin {
   public wind: WindField = breeze;
   /** De onde um passaro canta, em voxels, ou `null` se nao ha lugar. O ponto pode andar. */
   public perch: () => Point | null;
-  /** O canto de quem esta naquele ponto. */
-  private readonly songAt: ((at: Point) => string) | null;
+  /** O canto de quem esta naquele ponto; `null` se ele ja foi embora. */
+  private readonly songAt: ((at: Point) => string | null) | null;
 
   private treetops: Point[] = [];
 
   /** Com `perch`, os cantos saem de passaros de verdade; sem, de copas sorteadas. */
-  constructor(birds?: { perch: () => Point | null; songOf: (at: Point) => string }) {
+  constructor(birds?: { perch: () => Point | null; songOf: (at: Point) => string | null }) {
     this.perch = birds?.perch ?? (() => this.treetops.length ? this.treetops[Math.floor(Math.random() * this.treetops.length)] : null);
     this.songAt = birds?.songOf ?? null;
   }
@@ -122,7 +122,7 @@ export class AmbiencePlugin implements EnginePlugin {
       for (const s of singers) {
         if ((s.wait -= seconds) > 0) continue;
         const shy = this.songAt ? 0 : SHY;
-        if (s.songs <= 0 || distance(s.at) < shy || distance(s.at) > LOST) {
+        if (s.songs <= 0 || this.songAt?.(s.at) === null || distance(s.at) < shy || distance(s.at) > LOST) {
           const at = this.perch();
           if (!at || Math.random() > awake || distance(at) < shy * 1.5 || distance(at) > LOST) { s.wait = 1 + Math.random() * 3; continue; }
           Object.assign(s, { at, species: SPECIES[Math.floor(Math.random() * SPECIES.length)], rate: 0.93 + Math.random() * 0.14, songs: 3 + Math.floor(Math.random() * 5) });

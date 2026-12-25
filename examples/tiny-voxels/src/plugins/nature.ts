@@ -1,25 +1,24 @@
 import { BlockParticles, EntitySpawner, VoxelEntity, entityRegistry, raycastVoxel, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
 import { Vector3 } from 'three';
 import { breeze } from './ambience';
-import { SPECIES, songOf, type Species } from '../species';
+import { songOf, type Species } from '../species';
 import { CREATURE_NAMES, registerCreatures, wildlife } from '../content/creatures';
 import { leafRules } from '../content/leaves';
 import { SETTINGS, type Animals } from '../settings';
 
 /** O canto de cada passarinho, pelo modelo dele. Os que nao estao aqui ficam calados. */
 const SONGS: Record<string, Species> = { sabia: 'thrush', canario: 'warbler', sanhaco: 'chickadee', 'tie-sangue': 'chickadee' };
-const singing = new Map<unknown, Species>();
 let birds: () => VoxelEntity[] = () => [];
 
 /** Um passarinho de verdade para cantar: a propria posicao dele, que anda com ele. `null` se nao ha nenhum. */
 export function songPerch(): Vector3 | null {
   const near = birds(), bird = near[Math.floor(Math.random() * near.length)];
-  if (!bird) return null;
-  singing.clear();
-  for (const b of near) singing.set(b.position, SONGS[b.visual.model.id]);
-  return bird.position;
+  return bird?.position ?? null;
 }
-export const songOfBird = (at: unknown): string => songOf(singing.get(at) ?? SPECIES[0]);
+export function songOfBird(at: unknown): string | null {
+  const bird = birds().find((b) => b.position === at);
+  return bird ? songOf(SONGS[bird.visual.model.id]) : null;
+}
 
 /** Os bichos em volta do jogador e as folhas que caem das copas. */
 export class NaturePlugin implements EnginePlugin {
