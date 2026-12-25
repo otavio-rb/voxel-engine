@@ -75,6 +75,40 @@ arvores e as torres do castelo. As medidas estao em `src/workers/engine.worker.t
 O orcamento e o atlas: se estourar, `world.brickMapStats().allocFailures` deixa de ser zero e
 aparecem manchas de pedra uniforme.
 
+## Bichos, folhas e outros objetos que se mexem
+
+O terreno e tracado por raio; o que se mexe e malha, desenhada por cima com a mesma luz, nevoa e agua.
+Um draw call por modelo, qualquer que seja o numero de copias. Tudo isto e da engine:
+
+| peca | o que faz |
+| --- | --- |
+| `VoxelSculpt` | um punhado de voxels coloridos: `box`, `ellipsoid`, `paint`, `mirrored` |
+| `VoxelModel` | pecas articuladas e animacoes; serve para bicho, porta, moinho, navio |
+| `world.models` | poe copias no mundo: `spawn(model)`, depois mova `position` e `yaw` e chame `play` |
+| `VoxelEntity` | entidade com corpo de voxels e um `EntityBehavior` (o que ela faz da vida) |
+| `WalkBehavior`, `FlyBehavior`, `SwimBehavior` | comportamentos prontos, regulados por opcoes |
+| `EntitySpawner` | mantem o mundo povoado em volta de quem olha, cada tipo no seu habitat |
+| `BlockParticles` | blocos que soltam particulas: folha de copa, fagulha de brasa |
+| `particles.wind` | o vento que leva as particulas, uma funcao `(x, z, tempo, saida)` em m/s |
+
+```ts
+const moinho = new VoxelModel({
+  id: 'moinho', voxelSize: 0.08,
+  parts: {
+    torre: { voxels: new VoxelSculpt().box(-3, 0, -3, 3, 24, 3, 0xe8dcc0) },
+    pas: { voxels: new VoxelSculpt().box(-14, 20, 5, 14, 21, 5, 0x8a5a34), pivot: [0, 21, 5], parent: 'torre' }
+  },
+  clips: { girar: { seconds: 6, pose: (t, p) => p.rotate('pas', 0, 0, t * Math.PI * 2) } }
+});
+const m = world.models.spawn(moinho);
+m.position.set(x, y, z);
+m.play('girar');
+```
+
+Os bichos deste jogo estao em `src/content/creatures/`, as folhas em `src/content/leaves.ts`, e quem
+liga tudo e `src/plugins/nature.ts`. No chat: `/animal <tipo> [quantos]`, `/animais [on|off]` e
+`/folhas [on|off]`.
+
 ## O gerador
 
 `src/content/world/`. Tudo e medido em **metros** e feito para caber na distancia que se enxerga: o
