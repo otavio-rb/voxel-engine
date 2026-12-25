@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
 import { RAYMARCH_DEBUG_STEPS } from '../config';
+import type { Action } from '../input/actions';
 import { findSpawn } from '../content/world/spawn';
 import { applyBody } from './body';
 
@@ -44,7 +45,7 @@ export class OrbitCameraPlugin implements EnginePlugin {
     ctx.teleportToSpawn();
 
     /**
-     * 3. ALTERNADOR DE GRAVIDADE / VOO LIVRE (Tecla F ou Botão no HUD)
+     * 3. ALTERNADOR DE GRAVIDADE / VOO LIVRE (acao `flight`)
      */
     const toggleGravity = () => {
       const isFlying = player.getMode() === 'debug';
@@ -67,11 +68,11 @@ export class OrbitCameraPlugin implements EnginePlugin {
     };
     ctx.commands.register('/ddasteps', toggleDebug, { description: 'Mostra quantos passos cada raio da tela deu.' });
 
-    ctx.on<string>('keydown', (key) => {
-      const k = key.toLowerCase();
-      if (k === 'f') toggleGravity();
-      if (k === 'g') toggleDebug();
-      if (k === 'v') {
+    // Teclado, toque e controle chegam aqui pela mesma mensagem (ver input/actions.ts).
+    ctx.onMessage<Action>('tiny:action', (action) => {
+      if (action === 'flight') toggleGravity();
+      if (action === 'steps') toggleDebug();
+      if (action === 'bobbing') {
         player.viewBobbing = !player.viewBobbing;
         ctx.emitToMain('tiny:notice', { text: `Balanço de passo ${player.viewBobbing ? 'ligado' : 'desligado'}.` });
       }

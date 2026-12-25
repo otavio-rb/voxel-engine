@@ -1,0 +1,187 @@
+/* Toque e controle de videogame, no mesmo estilo da interface do jogo (../../../game/style.css). */
+.touch, .chat-quick, #options [data-for], .options-reload[hidden] { display: none; }
+
+.options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.options .mc-btn { font-size: 12px; }
+.options-reload { grid-column: 1 / -1; }
+body[data-device='keyboard'] #options [data-for~='keyboard'],
+body[data-device='touch'] #options [data-for~='touch'],
+body[data-device='pad'] #options [data-for~='pad'] { display: block; }
+/* No celular os efeitos tem niveis, na lista de opcoes. */
+body.phone .mc-effects { display: none; }
+.notice-text { margin-bottom: 18px; line-height: 1.5; font-size: 14px; color: #d0d0d0; }
+#notice { z-index: 2000; background: rgba(0, 0, 0, 0.9); }
+
+/* A pausa ganhou opcoes: numa tela baixa ela rola em vez de sair pelas bordas. */
+#world-menu .mc-panel { max-height: calc(100vh - 16px); overflow-y: auto; }
+
+/* --- Controle de videogame --- */
+.pad-focus { outline: 3px solid #ffd84a !important; outline-offset: 1px; z-index: 3; }
+body[data-device='pad'].playing { cursor: none; }
+body[data-device='pad'] .chat.open ~ .chat-quick, body[data-device='touch'] .chat.open ~ .chat-quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chat-quick { pointer-events: auto; }
+.chat-quick button {
+  min-height: 44px;
+  padding: 0 12px;
+  background: rgba(0, 0, 0, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  color: #f0f0f0;
+  font: 13px 'Consolas', 'Courier New', monospace;
+}
+
+/* --- Toque --- */
+body[data-device='touch'] {
+  /* As bordas que o entalhe e as barras do Android ocupam. */
+  --l: max(8px, env(safe-area-inset-left));
+  --r: max(8px, env(safe-area-inset-right));
+  --t: max(8px, env(safe-area-inset-top));
+  --b: max(8px, env(safe-area-inset-bottom));
+  overscroll-behavior: none;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+body[data-device='touch'].playing .touch { display: block; }
+.touch {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font: 11px 'Consolas', 'Courier New', monospace;
+  color: #f0f0f0;
+}
+.touch-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.36);
+}
+.touch-btn.down { background: rgba(255, 255, 255, 0.28); }
+.touch-btn.on { background: rgba(255, 255, 255, 0.22); border-color: #ffffff; }
+.touch-top { position: absolute; top: var(--t); right: var(--r); display: flex; gap: 4px; }
+.touch-top .touch-btn { width: 48px; height: 44px; }
+
+.touch-side { position: absolute; right: var(--r); display: grid; grid-template-columns: repeat(3, 60px); gap: 6px; }
+.touch-side .touch-btn { height: 58px; }
+.touch.flying [data-action='run'] { visibility: hidden; }
+
+.touch-stick {
+  position: absolute;
+  left: calc(var(--l) + 4px);
+  width: 132px;
+  height: 132px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.touch-stick.down { border-color: #ffffff; }
+.touch-arrow { position: absolute; inset: 6px; display: flex; justify-content: center; pointer-events: none; opacity: 0.7; font-size: 14px; }
+.touch-arrow:nth-child(2) { transform: rotate(90deg); }
+.touch-arrow:nth-child(3) { transform: rotate(180deg); }
+.touch-arrow:nth-child(4) { transform: rotate(270deg); }
+.touch-knob {
+  position: absolute;
+  inset: 38px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.32);
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  pointer-events: none;
+}
+
+/* Barra de blocos: nove alvos de 44 px, numa linha deitado e em duas em pe. */
+body[data-device='touch'] #hotbar { bottom: var(--b); gap: 2px; padding: 3px; }
+body[data-device='touch'] .hotbar-slot { width: 44px; height: 44px; }
+body[data-device='touch'] .slot-key, body[data-device='touch'] .brush-key { display: none; }
+body[data-device='touch'] .touch-stick, body[data-device='touch'] .touch-side { bottom: calc(var(--b) + 62px); }
+
+body[data-device='touch'] .brush { flex-direction: row; gap: 6px; padding: 0; background: none; border: none; }
+body[data-device='touch'] #interface > .brush { top: var(--t); left: var(--l); bottom: auto; transform: none; height: auto; }
+body[data-device='touch'] .brush-row {
+  display: grid;
+  grid-template: 'less name more' 18px 'less size more' 26px / 44px 54px 44px;
+  gap: 0;
+  background: rgba(0, 0, 0, 0.5);
+}
+body[data-device='touch'] .brush-name { grid-area: name; width: auto; font-size: 10px; text-align: center; align-self: end; }
+body[data-device='touch'] .brush-size { grid-area: size; width: auto; font-size: 13px; }
+body[data-device='touch'] .brush button { width: 44px; height: 44px; font-size: 20px; }
+body[data-device='touch'] .brush button:first-of-type { grid-area: less; }
+body[data-device='touch'] .brush button:last-of-type { grid-area: more; }
+
+/* Painel F3: o resumo cabe numa foto; o completo rola por baixo dos botoes. */
+body[data-device='touch'] #debug { top: calc(var(--t) + 52px); left: var(--l); max-width: 300px; max-height: calc(100% - 130px); z-index: 14; font-size: 12px; }
+body[data-device='touch'] #perf-graph-container { display: none; }
+body.panel-short .stat-section:not(:last-child) { display: none; }
+
+/* Chat: mensagens abaixo dos botoes do alto; escrevendo, logo acima do teclado do celular. */
+body[data-device='touch'] .chat-wrapper { top: calc(var(--t) + 52px); bottom: auto; left: var(--l); width: 270px; }
+body[data-device='touch'] .chat { height: auto; max-height: 96px; }
+body[data-device='touch'].panel-short .chat:not(.open), body[data-device='touch'] #debug:not(.hidden) ~ #interface .chat:not(.open) { display: none; }
+body[data-device='touch'] .chat-wrapper:has(.chat.open) {
+  position: fixed;
+  top: auto;
+  right: var(--r);
+  bottom: calc(var(--keyboard, 0px) + var(--b));
+  width: auto;
+  max-width: none;
+  z-index: 60;
+}
+body[data-device='touch'] .chat.open { max-height: max(48px, calc(100vh - var(--keyboard, 0px) - 230px)); touch-action: pan-y; }
+/* Abaixo de 16 px o Android e o iOS aproximam a pagina ao focar o campo. */
+body[data-device='touch'] .chat-input, body[data-device='touch'] #inventory-search { font-size: 16px; min-height: 44px; }
+body[data-device='touch'] .chat-btn { min-width: 44px; min-height: 44px; font-size: 13px; }
+body[data-device='touch']:has(.chat.open) :is(.touch, #hotbar, #interface > .brush) { display: none; }
+
+/* Pausa: jogar vem primeiro, o resto rola. */
+body[data-device='touch'] .mc-panel {
+  display: flex;
+  flex-direction: column;
+  width: calc(100% - 16px);
+  max-height: calc(100% - var(--t) - var(--b));
+  padding: 14px;
+  overflow-y: auto;
+  touch-action: pan-y;
+}
+body[data-device='touch'] .mc-panel > * { order: 2; flex-shrink: 0; }
+body[data-device='touch'] .mc-title { order: 0; font-size: 20px; margin-bottom: 10px; }
+body[data-device='touch'] .mc-actions { order: 1; margin-bottom: 12px; }
+body[data-device='touch'] .mc-desc-box { justify-content: center; }
+body[data-device='touch'] .mc-btn { min-height: 44px; }
+body[data-device='touch'] .mc-options-grid { margin-bottom: 12px; }
+
+/* Inventario: a lista fica com o espaco que sobrar. */
+body[data-device='touch'] .inventory-panel { width: calc(100% - var(--l) - var(--r)); max-height: calc(100% - var(--t) - var(--b)); }
+body[data-device='touch'] .inventory-title { display: none; }
+body[data-device='touch'] .inventory-search-box { max-width: none; }
+body[data-device='touch'] .inventory-close-btn { width: 44px; height: 44px; font-size: 20px; }
+body[data-device='touch'] .inventory-categories { flex-wrap: nowrap; overflow-x: auto; padding: 4px 8px; touch-action: pan-x; }
+body[data-device='touch'] .inv-cat-btn { flex: 0 0 auto; min-height: 44px; padding: 0 10px; font-size: 12px; }
+body[data-device='touch'] .inventory-catalog-container { min-height: 60px; padding: 6px; touch-action: pan-y; }
+body[data-device='touch'] .inventory-grid { grid-template-columns: repeat(auto-fill, 52px); }
+body[data-device='touch'] .inv-catalog-slot { width: 52px; height: 52px; }
+body[data-device='touch'] .inventory-footer { padding: 4px; gap: 4px; }
+body[data-device='touch'] .inv-hotbar-title { display: none; }
+body[data-device='touch'] .inventory-footer .brush { display: none; }
+
+@media (orientation: portrait) {
+  body[data-device='touch'] #hotbar, body[data-device='touch'] .inventory-hotbar-preview { display: grid; grid-template-columns: repeat(5, 44px); }
+  body[data-device='touch'] #interface > .brush { top: calc(var(--t) + 50px); left: 50%; transform: translateX(-50%); }
+  body[data-device='touch'] .touch-top { left: var(--l); justify-content: center; }
+  body[data-device='touch'] .touch-stick, body[data-device='touch'] .touch-side { bottom: calc(var(--b) + 108px); }
+  body[data-device='touch'] #debug, body[data-device='touch'] .chat-wrapper { top: calc(var(--t) + 102px); }
+}
+@media (max-width: 374px) {
+  .touch-side { grid-template-columns: repeat(3, 56px); }
+}
+/* Deitado e baixo: sobra pouco para a lista do inventario. */
+@media (orientation: landscape) and (max-height: 430px) {
+  body[data-device='touch'] .inv-footer-hint { display: none; }
+  body[data-device='touch'] .inventory-header { padding: 4px 8px; }
+}
+/* Deitado e largo, a barra cabe entre os polegares e os botoes descem para perto deles. */
+@media (orientation: landscape) and (min-width: 840px) {
+  body[data-device='touch'] .touch-stick, body[data-device='touch'] .touch-side { bottom: calc(var(--b) + 8px); }
+}

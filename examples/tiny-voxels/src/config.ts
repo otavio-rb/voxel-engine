@@ -1,3 +1,5 @@
+import { SETTINGS } from './settings';
+
 /**
  * Escala do mundo, compartilhada entre a pagina e os workers.
  *
@@ -11,8 +13,9 @@
  */
 export const VOXELS_PER_BLOCK = voxelsPerMeter();
 
-/** `VITE_VOXELS_PER_METER=12` troca o tamanho do voxel sem editar codigo. */
+/** `VITE_VOXELS_PER_METER=12` troca o tamanho do voxel sem editar codigo; o celular tem o seu. */
 function voxelsPerMeter(): number {
+  if (SETTINGS.voxels > 0) return SETTINGS.voxels;
   const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
   const asked = Math.round(Number(env?.VITE_VOXELS_PER_METER));
   return asked >= 8 && asked <= 32 ? asked : 25;

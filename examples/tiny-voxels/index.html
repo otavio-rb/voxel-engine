@@ -6,6 +6,7 @@
     <!-- A interface e a do jogo de blocos: mesmo CSS e mesma classe (examples/game/ui/UI.ts). -->
     <link rel="stylesheet" href="../game/style.css" />
     <link rel="stylesheet" href="./src/brush.css" />
+    <link rel="stylesheet" href="./src/input/controls.css" />
     <title>Tiny Voxels</title>
   </head>
   <body>
@@ -20,10 +21,19 @@
       <div id="crosshair"></div>
       <div class="chat-wrapper">
         <div class="chat">
-          <div class="chat-message">Bem-vindo ao Tiny Voxels! Pressione 'E' para abrir o inventário e ';' para o chat.</div>
+          <div class="chat-message">Bem-vindo ao Tiny Voxels! <span id="welcome">Pressione 'E' para abrir o inventário e ';' para o chat.</span></div>
+        </div>
+        <!-- Para quem esta sem teclado. -->
+        <div class="chat-quick">
+          <button type="button" data-first>/water</button>
+          <button type="button">/lava</button>
+          <button type="button">/spring</button>
+          <button type="button">/fluid</button>
+          <button type="button">/spawn</button>
+          <button type="button">/help</button>
         </div>
         <div class="chat-input-container">
-          <input type="text" class="chat-input" placeholder="Digite um comando (/help, /water, /spring)..." spellcheck="false" />
+          <input type="text" class="chat-input" placeholder="Digite um comando (/help, /water, /spring)..." spellcheck="false" autocomplete="off" autocapitalize="off" enterkeyhint="send" />
           <button type="button" id="chat-send-btn" class="chat-btn chat-send-btn" title="Enviar">Enviar</button>
           <button type="button" id="chat-close-btn" class="chat-btn chat-close-btn" title="Fechar">×</button>
         </div>
@@ -60,7 +70,7 @@
 
           <div class="inventory-footer">
             <div class="inv-footer-hint">
-              <span>Clique em um bloco para equipar no slot ativo, ou pressione <strong>1-9</strong> com o cursor sobre o bloco</span>
+              <span id="inventory-tip">Clique em um bloco para equipar no slot ativo, ou pressione <strong>1-9</strong> com o cursor sobre o bloco</span>
             </div>
             <div class="brush"></div>
             <div class="inventory-hotbar-preview-wrapper">
@@ -79,7 +89,7 @@
 
         <h1 id="menu-title" class="mc-title">Tiny Voxels</h1>
 
-        <div class="mc-section">
+        <div class="mc-section mc-brush">
           <div class="mc-section-header">
             <span class="mc-label">Tamanho do Pincel</span>
           </div>
@@ -94,7 +104,7 @@
             <div id="mode-desc" class="mc-subdesc">Física e gravidade ativadas.</div>
           </div>
 
-          <div class="mc-option-item">
+          <div class="mc-option-item mc-effects">
             <button type="button" id="shaders-toggle" class="mc-btn mc-btn-full">
               Efeitos: <span id="shaders-text">Ativado</span>
             </button>
@@ -102,12 +112,23 @@
           </div>
         </div>
 
+        <div class="mc-section mc-extra">
+          <div id="options" class="options">
+            <button type="button" class="mc-btn" data-action="fullscreen">Tela Cheia</button>
+            <button type="button" class="mc-btn" data-action="chat">Chat e Comandos</button>
+            <button type="button" class="mc-btn" data-action="bobbing">Balanço da Câmera</button>
+            <button type="button" class="mc-btn" data-action="panel">Painel F3</button>
+            <button type="button" class="mc-btn" data-action="bothSizes">Aumentar os Dois Tamanhos</button>
+            <button type="button" class="mc-btn" data-action="steps">Passos do Raio</button>
+          </div>
+        </div>
+
         <div class="mc-actions">
-          <button id="btn-resume" type="button" class="mc-btn mc-btn-action" disabled>Carregando...</button>
+          <button id="btn-resume" data-first type="button" class="mc-btn mc-btn-action" disabled>Carregando...</button>
           <button id="btn-spawn" type="button" class="mc-btn mc-btn-action" style="display: none;">Voltar ao Início</button>
         </div>
 
-        <div class="mc-footer-tips">
+        <div class="mc-footer-tips" id="tips">
           WASD: Mover | Espaço: Pular | Shift: Agachar | Ctrl: Correr | Clique: Cavar e Construir<br />
           E: Inventário | ; ou /: Chat | F: Voo | V: Balanço | F3: Painel | Esc: Pausa<br />
           Z e X: Raio de Quebrar | R e T: Raio de Construir | B: Muda os Dois
@@ -116,11 +137,20 @@
       </div>
     </div>
 
+    <!-- No lugar da tela preta, quando o aparelho nao da conta (src/device.ts). -->
+    <div id="notice" class="menu-overlay hidden">
+      <div class="mc-panel">
+        <h1 class="mc-title"></h1>
+        <p class="notice-text"></p>
+        <button type="button" class="mc-btn mc-btn-action" onclick="location.reload()">Recarregar</button>
+      </div>
+    </div>
+
     <!-- O botao so liga quando o codigo chega (main.ts); se ele falhar, a tela diz o que fazer. -->
     <script>
       window.addEventListener('error', () => {
         const button = document.getElementById('btn-resume');
-        if (button.disabled) button.innerText = 'Não carregou: aperte F5';
+        if (button.disabled) button.innerText = 'Não carregou: recarregue a página (F5)';
       }, true);
     </script>
     <script type="module" src="./src/main.ts"></script>

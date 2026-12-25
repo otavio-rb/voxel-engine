@@ -1,0 +1,51 @@
+import { SETTINGS, choicesOf, saveSettings, type Settings } from './settings';
+
+type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone';
+
+/** `for`: em que aparelho a opcao aparece. `reload`: so vale depois de recarregar o mundo. */
+const ROWS: Array<{ key: Choice; name: string; text: Record<string, string>; for: string; reload?: boolean }> = [
+  { key: 'controls', name: 'Controles', for: 'keyboard touch pad', text: { auto: 'Automático', touch: 'Toque', keyboard: 'Teclado' } },
+  { key: 'sensitivity', name: 'Sensibilidade', for: 'touch pad', text: { 1: 'Mínima', 2: 'Baixa', 3: 'Média', 4: 'Alta', 5: 'Máxima' } },
+  { key: 'gestures', name: 'Tocar na Tela', for: 'touch', text: { true: 'Constrói e Quebra', false: 'Só Olha' } },
+  { key: 'invertY', name: 'Eixo Y', for: 'touch pad', text: { false: 'Normal', true: 'Invertido' } },
+  { key: 'deadzone', name: 'Zona Morta', for: 'pad', text: { 0.08: 'Pequena', 0.15: 'Média', 0.25: 'Grande' } },
+  { key: 'resolution', name: 'Resolução', for: 'phone', text: { auto: 'Automática', low: 'Baixa', medium: 'Média', high: 'Alta' } },
+  { key: 'effects', name: 'Efeitos', for: 'phone', text: { low: 'Leves', medium: 'Médios', high: 'Completos' } },
+  { key: 'distance', name: 'Distância', for: 'phone', text: { near: 'Perto', medium: 'Média', far: 'Longe' }, reload: true },
+  { key: 'voxels', name: 'Voxel', for: 'phone', text: { 0: 'Padrão', 12: '8 cm', 25: '4 cm' }, reload: true }
+];
+
+/**
+ * Um botao por opcao: cada toque passa para a escolha seguinte. As que mudam o mundo inteiro so
+ * valem ao recarregar, entao esperam o jogador pedir, para ele nao perder o que construiu.
+ */
+export function buildOptions(box: HTMLElement, changed: (key: keyof Settings) => void): void {
+  const loaded = { ...SETTINGS };
+  const reload = document.createElement('button');
+  reload.type = 'button';
+  reload.className = 'mc-btn options-reload';
+  reload.innerText = 'Recarregar com o novo mundo (apaga o que foi construído)';
+  reload.hidden = true;
+  reload.addEventListener('click', () => location.reload());
+
+  for (const row of ROWS) {
+    if (row.for === 'phone' && !SETTINGS.phone) continue;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mc-btn';
+    button.dataset.option = row.key;
+    if (row.for !== 'phone') button.dataset.for = row.for;
+    const show = () => { button.innerText = `${row.name}: ${row.text[String(SETTINGS[row.key])]}`; };
+    button.addEventListener('click', () => {
+      const all = choicesOf(row.key).filter((value) => row.key !== 'voxels' || value !== 0) as readonly unknown[];
+      (SETTINGS as unknown as Record<string, unknown>)[row.key] = all[(all.indexOf(SETTINGS[row.key]) + 1) % all.length];
+      show();
+      saveSettings();
+      if (row.reload) reload.hidden = !ROWS.some((r) => r.reload && SETTINGS[r.key] !== loaded[r.key]);
+      else changed(row.key);
+    });
+    show();
+    box.append(button);
+  }
+  box.append(reload);
+}

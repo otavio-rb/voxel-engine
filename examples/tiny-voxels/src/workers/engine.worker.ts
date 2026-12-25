@@ -2,6 +2,7 @@ import { runEngineWorker } from '@voxel/engine/worker';
 import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
 import { CHUNK_RENDERER, DEFAULT_HOTBAR, DEFAULT_PLAYER_SCALE, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
+import { PHONE_WORLD, SETTINGS, workerName } from '../settings';
 
 /** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
 const CHUNK = 32;
@@ -21,7 +22,7 @@ const CHUNKS_PER_METER = VOXELS_PER_BLOCK / CHUNK;
  * O atlas guarda um slot por brick MISTO (casca da superficie e parede de caverna). Se estourar,
  * `brickMapStats().allocFailures` deixa de ser zero e aparecem manchas de pedra uniforme.
  */
-const VIEW_METERS = 30 * (25 / VOXELS_PER_BLOCK);
+const VIEW_METERS = SETTINGS.phone ? PHONE_WORLD.view[SETTINGS.distance] / VOXELS_PER_BLOCK : 30 * (25 / VOXELS_PER_BLOCK);
 /** Para cima: as arvores vao a 12 m e as torres do castelo a 10. */
 const VIEW_METERS_UP = 14;
 /** Para baixo: o que se quer enxergar de uma boca de caverna. */
@@ -38,10 +39,13 @@ const chunksFor = (meters: number) => Math.max(1, Math.round(meters * CHUNKS_PER
 /** Converte uma altitude em metros para indice de chunk, para a faixa nao desalinhar. */
 const chunkYOf = (meters: number) => Math.floor((meters * VOXELS_PER_BLOCK) / CHUNK);
 
+/** No celular, o motor, os workers, o fluido e o navegador dividem 8 nucleos, metade deles lentos. */
+const PHONE_WORKERS = Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 3));
+
 runEngineWorker({
   setup: registerGameContent,
-  createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-  createFluidWorker: () => new Worker(new URL('./fluid.worker.ts', import.meta.url), { type: 'module' }),
+  createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module', /* @vite-ignore */ name: workerName() }),
+  createFluidWorker: () => new Worker(new URL('./fluid.worker.ts', import.meta.url), { type: 'module', /* @vite-ignore */ name: workerName() }),
   plugins: tinyPlugins,
   world: {
     voxelsPerBlock: VOXELS_PER_BLOCK,
@@ -103,16 +107,17 @@ runEngineWorker({
 
     // A 20 m o pior caso medido, dentro de caverna, pediu 255.000 slots; a area cresce com o
     // quadrado do raio, entao 30 m pedem ate ~575.000.
-    brickAtlasSlots: 700_000,
+    brickAtlasSlots: SETTINGS.phone ? PHONE_WORLD.atlasSlots[SETTINGS.distance] : 700_000,
+    workerCount: SETTINGS.phone ? PHONE_WORKERS : undefined,
     // Cada unidade e um DDA de sombra a mais por pixel. 3 cobre o caso da cena de referencia
     // (lanterna + dois aglomerados de cristal visiveis ao mesmo tempo) sem passar disso.
-    lightShadowBudget: 4,
+    lightShadowBudget: SETTINGS.phone ? PHONE_WORLD.lights : 4,
 
     raymarchLook: {
       // Uma arvore de 10 m com o sol a 50 graus joga sombra a 13 m.
-      sunShadowBlocks: 15,
+      sunShadowBlocks: SETTINGS.phone ? PHONE_WORLD.sunShadow : 15,
       softSky: true,
-      waterReflectionBlocks: 26,
+      waterReflectionBlocks: SETTINGS.phone ? PHONE_WORLD.reflection : 26,
       // Lago raso: o fundo aparece na margem e some no meio.
       waterDensity: 0.55,
       lightGain: 4.5

@@ -93,6 +93,8 @@ export interface UIOptions {
   hotbar?: number[];
   /** So estes blocos aparecem no inventario. Sem a lista, todos os registrados. */
   catalog?: Set<number>;
+  /** Falso para abrir o inventario sem o cursor na busca: no celular o teclado cobriria os blocos. */
+  focusSearch?: () => boolean;
   /** Uma secao a mais no painel F3, montada a cada atualizacao. */
   extraStats?: () => { title: string; rows: Array<[label: string, value: string]> };
 }
@@ -321,7 +323,7 @@ export default class UI {
       this.renderCatalog();
       if (this.invSearchEl) {
         this.invSearchEl.value = '';
-        setTimeout(() => this.invSearchEl?.focus(), 50);
+        if (this.options.focusSearch?.() ?? true) setTimeout(() => this.invSearchEl?.focus(), 50);
       }
       this.onToggleInventory?.(true);
       return true;
