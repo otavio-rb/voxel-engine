@@ -102,6 +102,23 @@ ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 
 `tests/tiny-world.test.mjs` cobra as tres, e tambem que se possa entrar andando nas cavernas.
 
+## Som
+
+Vento, folhas, agua e passaros, gerados por codigo em `src/sounds.ts`: nao ha arquivo de audio nem
+licenca envolvida. O recurso e da engine (`engine/audio/`) e serve para qualquer jogo:
+
+| parte | onde roda | o que faz |
+| --- | --- | --- |
+| `ctx.sound` (`SoundStage`) | engine worker | `play`, `set`, `stop` e `setBed`; mede a parede entre a fonte e o ouvido |
+| `FallingWater` | engine worker | acha a agua que cai: a que tem ar do lado. Serve para a gerada e para a derramada |
+| `SpatialAudio` | pagina | toca em volta do jogador: distancia, direcao, abafamento e eco de caverna |
+| `synth` | qualquer uma | ruido, filtros e notas para criar sons |
+
+`src/plugins/ambience.ts` decide o que soa: a agua mais perto, o vento em rajadas e os passaros, que
+cantam das copas de dia. O plugin aceita outro vento (`wind`) e outros poleiros (`perch`), e um
+passaro de verdade pode cantar com `ctx.sound.play(songOf('thrush'), posicao)`. O volume fica na
+pausa. O navegador so libera som depois do primeiro toque, clique ou tecla.
+
 ## Rodando
 
 ```bash
@@ -132,7 +149,8 @@ e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 ```
 src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
-  plugins/      escultor (pincel de cavar e construir), jogador e fluidos
+  plugins/      escultor (pincel de cavar e construir), jogador, fluidos e som ambiente
+  sounds.ts     os sons, gerados por codigo
   main.ts       menu, atalhos e a interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele)
   workers/      entradas do engine worker, do chunk worker e do worker de fluido
 ```

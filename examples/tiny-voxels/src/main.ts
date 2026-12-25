@@ -1,4 +1,4 @@
-import { VoxelEngine, type EngineStats, type PadBrand } from '@voxel/engine';
+import { SpatialAudio, VoxelEngine, type EngineStats, type PadBrand } from '@voxel/engine';
 import UI from '../../game/ui/UI';
 import { registerBlocks, TINY_BLOCK_METAS } from './content/blocks';
 import { DEFAULT_HOTBAR, VOXELS_PER_BLOCK } from './config';
@@ -9,7 +9,8 @@ import { MenuFocus } from './input/menuFocus';
 import { PadControls } from './input/pad';
 import { TouchControls, tapToClick } from './input/touch';
 import { buildOptions } from './options';
-import { PHONE_RESOLUTION, SETTINGS, isPhone, workerName } from './settings';
+import { PHONE_RESOLUTION, SETTINGS, SOUND_VOLUME, isPhone, workerName } from './settings';
+import { SOUNDS } from './sounds';
 import type { HealthMessage } from './types';
 
 type Mode = 'debug' | 'normal';
@@ -23,6 +24,8 @@ const HELD_KEYS: Partial<Record<Held, string>> = { jump: ' ', crouch: 'Shift', r
 const HELD_MOUSE: Partial<Record<Held, number>> = { carve: 0, build: 2 };
 /** Pontos de mouse por ponto de dedo, na sensibilidade 3: ~500 pontos de tela dao meia volta. */
 const FINGER_LOOK = 3.2;
+/** Na pausa o mundo continua soando, ao longe. */
+const PAUSED_SOUND = 0.3;
 /** Quanto esperar a placa de video voltar antes de oferecer recarregar. */
 const CONTEXT_PATIENCE_MS = 8000;
 
@@ -43,6 +46,7 @@ function categories(): Record<string, Set<number>> {
 class TinyGame implements ActionTarget {
   private readonly engine: VoxelEngine;
   private readonly ui: UI;
+  private readonly audio: SpatialAudio;
 
   private isMenuOpen = true;
   /** O mundo carrega atras do menu; isto so vira verdade quando o jogador entra. */
@@ -89,6 +93,10 @@ class TinyGame implements ActionTarget {
       worker: new Worker(new URL('./workers/engine.worker.ts', import.meta.url), { type: 'module', /* @vite-ignore */ name: workerName() }),
       maxPixelRatio: SETTINGS.phone ? PHONE_RESOLUTION[SETTINGS.resolution].pixelRatio : undefined
     });
+    this.audio = new SpatialAudio(this.engine, {
+      sounds: SOUNDS, voxelsPerBlock: VOXELS_PER_BLOCK, volume: SOUND_VOLUME[SETTINGS.sound], hrtf: !SETTINGS.phone
+    });
+    this.audio.setDuck(PAUSED_SOUND);
     // Com a entrada bloqueada, `start` comeca a carregar o mundo sem prender o mouse.
     this.engine.setInputBlocked(true);
     this.engine.start();
@@ -104,6 +112,7 @@ class TinyGame implements ActionTarget {
     /** No console do navegador: `tinyVoxels.cmd('/scale', '0.5')`. O chat faz o mesmo. */
     (window as unknown as Record<string, unknown>).tinyVoxels = {
       engine: this.engine,
+      audio: this.audio,
       cmd: (command: string, ...args: string[]) => this.engine.sendCommand(command, args)
     };
   }
@@ -113,6 +122,7 @@ class TinyGame implements ActionTarget {
   private openMenu(): void {
     if (this.isMenuOpen) return;
     this.isMenuOpen = true;
+    this.audio.setDuck(PAUSED_SOUND);
     if (this.ui.isInventoryOpen) this.ui.toggleInventory(false);
     if (this.ui.isChatOpen) this.ui.toggleChat(false);
     this.touch.reset();
@@ -128,6 +138,7 @@ class TinyGame implements ActionTarget {
   private play(): void {
     this.hasPlayed = true;
     this.isMenuOpen = false;
+    this.audio.setDuck(1);
     byId('world-menu').classList.add('hidden');
     this.engine.setInputBlocked(false);
     this.engine.lockPointer();
@@ -312,6 +323,7 @@ class TinyGame implements ActionTarget {
         this.engine.setMaxPixelRatio(PHONE_RESOLUTION[SETTINGS.resolution].pixelRatio);
         this.engine.send('tiny:resolution', SETTINGS.resolution);
       }
+      if (key === 'sound') this.audio.setVolume(SOUND_VOLUME[SETTINGS.sound]);
       if (key === 'effects') this.engine.send('tiny:effects', SETTINGS.effects);
     });
 

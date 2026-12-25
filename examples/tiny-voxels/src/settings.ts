@@ -9,6 +9,7 @@ export type ControlMode = 'auto' | 'touch' | 'keyboard';
 export type Resolution = 'auto' | 'low' | 'medium' | 'high';
 export type Distance = 'near' | 'medium' | 'far';
 export type Effects = 'low' | 'medium' | 'high';
+export type SoundVolume = 'off' | 'low' | 'medium' | 'high';
 
 export interface Settings {
   /** Perfil de celular: mundo menor, menos raios por pixel e menos workers. */
@@ -25,11 +26,12 @@ export interface Settings {
   /** Tocar na tela constroi, segurar quebra. */
   gestures: boolean;
   deadzone: number;
+  sound: SoundVolume;
 }
 
 const DEFAULTS: Settings = {
   phone: false, voxels: 0, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
-  sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15
+  sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15, sound: 'medium'
 };
 /** Voxel de 8,3 cm: com 4 cm o mesmo alcance em metros custa oito vezes mais memoria. */
 export const PHONE_VOXELS = 12;
@@ -43,7 +45,8 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   sensitivity: [1, 2, 3, 4, 5],
   invertY: [false, true],
   gestures: [true, false],
-  deadzone: [0.08, 0.15, 0.25]
+  deadzone: [0.08, 0.15, 0.25],
+  sound: ['off', 'low', 'medium', 'high']
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
@@ -104,4 +107,6 @@ export const PHONE_RESOLUTION: Record<Resolution, { pixelRatio: number; dynamic:
   medium: { pixelRatio: 1, dynamic: false },
   high: { pixelRatio: 2, dynamic: false }
 };
+/** Volume geral de cada escolha. */
+export const SOUND_VOLUME: Record<SoundVolume, number> = { off: 0, low: 0.3, medium: 0.65, high: 1 };
 export const PHONE_DYNAMIC = { targetMs: 14, minScale: 0.45, frameMs: 24 };

@@ -1,10 +1,11 @@
 import { SETTINGS, choicesOf, saveSettings, type Settings } from './settings';
 
-type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone';
+type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone' | 'sound';
 
 /** `for`: em que aparelho a opcao aparece. `reload`: so vale depois de recarregar o mundo. */
 const ROWS: Array<{ key: Choice; name: string; text: Record<string, string>; for: string; reload?: boolean }> = [
   { key: 'controls', name: 'Controles', for: 'keyboard touch pad', text: { auto: 'Automático', touch: 'Toque', keyboard: 'Teclado' } },
+  { key: 'sound', name: 'Som', for: 'keyboard touch pad', text: { off: 'Desligado', low: 'Baixo', medium: 'Médio', high: 'Alto' } },
   { key: 'sensitivity', name: 'Sensibilidade', for: 'touch pad', text: { 1: 'Mínima', 2: 'Baixa', 3: 'Média', 4: 'Alta', 5: 'Máxima' } },
   { key: 'gestures', name: 'Tocar na Tela', for: 'touch', text: { true: 'Constrói e Quebra', false: 'Só Olha' } },
   { key: 'invertY', name: 'Eixo Y', for: 'touch pad', text: { false: 'Normal', true: 'Invertido' } },
