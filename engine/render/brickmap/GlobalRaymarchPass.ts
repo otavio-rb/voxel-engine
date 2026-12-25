@@ -136,6 +136,10 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uDebugSteps;
   /** Absorcao da agua por voxel, para um canal que a cor dela nao tem. */
   uniform float uWaterDensity;
+  /** 1: o ceu e sondado em tres direcoes, e a sombra vira penumbra em vez de preto. */
+  uniform float uSoftSky;
+  /** Alcance do reflexo tracado na agua, em voxels; 0 reflete so o ceu. */
+  uniform float uReflectLength;
 
   ${SKY_GRADIENT_GLSL}
 
@@ -423,11 +427,28 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 clear = clamp((exp(-rate * uWaterDensity * depth) - rest) / (1.0 - rest), 0.0, 1.0);
     vec3 color = mix(body, behind, clear);
 
-    // Superficie: reflexo do ceu, mais forte de raspao. Nascida dentro d'agua, a camera nao a ve.
+    // Superficie: reflexo do mundo ou do ceu, mais forte de raspao. Nascida dentro d'agua, a camera nao a ve.
     if (face >= 0) {
       float facing = clamp(dot(-rd, n), 0.0, 1.0);
       float fresnel = 0.06 + 0.94 * pow(1.0 - facing, 5.0);
-      color = mix(color, skyAt(ro, reflect(rd, n)), fresnel * 0.7 * open);
+      vec3 mirror = reflect(rd, n);
+      vec3 seen = skyAt(ro, mirror);
+      float strength = fresnel * 0.7 * open;
+      if (uReflectLength > 0.0) {
+        strength = 0.14 + 0.8 * pow(1.0 - facing, 3.0);
+        float t; ivec3 v; int axis; uint cell; int steps;
+        if (trace(at, mirror, uReflectLength, 128, t, v, axis, cell, steps)) {
+          // So a cor do que se reflete, com sol e ceu sem sombra: na agua ninguem confere.
+          vec3 rn = axis >= 0 ? vec3(equal(ivec3(axis), ivec3(0, 1, 2))) * -sign(mirror) : -mirror;
+          vec4 pal = texelFetch(uPalette, ivec2(int(idAt(cell, v)), 0), 0);
+          vec3 lit = uSunColor * max(dot(rn, uSunDirection), 0.0) * 0.75 + uAmbientColor * 0.75;
+          vec3 there = pal.rgb * (lit * uDaylight + uMinLight + pal.a);
+          seen = mix(there, seen, smoothstep(uReflectLength * 0.6, uReflectLength, t));
+        } else {
+          seen *= max(open, 0.1);
+        }
+      }
+      color = mix(color, seen, strength);
     }
     return mix(color, skyAt(ro, rd), smoothstep(uFogNear, uFogFar, tSurface));
   }
@@ -510,7 +531,21 @@ const FRAGMENT_SHADER = /* glsl */ `
     // bate no teto e o ambiente cai para 'uMinLight', que e a escuridao de fundo da cena.
     vec3 skyDir = normalize(n + vec3(0.0, 1.6, 0.0));
     float skyVis = occluded(shadowOrigin, skyDir, uSkyProbeLength, 48) ? 0.0 : 1.0;
-    lighting += uAmbientColor * mix(0.06, 0.9, skyVis) * uDaylight;
+    if (uSoftSky > 0.5) {
+      // Mais dois raios, baixos e opostos, com um giro por voxel: debaixo de uma copa o ceu
+      // entra pelos lados; no fundo de uma caverna, nao.
+      float turn = hash13(vec3(voxel + uBase) + 5.0) * 6.2831853;
+      vec3 side = vec3(cos(turn), 0.0, sin(turn));
+      vec3 low = n * 0.6 + vec3(0.0, 0.75, 0.0);
+      float a = occluded(shadowOrigin, normalize(low + side), uSkyProbeLength * 1.6, 64) ? 0.0 : 1.0;
+      float b = occluded(shadowOrigin, normalize(low - side), uSkyProbeLength * 1.6, 64) ? 0.0 : 1.0;
+      skyVis = skyVis * 0.5 + (a + b) * 0.25;
+      ao = mix(ao, 1.0, 0.3);
+      // O sol que bate no chao em volta volta para cima, quente.
+      lighting += (uAmbientColor * mix(0.05, 1.1, skyVis) + uSunColor * 0.16 * skyVis) * uDaylight;
+    } else {
+      lighting += uAmbientColor * mix(0.06, 0.9, skyVis) * uDaylight;
+    }
 
 
     // --- Luzes emissivas ---
@@ -538,6 +573,9 @@ const FRAGMENT_SHADER = /* glsl */ `
       if (shadowsLeft > 0) {
         shadowsLeft--;
         if (occluded(shadowOrigin, ldir, dist - 0.6, 64)) continue;
+      } else if (skyVis > 0.5) {
+        // Sem raio para conferir, luz de caverna nao pode vazar para o chao la em cima.
+        continue;
       }
 
       lighting += lc.rgb * ndl * atten;
@@ -578,6 +616,19 @@ export interface GlobalRaymarchPassOptions {
   voxelEdgeFadeBlocks: number;
   /** Quantos raios de sombra de luz pontual cada pixel pode gastar. */
   shadowBudget?: number;
+  look?: RaymarchLook;
+}
+
+/** Quanto de luz indireta e reflexo o raymarch traca. Cada item e um raio a mais por pixel. */
+export interface RaymarchLook {
+  /** Alcance da sombra do sol, em blocos. Default 6: so relevo de contato. */
+  sunShadowBlocks?: number;
+  /** Sonda o ceu em tres direcoes em vez de uma. Default false. */
+  softSky?: boolean;
+  /** Alcance do reflexo na agua, em blocos. Default 0: reflete so o ceu. */
+  waterReflectionBlocks?: number;
+  /** Quanto a agua absorve, relativo ao padrao. Menor e mais transparente. */
+  waterDensity?: number;
 }
 
 /**
@@ -664,12 +715,14 @@ export class GlobalRaymarchPass {
         uShadowBudget: { value: options.shadowBudget ?? 3 },
         // Sombra de sol curta de proposito: ela existe para dar relevo de contato, nao para
         // projetar a montanha inteira. Longa, custaria o dobro do raio primario por pixel.
-        uSunShadowLength: { value: 6 * s },
+        uSunShadowLength: { value: (options.look?.sunShadowBlocks ?? 6) * s },
         uSkyProbeLength: { value: 5 * s },
         uMaxSteps: { value: 256 },
         uDebugSteps: { value: 0.0 },
         // Em metros: o vermelho cai a um terco em cerca de um metro de agua.
-        uWaterDensity: { value: 1.3 / s }
+        uWaterDensity: { value: (1.3 * (options.look?.waterDensity ?? 1)) / s },
+        uSoftSky: { value: options.look?.softSky ? 1 : 0 },
+        uReflectLength: { value: (options.look?.waterReflectionBlocks ?? 0) * s }
       }
     });
 

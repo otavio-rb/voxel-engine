@@ -4,6 +4,9 @@ import { BRICK, LIGHT_RADIUS_BLOCKS, clusterLights, type ClusterLight } from './
 /** Quantas luzes o shader considera por quadro. Cada uma custa um raio de sombra por pixel. */
 export const MAX_ACTIVE_LIGHTS = 48;
 
+/** Ate onde uma luz disputa vaga, em alcances maximos de luz. */
+const VISIBLE_REACH = 3.5;
+
 /**
  * As luzes do mundo, agrupadas por brick e enviadas ao shader como lista.
  *
@@ -32,6 +35,8 @@ export const MAX_ACTIVE_LIGHTS = 48;
 export class EmissiveLightField {
   /** Luzes por chunk, para poder removê-las junto com ele. */
   private readonly byChunk = new Map<string, ClusterLight[]>();
+  /** As mesmas luzes, juntas por chunk e cor: o que concorre as `MAX_ACTIVE_LIGHTS` vagas. */
+  private readonly merged = new Map<string, ClusterLight[]>();
 
   /** `uLights`: 2 texels por luz (posicao+raio, cor+potencia). */
   public readonly texture: DataTexture;
@@ -87,8 +92,12 @@ export class EmissiveLightField {
 
   /** Troca as luzes de um chunk pelas que o worker ja agrupou. */
   public setChunk(key: string, lights: ClusterLight[] | null | undefined): void {
-    if (lights && lights.length > 0) this.byChunk.set(key, lights);
-    else this.byChunk.delete(key);
+    if (lights && lights.length > 0) {
+      this.byChunk.set(key, lights);
+      this.merged.set(key, mergeByColor(lights));
+    } else {
+      this.removeChunk(key);
+    }
   }
 
   /**
@@ -121,6 +130,7 @@ export class EmissiveLightField {
 
   public removeChunk(key: string): void {
     this.byChunk.delete(key);
+    this.merged.delete(key);
   }
 
   /**
@@ -134,15 +144,16 @@ export class EmissiveLightField {
     const picks = this.scratch;
     picks.length = 0;
 
-    for (const lights of this.byChunk.values()) {
+    for (const lights of this.merged.values()) {
       for (const light of lights) {
         const dx = light.x - cameraPosition.x;
         const dy = light.y - cameraPosition.y;
         const dz = light.z - cameraPosition.z;
         const dist2 = dx * dx + dy * dy + dz * dz;
 
-        // Fora do alcance, a luz nao ilumina pixel nenhum: nao gasta orcamento.
-        const reach = light.radius * 1.35;
+        // O que importa e a luz alcancar o que se VE, nao a camera: um cristal no fundo do tunel
+        // ilumina a parede de la. Longe demais, a mancha que ela faz ja e pequena na tela.
+        const reach = this.maxRadius * VISIBLE_REACH + light.radius;
         if (dist2 > reach * reach) continue;
 
         picks.push(light);
@@ -178,7 +189,37 @@ export class EmissiveLightField {
   public dispose(): void {
     this.texture.dispose();
     this.byChunk.clear();
+    this.merged.clear();
   }
+}
+
+/**
+ * Uma luz por cor dominante em cada chunk.
+ *
+ * Uma parede de cristal tem centenas de bricks acesos. Um por um, os 48 mais perto da camera
+ * levavam todas as vagas e o resto da camara ficava preto.
+ */
+function mergeByColor(lights: ClusterLight[]): ClusterLight[] {
+  if (lights.length === 1) return lights;
+  const groups = new Map<number, ClusterLight & { sum: number; energy: number }>();
+  for (const l of lights) {
+    const top = Math.max(l.r, l.g, l.b) * 0.7;
+    const hue = (l.r > top ? 4 : 0) | (l.g > top ? 2 : 0) | (l.b > top ? 1 : 0);
+    const w = l.power;
+    const g = groups.get(hue);
+    if (!g) {
+      groups.set(hue, { ...l, x: l.x * w, y: l.y * w, z: l.z * w, r: l.r * w, g: l.g * w, b: l.b * w, sum: w, energy: w * w });
+      continue;
+    }
+    g.x += l.x * w; g.y += l.y * w; g.z += l.z * w;
+    g.r += l.r * w; g.g += l.g * w; g.b += l.b * w;
+    g.sum += w; g.energy += w * w;
+    if (l.radius > g.radius) g.radius = l.radius;
+  }
+  return [...groups.values()].map(({ sum, energy, ...g }) => ({
+    ...g, x: g.x / sum, y: g.y / sum, z: g.z / sum, r: g.r / sum, g: g.g / sum, b: g.b / sum,
+    power: Math.min(2, Math.sqrt(energy))
+  }));
 }
 
 function weight(light: ClusterLight, cx: number, cy: number, cz: number): number {

@@ -17,10 +17,10 @@ export function registerDimensions(): void {
     },
     atmosphere: {
       skyType: 'skybox',
-      daySkyColor: 0x88ccff,
+      daySkyColor: 0x86c5ff,
       nightSkyColor: 0x0a0c16,
       horizonColor: 0xe0e8f5,
-      ambientDayColor: 0xa0d0ff,
+      ambientDayColor: 0xb4d6ff,
       ambientNightColor: 0x14182b,
       // No raymarch a engine fecha a nevoa antes da borda carregada, qualquer que seja a
       // faixa pedida aqui (ver ProceduralWorld.raymarchReach).
@@ -30,8 +30,11 @@ export function registerDimensions(): void {
       sunScale: 1.2,
       hasSun: true,
       hasMoon: true,
-      starsVisible: 0.3,
-      ambientIntensity: 0.85
+      starsVisible: 0,
+      ambientIntensity: 0.95,
+      minLight: 0.04,
+      sunColor: 0xffe6b8,
+      sunHorizonColor: 0xffa64a
     }
   });
 }

@@ -22,6 +22,7 @@ import type { ChunkRenderer } from './ChunkRenderer';
 import { ChunkStore, type LoadedChunk } from './ChunkStore';
 import { MeshChunks } from './MeshChunks';
 import { RaymarchChunks } from './RaymarchChunks';
+import type { RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
 import { WorldEditor, type SphereEditMode } from './WorldEditor';
 import { VolumeFluids } from './VolumeFluids';
 import FluidCellularAutomata from '../physics/FluidCellularAutomata';
@@ -116,6 +117,8 @@ export interface ProceduralWorldOptions extends WorldConfig {
    * E o controle de custo mais direto da cena: cada unidade e um DDA a mais por pixel.
    */
   lightShadowBudget?: number;
+  /** So no raymarch: alcance da sombra do sol, luz de ceu, reflexo e transparencia da agua. */
+  raymarchLook?: RaymarchLook;
   /**
    * Se true (default), faz fusao de faces adjacentes coplanares na malha (Greedy Meshing).
    * Se false, emite quads individuais por face exposta (Naive Meshing).
@@ -333,7 +336,8 @@ export default class ProceduralWorld extends Group {
           levelsDown: Math.min(this.verticalRenderDistanceDown, span),
           levelsUp: Math.min(this.verticalRenderDistance, span),
           atlasSlots: config.brickAtlasSlots ?? 98_304,
-          shadowBudget: config.lightShadowBudget
+          shadowBudget: config.lightShadowBudget,
+          look: config.raymarchLook
         }
       );
       this.add(this.raymarch.pass.mesh);
@@ -377,7 +381,7 @@ export default class ProceduralWorld extends Group {
     }
     this.editor = new WorldEditor(this.store, this.renderer, this);
 
-    this.sky = new Sky();
+    this.sky = new Sky(this.voxelsPerBlock);
     this.sky.setDimension(this.activeDimension);
     this.add(this.sky);
 

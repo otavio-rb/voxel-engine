@@ -1,0 +1,72 @@
+import { blockRegistry } from '@voxel/engine/chunk-worker';
+
+/**
+ * Tons do mundo gerado. Um voxel de 4 cm nao tem textura: o que faz grama parecer grama e haver
+ * varios verdes lado a lado. Cada material daqui e uma familia de tons, sorteada por mancha e por
+ * voxel; os blocos que o jogador escolhe na biblioteca continuam em `blocks.ts`.
+ *
+ * Os ids vao de 32 a 127: acima disso o chunk deixa de caber em 8 bits por voxel.
+ */
+const FIRST_ID = 32;
+
+type Look = [hex: number, luminance?: number];
+
+const SOLID = {
+  // Topo do chao
+  grassLight: [0x93c02f], grassMid: [0x72aa2b], grassDeep: [0x4f8c28], grassForest: [0x3f7627], grassOlive: [0x8f9a34],
+  // Terra
+  soilDark: [0x57381f], soilMid: [0x78502c], soilWarm: [0x976632], soilLight: [0xb38044], pathLight: [0xb9966a], pathDark: [0x9c7a50],
+  // Pedra
+  stonePale: [0xc9c3b7], stoneGrey: [0xa5a19a], stoneMid: [0x868480], stoneDark: [0x605f61], stoneMoss: [0x7f8f52], sand: [0xdcc58f],
+  // Madeira
+  barkDark: [0x4b2f1c], barkMid: [0x6a4526], barkLight: [0x885d34], barkPale: [0xd4cbb9], barkGrey: [0x908a84],
+  // Copas
+  leafRed: [0xc43420], leafScarlet: [0xe04f28], leafOrange: [0xf0812f], leafAmber: [0xf6ab3c],
+  leafDark: [0x2f6a22], leafGreen: [0x4a9128], leafLight: [0x79b833], leafLime: [0xa6cf40],
+  leafSlate: [0x43565e], leafTeal: [0x5b727a], leafMist: [0x82989e],
+  pineDark: [0x1f4a2b], pineMid: [0x306738], pineLight: [0x4c8545],
+  leafHoney: [0xd39b2b], leafGold: [0xebc43c],
+  petalDeep: [0xe07f9f], petalMid: [0xf2a5bb], petalLight: [0xfacdd8],
+  // Caverna
+  caveDark: [0x3a291d], caveMid: [0x59412d], caveWarm: [0x7a5b3d], caveTan: [0x9d7c56],
+  mossBright: [0x62aa2c], mossDeep: [0x376f20], mossGlow: [0x93f04c, 7],
+  crystalDeep: [0x1c3c8a], crystalBlue: [0x2d68d4], crystalGlow: [0x4b9cff, 11], crystalPale: [0xa9dcff, 13],
+  lamp: [0xfff0cc, 15],
+  // Alvenaria
+  wallLight: [0xcdb991], wallMid: [0xbba680], wallDark: [0xa79270], mortar: [0x8c7a5d], plank: [0x91643a], plankDark: [0x6b4829]
+} satisfies Record<string, Look>;
+
+/** Nao colidem: o jogador atravessa capim em vez de subir nele. */
+const SOFT = {
+  bladeDark: [0x4c8727], bladeMid: [0x76b030], bladeLight: [0xacd248], bladeGold: [0xdcb94b],
+  flowerRed: [0xe2322f], flowerBlue: [0x5072ea], flowerYellow: [0xf8d53e], flowerWhite: [0xf7f4ec],
+  flowerPink: [0xf190c1], flowerPurple: [0x9c60da], stem: [0x4f8f2c],
+  fernDark: [0x3a8436], fernLight: [0x6fb24b], lilyDark: [0x4a953c], lilyLight: [0x7fbb50],
+  reed: [0x93ac4a], reedTip: [0x6b4426], litterRed: [0xcf4a26], litterOrange: [0xe98a34], litterGold: [0xe0b440],
+  capRed: [0xc43a2a], capBrown: [0xa8744a], capStem: [0xeee3cd]
+} satisfies Record<string, Look>;
+
+export type Tone = keyof typeof SOLID | keyof typeof SOFT;
+
+/** Id de bloco de cada tom. */
+export const TONE = Object.fromEntries(
+  [...Object.keys(SOLID), ...Object.keys(SOFT)].map((name, i) => [name, FIRST_ID + i])
+) as Record<Tone, number>;
+
+const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap)/;
+const EARTH = /^(soil|path|bark|plank|sand)/;
+
+export function registerWorldPalette(): void {
+  const add = (looks: Record<string, Look>, solid: boolean) => {
+    for (const [name, [color, luminance = 0]] of Object.entries(looks)) {
+      const id = TONE[name as Tone];
+      if (id > 127) throw new Error(`paleta do mundo passou de 127 ids em ${name}`);
+      blockRegistry.register({
+        id, name: `world:${name}`, color, luminance, solid, opaque: solid,
+        surfaceType: FOLIAGE.test(name) ? 'foliage' : EARTH.test(name) ? 'default' : 'stone'
+      });
+    }
+  };
+  add(SOLID, true);
+  add(SOFT, false);
+}

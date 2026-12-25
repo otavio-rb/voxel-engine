@@ -106,7 +106,16 @@ runEngineWorker({
     brickAtlasSlots: 700_000,
     // Cada unidade e um DDA de sombra a mais por pixel. 3 cobre o caso da cena de referencia
     // (lanterna + dois aglomerados de cristal visiveis ao mesmo tempo) sem passar disso.
-    lightShadowBudget: 3,
+    lightShadowBudget: 4,
+
+    raymarchLook: {
+      // Uma arvore de 10 m com o sol a 50 graus joga sombra a 13 m.
+      sunShadowBlocks: 20,
+      softSky: true,
+      waterReflectionBlocks: 26,
+      // Lago raso: o fundo aparece na margem e some no meio.
+      waterDensity: 0.55
+    },
 
     // Volume conservado, simulado fora da thread que desenha. `/fluid ca` volta ao automato antigo.
     fluidSimulation: 'volume',

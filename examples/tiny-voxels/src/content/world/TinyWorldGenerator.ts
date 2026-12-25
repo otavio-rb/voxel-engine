@@ -1,0 +1,267 @@
+import type { ChunkContext, WorldGenerator } from '@voxel/engine/chunk-worker';
+import { TinyBlockType } from '../blocks';
+import { TONE as T } from './palette';
+import { CellCache, Dice, eachCell, hash2, hash3, value2 } from './noise';
+import { WorldShape, type Column, type Pond } from './shape';
+import { Plan, type Canvas } from './plan';
+import { TREE_CELL, TREE_REACH, growTree, treeChance } from './trees';
+import { PROP_CELL, PROP_REACH, SPROUT_CELL, growProp, growSprout, sproutReach, type Speck } from './props';
+import { bridgeOver, buildingAt, raise, type Building } from './buildings';
+import { carveCaves, gatherCaves, sealOf, type CaveArea } from './caves';
+
+const WATER = TinyBlockType.ClearWater;
+const NONE = -1e9;
+
+interface Sprout { x: number; y: number; z: number; specks: Speck[] }
+
+/** Tudo o que uma coluna de chunks precisa saber, sem depender da altura do chunk. */
+interface Tile {
+  /** Ultimo voxel de chao, por coluna, com uma coluna de margem de cada lado. */
+  top: Int32Array;
+  /** Ultimo voxel de agua, ou `NONE`. */
+  water: Int32Array;
+  columns: Column[];
+  seal: Float32Array;
+  plans: Plan[];
+  sprouts: Sprout[];
+  buildings: Building[];
+  caves: CaveArea;
+  low: number;
+  high: number;
+}
+
+/**
+ * O mundo do tiny-voxels, em escala de gente.
+ *
+ * Medidas em metros, detalhe em voxels. O gerador anterior era o de um mundo de blocos de 1 m com
+ * as distancias multiplicadas: morros de centenas de metros vistos por uma janela de 30, e um
+ * objeto por bloco. Aqui o que muda a paisagem muda em poucos metros, porque e o que se enxerga.
+ *
+ * Nada e escrito "no chunk onde nasce". Cada chunk pergunta o que o TOCA (arvores, pedras, tuneis,
+ * muros) e desenha a sua fatia, entao o resultado nao depende da ordem de carga.
+ */
+export class TinyWorldGenerator implements WorldGenerator {
+  public readonly id = 'micro_terrain';
+
+  private shape: WorldShape | null = null;
+  private simplex: ChunkContext['simplex'] | null = null;
+  private s = 0;
+  private trees!: CellCache<Plan | null>;
+  private props!: CellCache<Plan | null>;
+  private readonly tiles = new Map<string, Tile>();
+
+  public generate(ctx: ChunkContext): void {
+    if (this.simplex !== ctx.simplex || this.s !== ctx.voxelsPerBlock) this.reset(ctx);
+    const { size, startX, startY, startZ } = ctx, s = this.s;
+    const tile = this.tileAt(startX, startZ, size);
+    if (startY > tile.high) return;
+
+    const canvas: Canvas = { blocks: ctx.blocks, size, x0: startX, y0: startY, z0: startZ, salt: ctx.worldParams.seed };
+    this.fillGround(canvas, tile);
+    carveCaves(canvas, s, tile.caves, tile.seal);
+    for (const p of tile.caves.plans) if (p.touches(canvas)) p.draw(canvas);
+    for (const b of tile.buildings) raise(canvas, s, b);
+    for (const p of tile.plans) if (p.touches(canvas)) p.draw(canvas);
+    this.plant(canvas, tile);
+
+    const { blocks, waterLevels } = ctx;
+    for (let i = 0; i < blocks.length; i++) if (blocks[i] === WATER) waterLevels[i] = 255;
+  }
+
+  private reset(ctx: ChunkContext): void {
+    this.simplex = ctx.simplex;
+    const s = this.s = ctx.voxelsPerBlock, seed = ctx.worldParams.seed;
+    const shape = this.shape = new WorldShape(ctx.simplex, seed);
+    this.tiles.clear();
+    this.trees = new CellCache((cx, cz) => treeIn(shape, s, cx, cz), 256);
+    this.props = new CellCache((cx, cz) => propIn(shape, s, cx, cz), 1024);
+  }
+
+  private tileAt(x0: number, z0: number, size: number): Tile {
+    const key = `${x0},${z0}`;
+    let tile = this.tiles.get(key);
+    if (!tile) {
+      tile = this.makeTile(x0, z0, size);
+      // Os chunks chegam por distancia: a mesma coluna volta varias vezes em pouco tempo.
+      if (this.tiles.size >= 48) this.tiles.delete(this.tiles.keys().next().value!);
+      this.tiles.set(key, tile);
+    }
+    return tile;
+  }
+
+  private makeTile(x0: number, z0: number, size: number): Tile {
+    const shape = this.shape!, s = this.s, n = size + 2;
+    const mx0 = x0 / s, mz0 = z0 / s, mx1 = (x0 + size) / s, mz1 = (z0 + size) / s;
+    const near = shape.nearby(mx0 - 0.1, mz0 - 0.1, mx1 + 0.1, mz1 + 0.1);
+    const top = new Int32Array(n * n), water = new Int32Array(n * n), seal = new Float32Array(size * size), columns: Column[] = new Array(size * size);
+    let low = Infinity, high = -Infinity;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const px = (x0 + x - 0.5) / s, pz = (z0 + z - 0.5) / s, c = shape.column(px, pz, near);
+      top[z * n + x] = Math.floor(c.ground * s);
+      water[z * n + x] = c.water > -Infinity ? Math.floor(c.water * s) : NONE;
+      low = Math.min(low, top[z * n + x]);
+      high = Math.max(high, top[z * n + x], water[z * n + x]);
+      if (x > 0 && z > 0 && x <= size && z <= size) {
+        columns[(z - 1) * size + x - 1] = c;
+        seal[(z - 1) * size + x - 1] = sealOf(near, c.shore, px, pz);
+      }
+    }
+    // Capim e plantas pequenas.
+    high += Math.ceil(1.1 * s);
+
+    const plans: Plan[] = [];
+    const add = (p: Plan | null) => {
+      if (!p || p.maxX < x0 || p.minX >= x0 + size || p.maxZ < z0 || p.minZ >= z0 + size) return;
+      plans.push(p);
+      high = Math.max(high, Math.ceil(p.maxY));
+    };
+    eachCell(mx0, mz0, mx1, mz1, TREE_CELL, TREE_REACH, (cx, cz) => add(this.trees.get(cx, cz)));
+    eachCell(mx0, mz0, mx1, mz1, PROP_CELL, PROP_REACH, (cx, cz) => add(this.props.get(cx, cz)));
+
+    const buildings = [...near.sites.map(buildingAt), ...near.ponds.map(bridgeOver).filter((b): b is Building => b !== null)]
+      .filter(b => b.x + b.half > mx0 && b.x - b.half < mx1 && b.z + b.half > mz0 && b.z - b.half < mz1);
+    for (const b of buildings) high = Math.max(high, Math.ceil((b.y + b.high) * s));
+
+    const sprouts: Sprout[] = [], reach = sproutReach(s) / s;
+    eachCell(mx0, mz0, mx1, mz1, SPROUT_CELL, reach, (cx, cz) => {
+      const sprout = this.sproutIn(cx, cz);
+      if (sprout) sprouts.push(sprout);
+    });
+    return { top, water, columns, seal, plans, sprouts, buildings, caves: gatherCaves(shape, s, mx0, mz0, mx1, mz1), low, high };
+  }
+
+  private sproutIn(cx: number, cz: number): Sprout | null {
+    const shape = this.shape!, s = this.s, d = new Dice(cx, cz, shape.seed + 909);
+    if (d.chance(0.45)) return null;
+    const x = Math.floor((cx + d.next()) * SPROUT_CELL * s), z = Math.floor((cz + d.next()) * SPROUT_CELL * s);
+    const px = (x + 0.5) / s, pz = (z + 0.5) / s, c = shape.column(px, pz);
+    if (shape.mouthDistance(px, pz, 3) < 2) return null;
+    const grown = growSprout(s, d, c, value2(px / 2.8, pz / 2.8, shape.seed + 910), value2(px / 6, pz / 6, shape.seed + 911));
+    return grown && { x, z, y: Math.floor((grown.floats ? c.water : c.ground) * s) + 1, specks: grown.specks };
+  }
+
+  private fillGround(c: Canvas, tile: Tile): void {
+    const { size, x0, y0, z0, blocks, salt } = c, n = size + 2, s = this.s, { top, water } = tile;
+    const soilDepth = Math.round(0.6 * s);
+    if (y0 + size <= tile.low - soilDepth - 8 && ((y0 + size - 1) >> 3) < ((tile.low - soilDepth) >> 3) - 4) { blocks.fill(T.stoneMid); return; }
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+      const k = (z + 1) * n + x + 1, h = top[k], w = water[k], col = tile.columns[z * size + x];
+      // Quanto da lateral desta coluna aparece: so ela merece varios tons. Ver `Coat.core`.
+      const seen = h - Math.min(top[k - 1], top[k + 1], top[k - n], top[k + n]) + 2;
+      const from = Math.min(size - 1, Math.max(h, w) - y0);
+      for (let y = from; y >= 0; y--) {
+        const wy = y + y0, i = (y * size + z) * size + x;
+        if (wy > h) { blocks[i] = WATER; continue; }
+        const d = h - wy;
+        blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, salt)
+          : (wy >> 3) >= ((h - soilDepth) >> 3) && col.rock < 0.5 ? T.soilMid : T.stoneMid;
+      }
+    }
+  }
+
+  /** Capim, folhas caidas e plantas pequenas: sempre por ultimo, e so no ar. */
+  private plant(c: Canvas, tile: Tile): void {
+    const { size, x0, y0, z0, blocks, salt } = c, n = size + 2, s = this.s;
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+      const k = (z + 1) * n + x + 1, h = tile.top[k] + 1;
+      if (h >= y0 + size || h + s < y0 || tile.water[k] >= h) continue;
+      const wx = x + x0, wz = z + z0, col = tile.columns[z * size + x];
+      if (col.site > 0.6 || col.rock > 0.5) continue;
+      const blade = bladeAt(wx, wz, s, col, salt);
+      if (blade === 0) continue;
+      const base = h - y0;
+      // So brota de chao de terra: nem sobre pedra, nem na boca de uma caverna.
+      if (base > 0 && !isGround(blocks[((base - 1) * size + z) * size + x])) continue;
+      if (blade < 0) { if (base >= 0) put(blocks, (base * size + z) * size + x, -blade); continue; }
+      const gold = hash2(wx >> 4, wz >> 4, salt + 21) < col.biome.garden * 0.45;
+      for (let y = Math.max(0, base); y < Math.min(size, base + blade); y++) {
+        const t = (y - base) / blade;
+        put(blocks, (y * size + z) * size + x, t < 0.35 ? T.bladeDark : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
+      }
+    }
+    for (const p of tile.sprouts) for (const [dx, dy, dz, id] of p.specks) {
+      const x = p.x + dx - x0, y = p.y + dy - y0, z = p.z + dz - z0;
+      if (x >= 0 && y >= 0 && z >= 0 && x < size && y < size && z < size) put(blocks, (y * size + z) * size + x, id);
+    }
+  }
+}
+
+function put(blocks: Int16Array, i: number, id: number): void {
+  if (blocks[i] === -1) blocks[i] = id;
+}
+
+const GROUND = new Set([T.grassLight, T.grassMid, T.grassDeep, T.grassForest, T.grassOlive, T.soilDark, T.soilMid, T.soilWarm, T.soilLight, T.sand,
+  T.leafRed, T.leafOrange, T.leafAmber]);
+const isGround = (id: number) => GROUND.has(id);
+
+/** Altura do capim na coluna, em voxels; negativo e uma folha caida (o id trocado de sinal). */
+export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
+  if (c.path > 0.35 || c.water > -Infinity) return 0;
+  const x = wx / s, z = wz / s, b = c.biome, v = hash2(wx, wz, salt + 20);
+  if (v > 1 - 0.05 * b.garden - 0.012 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
+  const field = value2(x / 3.2, z / 3.2, salt + 23), tuft = value2(x / 0.2, z / 0.2, salt + 24);
+  const lush = (b.garden * 0.8 + b.forest * 0.55 + b.meadow + b.rocky * 0.3) * (0.25 + 1.2 * field) * (1 - c.path);
+  if (v > 0.42 * lush * (tuft > 0.45 ? 1 : 0.12)) return 0;
+  const tall = 0.08 + 0.42 * Math.max(0, field - 0.25) * tuft * (0.5 + hash2(wx, wz, salt + 25));
+  return Math.max(1, Math.round(tall * s * 1.25));
+}
+
+/** Tom do chao a `d` voxels do topo da coluna. */
+function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Column, salt: number): number {
+  const speck = hash3(wx, wy, wz, salt), depth = d / s, x = wx / s, z = wz / s;
+  const chunk = hash3(Math.floor(wx / 4), Math.floor(wy / 3), Math.floor(wz / 4), salt), mix = chunk * 0.6 + speck * 0.4;
+  const stone = () => mix < 0.2 ? T.stoneDark : mix < 0.45 ? T.stoneMid : mix < 0.72 ? T.stoneGrey : T.stonePale;
+
+  if (c.rock > 0.5) {
+    if (depth < 0.1 && value2(x / 1.1, z / 1.1, salt + 30) > 0.52) return speck < 0.5 ? T.stoneMoss : T.grassDeep;
+    return stone();
+  }
+  if (c.shore < 1.03) {
+    const bed = value2(x / 0.7, z / 0.7, salt + 31);
+    return bed > 0.62 ? stone() : c.shore < 0.8 ? (mix < 0.5 ? T.soilDark : mix < 0.8 ? T.stoneMoss : T.soilMid) : mix < 0.35 ? T.soilLight : T.sand;
+  }
+  if (c.path > 0.45 + (speck - 0.5) * 0.5 && depth < 0.12) {
+    return chunk > 0.86 ? T.stoneGrey : mix < 0.35 ? T.pathDark : mix < 0.8 ? T.pathLight : T.soilLight;
+  }
+  // A grama escorre pela borda do degrau em fiapos de comprimento diferente.
+  const turf = 0.09 + 0.17 * hash2(wx, wz, salt + 32) * value2(x / 0.25, z / 0.25, salt + 33) * 2;
+  if (depth < turf) {
+    const b = c.biome, tone = value2(x / 1.4, z / 1.4, salt + 34) * 0.55 + speck * 0.45;
+    if (d === 0 && hash2(wx, wz, salt + 35) < 0.05 * b.garden) return [T.leafRed, T.leafOrange, T.leafAmber][Math.floor(speck * 3)];
+    if (b.forest > 0.5) return tone < 0.35 ? T.grassForest : tone < 0.68 ? T.grassDeep : tone < 0.9 ? T.grassMid : T.grassOlive;
+    return tone < 0.25 ? T.grassDeep : tone < 0.58 ? T.grassMid : tone < 0.92 ? T.grassLight : T.grassOlive;
+  }
+  // Barranco: camadas de terra e, embaixo, pedra clara.
+  const wave = value2(x / 1.8, z / 1.8, salt + 36) * 0.25;
+  if (depth > 0.46 + wave) return stone();
+  const band = hash2(Math.floor((wy / s + wave * 0.4) / 0.11), 0, salt + 37) * 0.6 + chunk * 0.25 + speck * 0.15;
+  return band < 0.24 ? T.soilDark : band < 0.48 ? T.soilMid : band < 0.72 ? T.soilWarm : T.soilLight;
+}
+
+function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
+  const d = new Dice(cx, cz, shape.seed + 707);
+  const x = (cx + d.range(0.2, 0.8)) * TREE_CELL, z = (cz + d.range(0.2, 0.8)) * TREE_CELL, roll = d.next();
+  const c = shape.column(x, z);
+  if (roll > treeChance(c.biome) || c.path > 0.15 || c.shore < 1.12 || c.rock > 0.6) return null;
+  if (shape.sitesNear(x, z, x, z, 2.5).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) return null;
+  if (shape.mouthDistance(x, z, 5) < 3.5 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 2)) return null;
+  return growTree(s, d, c.biome, x, c.ground, z);
+}
+
+function propIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
+  const d = new Dice(cx, cz, shape.seed + 808);
+  const x = (cx + d.range(0.15, 0.85)) * PROP_CELL, z = (cz + d.range(0.15, 0.85)) * PROP_CELL, c = shape.column(x, z);
+  if (c.path > 0.1 || c.shore < 1.02 || c.site > 0.4) return null;
+  if (shape.mouthDistance(x, z, 4) < 2.6 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 1.2)) return null;
+  return growProp(s, d, c, x, z, (a, b) => shape.ground(a, b));
+}
+
+/** O caminho da ponte, com a chegada dos dois lados, fica livre. */
+function underBridge(ponds: Pond[], x: number, z: number, margin: number): boolean {
+  return ponds.some(p => {
+    const b = bridgeOver(p);
+    if (!b) return false;
+    const u = b.turn ? z - b.z : x - b.x, v = b.turn ? x - b.x : z - b.z;
+    return Math.abs(v) < 1 + margin && Math.abs(u) < b.half + margin;
+  });
+}

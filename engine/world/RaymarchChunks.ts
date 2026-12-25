@@ -3,7 +3,7 @@ import { AIR, blockRegistry } from '../blocks/BlockRegistry';
 import type { FrameProfiler } from '../core/FrameProfiler';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
 import { GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
-import { GlobalRaymarchPass } from '../render/brickmap/GlobalRaymarchPass';
+import { GlobalRaymarchPass, type RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
 import { BRICK, MAX_ATLAS_ID } from '../render/brickmap/brickFormat';
 import type { ChunkDataResult } from '../types';
 import type { ChunkRenderer } from './ChunkRenderer';
@@ -27,6 +27,7 @@ export interface RaymarchChunksOptions {
   levelsUp: number;
   atlasSlots: number;
   shadowBudget?: number;
+  look?: RaymarchLook;
 }
 
 export interface RaymarchHost {
@@ -107,7 +108,8 @@ export class RaymarchChunks implements ChunkRenderer {
       voxelGrain: options.voxelGrain,
       voxelEdge: options.voxelEdge,
       voxelEdgeFadeBlocks: options.voxelEdgeFadeBlocks,
-      shadowBudget: options.shadowBudget
+      shadowBudget: options.shadowBudget,
+      look: options.look
     });
   }
 

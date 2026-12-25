@@ -1,4 +1,5 @@
 import { blockRegistry } from '@voxel/engine/chunk-worker';
+import { registerWorldPalette } from './world/palette';
 
 export enum TinyBlockType {
   // Geological & Earth
@@ -97,6 +98,7 @@ export const TINY_BLOCK_METAS: TinyBlockMeta[] = [
 ];
 
 export function registerBlocks(): void {
+  registerWorldPalette();
   // Geological
   blockRegistry.register({ id: TinyBlockType.DarkSlate, name: 'Dark Slate', color: 0x252830, solid: true, opaque: true, surfaceType: 'stone' });
   blockRegistry.register({ id: TinyBlockType.Marble, name: 'Marble', color: 0xF0ECE1, solid: true, opaque: true, surfaceType: 'stone' });
@@ -160,7 +162,7 @@ export function registerBlocks(): void {
   blockRegistry.register({
     id: TinyBlockType.ClearWater,
     name: 'Clear Water',
-    color: 0x3388CC,
+    color: 0x3E86A0,
     solid: false,
     opaque: false,
     fluid: true,

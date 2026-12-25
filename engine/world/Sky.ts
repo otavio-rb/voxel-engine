@@ -34,7 +34,8 @@ export default class Sky extends Group {
   public dayTime = Math.PI / 2; // Start at Midday
   private readonly cycleSpeed = 0.02;
 
-  constructor() {
+  /** `unitsPerBlock`: a camada de nuvens e escrita em blocos, e o mundo pode ser de minivoxels. */
+  constructor(private readonly unitsPerBlock = 1) {
     super();
 
     this.directional = new DirectionalLight(0xfff4e0, 1.2);
@@ -212,6 +213,7 @@ export default class Sky extends Group {
         uAmbientColor: { value: new Color(0x87ceeb) },
         uCloudBaseColor: { value: new Color(0xffffff) },
         uDensity: { value: 0.0 },
+        uUnits: { value: this.unitsPerBlock },
         uFlash: { value: 0.0 },
         uSunHeight: { value: 1.0 }
       },
@@ -231,6 +233,7 @@ export default class Sky extends Group {
         uniform vec3 uAmbientColor;
         uniform vec3 uCloudBaseColor;
         uniform float uDensity;
+        uniform float uUnits;
         uniform float uFlash;
         uniform float uSunHeight;
         varying vec3 vWorldPos;
@@ -305,6 +308,7 @@ export default class Sky extends Group {
 
         void main() {
           vec3 rayDir = normalize(vWorldPos - cameraPosition);
+          vec3 eye = cameraPosition / uUnits;
 
           // Atmospheric horizon extinction fade: eliminates any hard cutting or seams!
           float horizonFade = smoothstep(-0.01, 0.10, rayDir.y);
@@ -316,7 +320,7 @@ export default class Sky extends Group {
           float CLOUD_BOTTOM = 160.0;
           float CLOUD_TOP = 340.0;
           
-          float camY = max(0.0, cameraPosition.y);
+          float camY = max(0.0, eye.y);
           float Cy = R_EARTH + camY;
           float R0 = R_EARTH + CLOUD_BOTTOM;
           float R1 = R_EARTH + CLOUD_TOP;
@@ -353,7 +357,7 @@ export default class Sky extends Group {
           float transmittance = 1.0;
 
           for (int i = 0; i < STEPS; i++) {
-            vec3 p = cameraPosition + rayDir * t;
+            vec3 p = eye + rayDir * t;
             float h = clamp((p.y - CLOUD_BOTTOM) / (CLOUD_TOP - CLOUD_BOTTOM), 0.0, 1.0);
 
             float density = getCloudDensity(p, wind, h);

@@ -20,6 +20,13 @@ export class OrbitCameraPlugin implements EnginePlugin {
      */
     player.setMode('normal');
 
+    // Imagem clara e quente: a curva padrao da engine e a do mundo de blocos, mais contrastada.
+    ctx.cinematicPass.setExposure(1.75, 2.1);
+    ctx.cinematicPass.setContrast(0.98);
+    ctx.cinematicPass.setTemperature(0.12);
+    // Sol de meio da manha: luz de lado, sombra comprida.
+    ctx.executeCommand('/time', ['0.85', '--silent']);
+
     /**
      * 2. PERSONAGEM MAIOR & STEP ASSIST NATIVO DA ENGINE
      * Aumenta a altura e dimensões do jogador em ~33% para uma escala imersiva:

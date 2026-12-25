@@ -36,7 +36,7 @@ export const REGION = 4;
 export const MASK_WORDS = BRICK_VOXELS / 32;
 
 /** Alcance maximo de uma luz, em blocos. Ver o construtor de `EmissiveLightField`. */
-export const LIGHT_RADIUS_BLOCKS = 4;
+export const LIGHT_RADIUS_BLOCKS = 6;
 
 /** Uma luz de aglomerado: os emissivos expostos de um brick, somados no centroide. */
 export interface ClusterLight {
@@ -192,7 +192,10 @@ function emissions(): Uint8Array {
   return emissionTable;
 }
 
-/** Acumuladores por brick, 8 por brick: peso, centroide, cor ponderada e pico. */
+/** Quanto a luz sai da parede para o lado aberto, em voxels: no centro do veio ela nasceria tapada. */
+const LIGHT_LIFT = 5;
+
+/** Acumuladores por brick, 11 por brick: peso, centroide, cor ponderada, pico e lado aberto. */
 type LightSums = Map<number, Float64Array>;
 
 /** Soma em `sums` os emissivos expostos da caixa `[x0, x1) x [y0, y1) x [z0, z1)` do chunk. */
@@ -225,18 +228,14 @@ function sumEmissive(
         // Vizinho fora do chunk conta como solido: perder a luz de um cristal que so aflora na
         // costura e barato, e o contrario (assumir ar) encheria a lista de luzes fantasmas em
         // toda face de chunk.
-        const exposed =
-          (x > 0    && blocks[at - 1] < 0) ||
-          (x < last && blocks[at + 1] < 0) ||
-          (z > 0    && blocks[at - size] < 0) ||
-          (z < last && blocks[at + size] < 0) ||
-          (y > 0    && blocks[at - area] < 0) ||
-          (y < last && blocks[at + area] < 0);
-        if (!exposed) continue;
+        const west = x > 0 && blocks[at - 1] < 0, east = x < last && blocks[at + 1] < 0;
+        const north = z > 0 && blocks[at - size] < 0, south = z < last && blocks[at + size] < 0;
+        const under = y > 0 && blocks[at - area] < 0, over = y < last && blocks[at + area] < 0;
+        if (!(west || east || north || south || under || over)) continue;
 
         const brick = (((z / BRICK) | 0) * cb + ((y / BRICK) | 0)) * cb + ((x / BRICK) | 0);
         let acc = sums.get(brick);
-        if (!acc) sums.set(brick, acc = new Float64Array(8));
+        if (!acc) sums.set(brick, acc = new Float64Array(11));
         const w = emission[id] / 15;
         color.setHex(blockRegistry.getColor(id));
         acc[0] += w;
@@ -247,6 +246,9 @@ function sumEmissive(
         acc[5] += color.g * w;
         acc[6] += color.b * w;
         if (w > acc[7]) acc[7] = w;
+        acc[8] += (east ? 1 : 0) - (west ? 1 : 0);
+        acc[9] += (over ? 1 : 0) - (under ? 1 : 0);
+        acc[10] += (south ? 1 : 0) - (north ? 1 : 0);
       }
     }
   }
@@ -285,11 +287,13 @@ export function clusterLights(
     // vezes mais brilhantes que um, sao uma mancha de luz um pouco maior e mais forte.
     const bulk = Math.sqrt(c);
     const peak = acc[7];
+    const open = LIGHT_LIFT / Math.max(1e-6, Math.hypot(acc[8], acc[9], acc[10]));
+    const lift = Number.isFinite(open) && open <= LIGHT_LIFT ? open : 0;
     lights.push({
       brick,
-      x: startX + acc[1] / c,
-      y: startY + acc[2] / c,
-      z: startZ + acc[3] / c,
+      x: startX + acc[1] / c + 0.5 + acc[8] * lift,
+      y: startY + acc[2] / c + 0.5 + acc[9] * lift,
+      z: startZ + acc[3] / c + 0.5 + acc[10] * lift,
       r: acc[4] / c,
       g: acc[5] / c,
       b: acc[6] / c,
