@@ -111,16 +111,27 @@ npm run typecheck
 npm run build
 ```
 
-No console do navegador, `tinyVoxels.cmd('/scale', '0.9')` muda a escala do personagem ao
-vivo; `/time`, `/tp`, `/shaders` e os demais comandos da engine funcionam igual.
+O chat (`;` ou `/`) aceita os comandos da engine e os daqui: `/help` lista todos, `/water`, `/lava`
+e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
+
+| Tecla | Faz |
+| --- | --- |
+| E | inventario |
+| `;` ou `/` | chat |
+| F3 | painel de desempenho |
+| Esc | pausa |
+| B | tamanho do pincel |
+| F | voo |
+| V | balanco de passo |
+| G | passos do raio |
 
 ## Estrutura
 
 ```
 src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
-  plugins/      escultor (pincel add/cavar/pintar) e telemetria de camera
-  ui/           HUD, biblioteca de materiais, atalhos
+  plugins/      escultor (pincel de cavar e construir), jogador e fluidos
+  main.ts       menu, atalhos e a interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele)
   workers/      entradas do engine worker e do chunk worker
 ```
 
