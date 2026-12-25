@@ -23,8 +23,10 @@ export const TAG_EMPTY = 0x00000000;
 export const TAG_UNIFORM = 0x80000000;
 /** Brick misto: os bits baixos indexam o slot no atlas. */
 export const TAG_MIXED = 0x40000000;
+/** O brick tem fluido transparente. So estes o raio da camera percorre voxel a voxel. */
+export const TAG_WET = 0x20000000;
 /** Bits baixos de um texel misto. */
-export const SLOT_MASK = 0x3fffffff;
+export const SLOT_MASK = 0x1fffffff;
 
 /** Lado de uma regiao, em bricks: 4^3 bricks, 32 voxels de lado, um bit por brick. */
 export const REGION = 4;
@@ -60,13 +62,15 @@ export interface PackedBricks {
 }
 
 /**
- * Mascara de ocupacao de um brick: um bit por voxel, em oito celulas de 4^3.
+ * Mascara de ocupacao de um brick: um bit por voxel SOLIDO, em oito celulas de 4^3. Fluido
+ * transparente fica de fora: sombra, AO e luz atravessam a agua sem saber dela.
  *
  * E o que o raio consulta. Uma celula sao 64 bits num fetch so, e quando ela e zero o raio pula
  * 4 voxels de uma vez; o material so e lido no voxel que ele de fato acerta. A ordem e a que o
  * shader espera: quatro texels RGBA32UI, `(cy, cz)` escolhe o texel e `cx` o par de canais.
  */
 export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array, o: number): void {
+  const wet = wetTable();
   out.fill(0, o, o + MASK_WORDS);
   let i = at;
   for (let z = 0; z < BRICK; z++) {
@@ -74,7 +78,8 @@ export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array,
       const cell = o + ((z >> 2) * 2 + (y >> 2)) * 4 + ((z & 3) >> 1);
       const row = ((z & 1) * 16) + (y & 3) * 4;
       for (let x = 0; x < BRICK; x++) {
-        if (texels[i++] !== AIR_TEXEL) out[cell + (x >> 2) * 2] |= 1 << (row + (x & 3));
+        const id = texels[i++];
+        if (id !== AIR_TEXEL && wet[id] === 0) out[cell + (x >> 2) * 2] |= 1 << (row + (x & 3));
       }
     }
   }
@@ -82,7 +87,7 @@ export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array,
 
 /**
  * Copia o brick `(lbx, lby, lbz)` do chunk para `out` a partir de `at`, na ordem do atlas.
- * Devolve o texel dele: vazio, uniforme, ou `TAG_MIXED` sem slot.
+ * Devolve o texel dele: vazio, uniforme, ou `TAG_MIXED` sem slot; com `TAG_WET` se tiver agua.
  */
 export function readBrick(
   blocks: ArrayLike<number>, size: number,
@@ -90,8 +95,10 @@ export function readBrick(
   out: Uint8Array, at: number
 ): number {
   const base = (lby * BRICK * size + lbz * BRICK) * size + lbx * BRICK;
+  const wet = wetTable();
   const first = blocks[base];
   let mixed = false;
+  let anyWet = 0;
   let w = at;
   for (let vz = 0; vz < BRICK; vz++) {
     for (let vy = 0; vy < BRICK; vy++) {
@@ -101,12 +108,31 @@ export function readBrick(
       for (let vx = 0; vx < BRICK; vx++) {
         const b = blocks[row + vx];
         if (b !== first) mixed = true;
-        out[w++] = b < 0 ? AIR_TEXEL : b > MAX_ATLAS_ID ? MAX_ATLAS_ID : b;
+        const id = b < 0 ? AIR_TEXEL : b > MAX_ATLAS_ID ? MAX_ATLAS_ID : b;
+        anyWet |= wet[id];
+        out[w++] = id;
       }
     }
   }
-  if (mixed) return TAG_MIXED;
-  return first < 0 ? TAG_EMPTY : (TAG_UNIFORM | Math.min(first, MAX_ATLAS_ID)) >>> 0;
+  if (mixed) return anyWet ? TAG_MIXED | TAG_WET : TAG_MIXED;
+  return first < 0 ? TAG_EMPTY : uniformTag(Math.min(first, MAX_ATLAS_ID));
+}
+
+/** Texel de um brick inteiro do mesmo bloco. */
+export function uniformTag(id: number): number {
+  return (TAG_UNIFORM | (wetTable()[id] ? TAG_WET : 0) | id) >>> 0;
+}
+
+let wetIds: Uint8Array | null = null;
+/** 1 nos ids de fluido que deixa a luz passar. Lava e fluido, mas opaca: continua solida ao raio. */
+function wetTable(): Uint8Array {
+  if (!wetIds) {
+    wetIds = new Uint8Array(256);
+    for (let id = 0; id <= MAX_ATLAS_ID; id++) {
+      wetIds[id] = blockRegistry.isFluid(id) && !blockRegistry.isOpaque(id) ? 1 : 0;
+    }
+  }
+  return wetIds;
 }
 
 const packScratch = new Map<number, Uint8Array>();
@@ -126,7 +152,7 @@ export function packBricks(blocks: ArrayLike<number>, size: number): PackedBrick
     for (let lby = 0; lby < cb; lby++) {
       for (let lbx = 0; lbx < cb; lbx++) {
         const tag = readBrick(blocks, size, lbx, lby, lbz, scratch, mixed * BRICK_VOXELS);
-        tags[local++] = tag === TAG_MIXED ? TAG_MIXED | mixed++ : tag;
+        tags[local++] = (tag & TAG_MIXED) !== 0 ? tag | mixed++ : tag;
       }
     }
   }

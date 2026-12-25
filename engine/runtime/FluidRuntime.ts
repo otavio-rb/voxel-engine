@@ -1,0 +1,116 @@
+import { FluidVolume, type FluidBricks, type FluidReactionEvent } from '../physics/FluidVolume';
+
+/** Da thread do mundo para o worker de fluido. */
+export type FluidRequest =
+  | { type: 'load'; bricks: FluidBricks; wake: Uint8Array }
+  /** `cells`: cinco numeros por celula, x y z id nivel. */
+  | { type: 'edit'; seq: number; cells: Int32Array }
+  /** Bricks que sairam do mundo, tres coordenadas por brick. */
+  | { type: 'remove'; at: Int32Array }
+  | { type: 'clear'; epoch: number }
+  | { type: 'run'; running: boolean }
+  /** O mundo aplicou um passo: o proximo ja pode vir. */
+  | { type: 'ack' };
+
+/** Do worker para a thread do mundo: o que um passo mudou. */
+export interface FluidStepMessage {
+  epoch: number;
+  /** Ultima edicao que o worker ja tinha visto. */
+  seq: number;
+  changes: FluidBricks | null;
+  /** Bricks que faltam a simulacao, e bricks que ela esqueceu. Tres coordenadas por brick. */
+  need: Int32Array;
+  dropped: Int32Array;
+  reactions: FluidReactionEvent[];
+  activeBricks: number;
+  bricks: number;
+  /** Duracao do passo, em ms. */
+  stepMs: number;
+}
+
+export interface FluidWorkerOptions {
+  /** Roda uma vez antes de tudo. Registre aqui os blocos do jogo: cada worker tem o seu registro. */
+  setup?: () => void;
+  /** Passos por segundo (padrao 25). */
+  stepsPerSecond?: number;
+}
+
+/** Passos entregues e ainda nao aplicados pelo mundo. Com mais, um quadro lento vira fila. */
+const MAX_IN_FLIGHT = 2;
+/** De quantos em quantos passos procurar bricks que dormem. */
+const DROP_EVERY = 4;
+
+/** Entrada do worker de fluido por volume. Ver `WorldConfig.fluidSimulation`. */
+export function runFluidWorker(options: FluidWorkerOptions = {}): void {
+  options.setup?.();
+  const sim = new FluidVolume();
+  const post = (message: FluidStepMessage, transfer: ArrayBuffer[]) =>
+    (self as unknown as { postMessage(m: unknown, t: ArrayBuffer[]): void }).postMessage(message, transfer);
+
+  let epoch = 0;
+  let seq = 0;
+  let inFlight = 0;
+  let running = true;
+  let steps = 0;
+  let lastSeq = 0;
+
+  self.onmessage = ({ data }: MessageEvent<FluidRequest>) => {
+    switch (data.type) {
+      case 'load': {
+        const { at, ids, levels } = data.bricks;
+        for (let k = 0; k < data.wake.length; k++) {
+          sim.load(
+            at[k * 3], at[k * 3 + 1], at[k * 3 + 2],
+            ids.subarray(k * 512, (k + 1) * 512), levels.subarray(k * 512, (k + 1) * 512),
+            data.wake[k] === 1
+          );
+        }
+        break;
+      }
+      case 'edit': {
+        const c = data.cells;
+        for (let i = 0; i < c.length; i += 5) sim.edit(c[i], c[i + 1], c[i + 2], c[i + 3], c[i + 4]);
+        seq = data.seq;
+        break;
+      }
+      case 'remove':
+        for (let i = 0; i < data.at.length; i += 3) sim.remove(data.at[i], data.at[i + 1], data.at[i + 2]);
+        break;
+      case 'clear':
+        sim.clear();
+        epoch = data.epoch;
+        inFlight = 0;
+        break;
+      case 'run':
+        running = data.running;
+        break;
+      case 'ack':
+        inFlight--;
+        break;
+    }
+  };
+
+  setInterval(() => {
+    if (!running || inFlight >= MAX_IN_FLIGHT) return;
+    if (sim.brickCount === 0) return;
+    const start = performance.now();
+    sim.step();
+    const stepMs = performance.now() - start;
+
+    const changes = sim.takeChanges();
+    const need = Int32Array.from(sim.takeRequests());
+    const dropped = Int32Array.from(++steps % DROP_EVERY === 0 ? sim.dropSleeping(DROP_EVERY) : []);
+    // Sem novidade nao ha mensagem, a nao ser a que solta as edicoes ainda por confirmar.
+    if (!changes && need.length === 0 && dropped.length === 0 && seq === lastSeq) return;
+    lastSeq = seq;
+    inFlight++;
+    post({
+      epoch, seq, changes, need, dropped,
+      reactions: sim.takeReactions(),
+      activeBricks: sim.activeCount, bricks: sim.brickCount, stepMs
+    }, [
+      need.buffer as ArrayBuffer, dropped.buffer as ArrayBuffer,
+      ...(changes ? [changes.at.buffer, changes.ids.buffer, changes.levels.buffer] as ArrayBuffer[] : [])
+    ]);
+  }, 1000 / (options.stepsPerSecond ?? 25));
+}

@@ -33,7 +33,7 @@ const splitMethods = (source) => {
 };
 
 // O mundo se divide em ChunkStore (dono dos arrays), WorldEditor (toda edicao) e quem desenha.
-const worldFiles = ['ChunkStore', 'WorldEditor', 'MeshChunks', 'RaymarchChunks', 'ProceduralWorld']
+const worldFiles = ['ChunkStore', 'WorldEditor', 'VolumeFluids', 'MeshChunks', 'RaymarchChunks', 'ProceduralWorld']
   .map((name) => `engine/world/${name}.ts`);
 
 const checks = [
@@ -62,7 +62,8 @@ const checks = [
       // Quem desenha so sabe do que mudou se for avisado: no raymarch, escrita sem aviso nunca
       // chega as texturas.
       writes: [/\bstore\.write\s*\(/],
-      requires: 'renderer.voxelChanged(',
+      // `voxelWritten`, do WorldEditor, avisa o desenho e a simulacao de fluido.
+      requires: /renderer\.voxelChanged\(|this\.voxelWritten\(/,
       exempt: []
     },
     {
@@ -88,7 +89,8 @@ for (const check of checks) {
     if (check.exempt.includes(method.name)) continue;
     const writesHere = check.writes.some((re) => re.test(method.body));
     if (!writesHere) continue;
-    if (!method.body.includes(check.requires)) {
+    const { requires } = check;
+    if (!(requires instanceof RegExp ? requires.test(method.body) : method.body.includes(requires))) {
       violations.push(
         `${check.file}:${method.start} metodo \`${method.name}\` escreve num chunk ` +
         `sem chamar \`${check.requires}\``

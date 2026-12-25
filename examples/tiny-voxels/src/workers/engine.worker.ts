@@ -41,6 +41,7 @@ const chunkYOf = (meters: number) => Math.floor((meters * VOXELS_PER_BLOCK) / CH
 runEngineWorker({
   setup: registerGameContent,
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
+  createFluidWorker: () => new Worker(new URL('./fluid.worker.ts', import.meta.url), { type: 'module' }),
   plugins: tinyPlugins,
   world: {
     voxelsPerBlock: VOXELS_PER_BLOCK,
@@ -106,6 +107,9 @@ runEngineWorker({
     // Cada unidade e um DDA de sombra a mais por pixel. 3 cobre o caso da cena de referencia
     // (lanterna + dois aglomerados de cristal visiveis ao mesmo tempo) sem passar disso.
     lightShadowBudget: 3,
+
+    // Volume conservado, simulado fora da thread que desenha. `/fluid ca` volta ao automato antigo.
+    fluidSimulation: 'volume',
 
     initialDimension: 'micro_world'
   },

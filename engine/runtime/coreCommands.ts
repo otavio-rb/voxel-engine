@@ -425,11 +425,25 @@ export function registerCoreCommands(ctx: EngineContext): void {
       ctx.world.fluidMode = 'scalar';
       ctx.world.fluidCA.enabled = false;
       ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: Escalar (Minecraft clássico).' });
+    } else if (sub === 'volume') {
+      if (!ctx.world.volumeFluids) {
+        ctx.emitToMain('chat:message', { text: '💧 Este mundo não tem o worker de fluido por volume.' });
+        return;
+      }
+      ctx.world.fluidMode = 'volume';
+      ctx.world.fluidCA.enabled = false;
+      ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: volume conservado.' });
     } else if (sub === 'clear') {
       ctx.world.fluidCA.clear();
       ctx.emitToMain('chat:message', { text: '💧 Fluidos ativos limpos/adormecidos.' });
     } else if (sub === 'wake') {
       const r = args[1] ? parseFloat(args[1]) : 16;
+      if (ctx.world.fluidMode === 'volume') {
+        const { x, y, z } = ctx.camera.position;
+        ctx.world.volumeFluids?.wakeRadius(Math.floor(x), Math.floor(y), Math.floor(z), r * ctx.voxelsPerBlock);
+        ctx.emitToMain('chat:message', { text: `💧 Fluidos acordados em raio de ${r}b!` });
+        return;
+      }
       ctx.world.fluidCA.wakeRadius(
         Math.floor(ctx.camera.position.x),
         Math.floor(ctx.camera.position.y),
@@ -439,13 +453,18 @@ export function registerCoreCommands(ctx: EngineContext): void {
       ctx.emitToMain('chat:message', {
         text: `💧 Fluidos acordados em raio de ${r}b! Células ativas: ${ctx.world.fluidCA.activeCount}`
       });
+    } else if (ctx.world.fluidMode === 'volume') {
+      const { activeBricks, bricks, stepMs } = ctx.world.volumeFluids!.stats;
+      ctx.emitToMain('chat:message', {
+        text: `💧 Fluidos: modo=volume | bricks em movimento=${activeBricks} de ${bricks} | passo=${stepMs.toFixed(1)} ms`
+      });
     } else {
       ctx.emitToMain('chat:message', {
         text: `💧 Fluidos: modo=${ctx.world.fluidMode} | células ativas=${ctx.world.fluidCA.activeCount}`
       });
     }
   }, {
-    usage: '[on|off|ca|scalar|clear|wake [raio]]',
+    usage: '[on|off|ca|scalar|volume|clear|wake [raio]]',
     description: 'Controla a simulacao de fluidos.'
   });
 }

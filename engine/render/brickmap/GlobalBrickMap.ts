@@ -1,8 +1,8 @@
 import type { WebGLRenderer } from 'three';
 import { GpuTexture3D } from './GpuTexture3D';
 import {
-  AIR_TEXEL, BRICK, BRICK_VOXELS, MASK_WORDS, MAX_ATLAS_ID, REGION, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_UNIFORM,
-  packBricks, readBrick, writeBrickMask, type PackedBricks
+  AIR_TEXEL, BRICK, BRICK_VOXELS, MASK_WORDS, MAX_ATLAS_ID, REGION, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_WET,
+  packBricks, readBrick, uniformTag, writeBrickMask, type PackedBricks
 } from './brickFormat';
 
 export interface GlobalBrickMapOptions {
@@ -196,7 +196,7 @@ export class GlobalBrickMap {
   }
 
   /**
-   * Posicao do slot no atlas, em bricks, 10 bits por eixo: e assim que ele vai na indirecao, para
+   * Posicao do slot no atlas, em bricks, 10 bits em x e y e 9 em z: e assim que ele vai na indirecao, para
    * o shader nao precisar de uma divisao inteira por fetch.
    */
   private slotCoords(slot: number): number {
@@ -278,7 +278,7 @@ export class GlobalBrickMap {
           if ((tag & TAG_MIXED) !== 0) {
             const i = tag & SLOT_MASK;
             value = this.storeMixed(
-              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local);
+              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local, tag & TAG_WET);
           } else {
             this.releaseSlot(slots, local);
           }
@@ -319,7 +319,7 @@ export class GlobalBrickMap {
     startX: number, startY: number, startZ: number,
     id: number
   ): void {
-    this.uniformTags.tags.fill((TAG_UNIFORM | Math.min(id, MAX_ATLAS_ID)) >>> 0);
+    this.uniformTags.tags.fill(uniformTag(Math.min(id, MAX_ATLAS_ID)));
     this.uploadChunk(key, startX, startY, startZ, [], this.uniformTags);
   }
 
@@ -327,7 +327,7 @@ export class GlobalBrickMap {
    * Guarda um brick misto no atlas, reusando o slot dele se houver, e devolve o texel de
    * indirecao. Quem chama ja ligou o atlas com `bindForWrites`.
    */
-  private storeMixed(texels: Uint8Array, slots: Int32Array, local: number): number {
+  private storeMixed(texels: Uint8Array, slots: Int32Array, local: number, wet: number): number {
     let slot = slots[local];
     if (slot < 0) {
       slot = this.acquireSlot();
@@ -336,7 +336,7 @@ export class GlobalBrickMap {
         // terreno deixa o jogador cair pelo mundo, uma mancha de pedra so fica feia.
         this.allocFailures++;
         const solid = texels.find((id) => id !== AIR_TEXEL) ?? 0;
-        return (TAG_UNIFORM | solid) >>> 0;
+        return uniformTag(solid);
       }
       slots[local] = slot;
     }
@@ -347,7 +347,7 @@ export class GlobalBrickMap {
       BRICK, BRICK, BRICK,
       texels
     );
-    return TAG_MIXED | at;
+    return TAG_MIXED | wet | at;
   }
 
   /** Quem chama ja ligou `masks`. */
@@ -424,9 +424,9 @@ export class GlobalBrickMap {
     const lbz = (local / (cb * cb)) | 0;
 
     let value = readBrick(blocks, this.chunkSize, lbx, lby, lbz, this.brickStaging, 0);
-    if (value === TAG_MIXED) {
+    if ((value & TAG_MIXED) !== 0) {
       this.atlas.bindForWrites();
-      value = this.storeMixed(this.brickStaging, slots, local);
+      value = this.storeMixed(this.brickStaging, slots, local, value & TAG_WET);
       if (slots[local] >= 0) {
         writeBrickMask(this.brickStaging, 0, this.maskStaging, 0);
         this.masks.bindForWrites();

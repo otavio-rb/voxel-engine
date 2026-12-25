@@ -27,6 +27,8 @@ export interface EnginePlugin {
 export interface EngineWorkerOptions {
   /** Spawns a chunk worker; its entry must call `runChunkWorker`. */
   createChunkWorker: () => Worker;
+  /** Cria o worker de fluido (a entrada chama `runFluidWorker`), para `fluidSimulation: 'volume'`. */
+  createFluidWorker?: () => Worker;
   /** Runs before the world is created. Register blocks, dimensions and entities here. */
   setup?: () => void;
   plugins?: EnginePlugin[];
@@ -35,7 +37,7 @@ export interface EngineWorkerOptions {
    * fornece (camera e a fabrica de chunk workers), para que opcoes novas da engine cheguem
    * ao jogo sem precisar de mais uma lista de campos aqui.
    */
-  world?: Partial<Omit<ProceduralWorldOptions, 'camera' | 'createChunkWorker'>>;
+  world?: Partial<Omit<ProceduralWorldOptions, 'camera' | 'createChunkWorker' | 'createFluidWorker'>>;
   /**
    * Baixa a resolucao interna quando a GPU passa do tempo alvo. Desligada por padrao; muda em
    * jogo com `/resolution`.
@@ -127,6 +129,7 @@ export class EngineContext extends EventEmitter {
     if (this.world.fluidCA) {
       this.world.fluidCA.particles = this.particles;
     }
+    if (this.world.volumeFluids) this.world.volumeFluids.particles = this.particles;
   }
 
   /** Sends an event to the main thread, where `VoxelEngine` re-emits it under the same name. */
@@ -418,7 +421,8 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
     verticalRenderDistance: 6,
     ...options.world,
     camera,
-    createChunkWorker: options.createChunkWorker
+    createChunkWorker: options.createChunkWorker,
+    createFluidWorker: options.createFluidWorker
   });
   scene.add(world);
   // O brickmap global so pode alocar as suas texturas 3D depois que existe contexto WebGL.

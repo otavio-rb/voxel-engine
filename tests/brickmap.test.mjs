@@ -136,6 +136,29 @@ test('ids fora da faixa de 8 bits nao viram ar', async (t) => {
   assert.equal(read(1, 0, 0), 254);
 });
 
+test('agua: fica no atlas e fora da mascara, com a marca no brick; lava conta como solido', async (t) => {
+  const [{ GlobalBrickMap }, { blockRegistry }] = await loadEngine(t,
+    '/engine/render/brickmap/GlobalBrickMap.ts', '/engine/blocks/BlockRegistry.ts');
+  blockRegistry.register({ id: 60, name: 'agua', color: 0x3388cc, solid: false, opaque: false, fluid: true });
+  blockRegistry.register({ id: 61, name: 'lava', color: 0xff4400, solid: false, opaque: true, fluid: true });
+  const map = new GlobalBrickMap({ chunkSize: S, windowBricks: { x: 24, y: 24, z: 24 }, atlasSlots: 4096 });
+  const renderer = fakeRenderer();
+  map.attach(renderer);
+  const read = gpuReader(renderer, map, (id) => id === 60);
+  const blocks = terrain(12);
+  for (let i = 0; i < blocks.length; i++) if (blocks[i] === 60 || blocks[i] === 61) blocks[i] = 3;
+  for (let y = 24; y < 32; y++) for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) {
+    blocks[index(x, y, z)] = x < 8 ? 60 : x < 16 ? 61 : x < 24 ? (y < 28 ? 60 : -1) : -1;
+  }
+  map.uploadChunk('c', 0, 0, 0, blocks);
+  assertChunk(read, blocks, 0, 0, 0);
+  // Secar um voxel, e molhar um brick que nao tinha agua.
+  blocks[index(20, 25, 3)] = -1;
+  blocks[index(28, 25, 3)] = 60;
+  for (const x of [20, 28]) map.uploadBrick('c', 0, 0, 0, blocks, (0 * 4 + 3) * 4 + (x >> 3));
+  assertChunk(read, blocks, 0, 0, 0);
+});
+
 test('luzes: refazer os bricks editados da no mesmo que varrer o chunk', async (t) => {
   const [{ EmissiveLightField }, { blockRegistry }] = await loadEngine(t,
     '/engine/render/brickmap/EmissiveLightField.ts', '/engine/blocks/BlockRegistry.ts');

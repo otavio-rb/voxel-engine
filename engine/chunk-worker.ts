@@ -1,5 +1,7 @@
 /** Chunk worker API. The game's chunk worker entry calls `runChunkWorker`. */
 export { runChunkWorker, type ChunkWorkerOptions } from './runtime/ChunkRuntime';
+/** Entrada do worker de fluido por volume; precisa so do registro de blocos, como o de chunk. */
+export { runFluidWorker, type FluidWorkerOptions } from './runtime/FluidRuntime';
 export {
   blockRegistry,
   BlockRegistry,

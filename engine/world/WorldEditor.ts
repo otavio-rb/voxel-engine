@@ -5,13 +5,16 @@ import WaterSimulator, { type WorldWaterAccess } from '../physics/WaterSimulator
 import type { ChunkDataResult } from '../types';
 import type { ChunkRenderer } from './ChunkRenderer';
 import type { ChunkStore, LoadedChunk } from './ChunkStore';
+import type { FluidMode } from './ProceduralWorld';
+import type { VolumeFluids } from './VolumeFluids';
 
 /** Como `editSphere` trata cada voxel da esfera. */
 export type SphereEditMode = 'destroy' | 'fill' | 'paint';
 
 export interface EditorHost {
   readonly fluidCA: FluidCellularAutomata;
-  readonly fluidMode: 'cellular_automata' | 'scalar' | 'none';
+  readonly volumeFluids: VolumeFluids | null;
+  readonly fluidMode: FluidMode;
   readonly chunkYMin: number;
   readonly chunkYMax: number;
 }
@@ -78,7 +81,7 @@ export class WorldEditor {
       }
     }
 
-    this.renderer.voxelChanged(chunk, idx, lx, ly, lz);
+    this.voxelWritten(chunk, idx, lx, ly, lz);
     this.renderer.editsDone();
 
     if (this.host.fluidMode === 'cellular_automata') {
@@ -123,7 +126,7 @@ export class WorldEditor {
     if (lx < 0 || lx >= s || ly < 0 || ly >= s || lz < 0 || lz >= s) return false;
 
     const idx = this.store.write(chunk, lx, ly, lz, type, blockRegistry.isFluid(type) ? 255 : 0);
-    this.renderer.voxelChanged(chunk, idx, lx, ly, lz);
+    this.voxelWritten(chunk, idx, lx, ly, lz);
     if (borderAdjKeys) this.addBorderNeighbours(chunk, lx, ly, lz, borderAdjKeys);
     dirtyKeys?.add(key);
     return true;
@@ -220,7 +223,7 @@ export class WorldEditor {
           if (!applies) continue;
 
           this.store.write(chunk, lx, ly, lz, newType, newIsFluid ? 255 : 0);
-          this.renderer.voxelChanged(chunk, idx, lx, ly, lz);
+          this.voxelWritten(chunk, idx, lx, ly, lz);
           changed.push({ pos: new Vector3(x, y, z), blockType: currentType });
 
           this.addBorderNeighbours(chunk, lx, ly, lz, adjacentKeys);
@@ -270,7 +273,7 @@ export class WorldEditor {
     const ly = by - chunk.data.startY;
     const lz = bz - chunk.data.startZ;
     const idx = this.store.write(chunk, lx, ly, lz, type, level);
-    this.renderer.voxelChanged(chunk, idx, lx, ly, lz); // a luz e refeita em lote no proximo tick
+    this.voxelWritten(chunk, idx, lx, ly, lz); // a luz e refeita em lote no proximo tick
     this.activeWaterChunks.add(key);
   }
 
@@ -359,6 +362,14 @@ export class WorldEditor {
       const adjChunk = this.store.loaded.get(adjKey);
       if (adjChunk) this.renderer.rebuild(adjChunk);
     }
+  }
+
+  /** Avisa quem precisa saber de um voxel recem-gravado: o desenho e a simulacao por volume. */
+  private voxelWritten(chunk: LoadedChunk, index: number, lx: number, ly: number, lz: number): void {
+    this.renderer.voxelChanged(chunk, index, lx, ly, lz);
+    if (this.host.fluidMode !== 'volume') return;
+    const { startX, startY, startZ } = chunk.data;
+    this.host.volumeFluids?.voxelEdited(startX + lx, startY + ly, startZ + lz);
   }
 
   /** Chaves dos chunks que encostam neste voxel, quando ele esta na borda do seu. */

@@ -134,10 +134,18 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uSkyProbeLength;
   uniform int uMaxSteps;
   uniform float uDebugSteps;
+  /** Absorcao da agua por voxel, para um canal que a cor dela nao tem. */
+  uniform float uWaterDensity;
 
   ${SKY_GRADIENT_GLSL}
 
   const uint TAG_UNIFORM = 0x80000000u;
+  const uint TAG_WET = 0x20000000u;
+
+  /** Primeiro brick com agua no caminho do ultimo raio: distancia (-1 = nenhum), voxel e face. */
+  float gWet = -1.0;
+  ivec3 gWetVoxel;
+  int gWetAxis;
 
   /** Endereco no toro. As coordenadas passam no maximo uma volta para cada lado: dispensa o '%'. */
   ivec3 wrap(ivec3 a, ivec3 n) {
@@ -159,14 +167,14 @@ const FRAGMENT_SHADER = /* glsl */ `
     return texelFetch(uIndirection, wrap(brick + uBrickOffset, uWindowSize), 0).r;
   }
 
-  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 10 bits por eixo. */
+  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 10 bits em x e y, 9 em z. */
   ivec3 slotOf(uint cell) {
-    return ivec3(cell & 1023u, (cell >> 10) & 1023u, (cell >> 20) & 1023u);
+    return ivec3(cell & 1023u, (cell >> 10) & 1023u, (cell >> 20) & 511u);
   }
 
-  /** Um bit por voxel da celula de 4^3 que contem 'v'. */
+  /** Um bit por voxel solido da celula de 4^3 que contem 'v'. Agua nao conta. */
   uvec2 cellMask(uint cell, ivec3 v) {
-    if ((cell & TAG_UNIFORM) != 0u) return uvec2(0xFFFFFFFFu);
+    if ((cell & TAG_UNIFORM) != 0u) return uvec2((cell & TAG_WET) != 0u ? 0u : 0xFFFFFFFFu);
     ivec3 half_ = (v >> 2) & 1;
     ivec3 s = slotOf(cell);
     uvec4 m = texelFetch(uMasks, ivec3(s.x * 2 + half_.y, s.y * 2 + half_.z, s.z), 0);
@@ -253,6 +261,7 @@ const FRAGMENT_SHADER = /* glsl */ `
             corner = c;
             cell = brickCell(b);
             voxels = cellMask(cell, v);
+            if ((cell & TAG_WET) != 0u && gWet < 0.0) { gWet = t; gWetVoxel = v; gWetAxis = axis; }
           }
           size = 2;
           if ((voxels.x | voxels.y) != 0u) {
@@ -275,6 +284,61 @@ const FRAGMENT_SHADER = /* glsl */ `
       v = next;
     }
     return false;
+  }
+
+  /**
+   * Agua entre o primeiro brick molhado e 'tEnd': onde comeca, em que face, e quantos voxels de
+   * agua o raio atravessa. So roda no pixel cujo raio passou por um brick com agua, e so dentro
+   * desses bricks anda voxel a voxel.
+   */
+  bool traceWater(vec3 ro, vec3 rd, float tEnd, out float tSurface, out int face, out float depth, out uint id) {
+    vec3 inv = safeInverse(rd);
+    ivec3 ahead = ivec3(greaterThan(inv, vec3(0.0)));
+    float t = gWet;
+    ivec3 v = gWetVoxel;
+    int axis = gWetAxis;
+    tSurface = -1.0;
+    face = -1;
+    depth = 0.0;
+    id = 0u;
+
+    // Alem disto nada do fundo aparece mais, e o resto da agua nao muda a cor.
+    float enough = 5.0 / uWaterDensity;
+    ivec3 brick = ivec3(0x7FFFFFFF);
+    uint cell = 0u;
+    for (int i = 0; i < 256; i++) {
+      if (t >= tEnd || depth > enough || outside(v >> 5)) break;
+      ivec3 b = v >> 3;
+      if (b != brick) { brick = b; cell = brickCell(b); }
+
+      int size = 3;
+      bool water = false;
+      if ((cell & TAG_WET) != 0u) {
+        if ((cell & TAG_UNIFORM) != 0u) {
+          water = true;
+        } else {
+          size = 0;
+          uint here = texelFetch(uAtlas, slotOf(cell) * 8 + (v & 7), 0).r;
+          water = here != 255u && !bitAt(cellMask(cell, v), v & 3);
+        }
+        if (water && tSurface < 0.0) { tSurface = t; face = axis; id = idAt(cell, v); }
+      } else if (cell == 0u && regionMask(v >> 5) == uvec2(0u)) {
+        size = 5;
+      }
+
+      ivec3 lo = (v >> size) << size;
+      ivec3 exit_ = lo + (ahead << size);
+      vec3 planes = (vec3(exit_) - ro) * inv;
+      float next_ = min(planes.x, min(planes.y, planes.z));
+      if (water) depth += max(min(next_, tEnd) - t, 0.0);
+      ivec3 next = clamp(ivec3(floor(ro + rd * next_)), lo, lo + ((1 << size) - 1));
+      if (planes.x == next_)      { axis = 0; next.x = exit_.x - 1 + ahead.x; }
+      else if (planes.y == next_) { axis = 1; next.y = exit_.y - 1 + ahead.y; }
+      else                        { axis = 2; next.z = exit_.z - 1 + ahead.z; }
+      v = next;
+      t = next_;
+    }
+    return tSurface >= 0.0;
   }
 
   /** Raio de sombra: so interessa SE bate, nao onde. */
@@ -320,6 +384,35 @@ const FRAGMENT_SHADER = /* glsl */ `
     return clamp(1.0 - 0.16 * side - 0.07 * diag, 0.08, 1.0);
   }
 
+  /** Cor do ceu na direcao 'rd', a mesma do domo; em uSkyColor debaixo d'agua. */
+  vec3 skyAt(vec3 ro, vec3 rd) {
+    // Mesma direcao que o domo usa (posicao no domo, nao a do raio), senao as cores nao casam.
+    return uFogToSky > 0.5
+      ? skyGradient(normalize(vec3(uBase) + ro + rd * ${SKY_DOME_RADIUS.toFixed(1)}), uSkyDay, uSkyNight, uSkyHorizon, uSkySunHeight)
+      : uSkyColor;
+  }
+
+  /** Agua por cima do que o raio viu atras dela: o fundo some com a profundidade (Beer-Lambert). */
+  vec3 throughWater(vec3 behind, vec3 ro, vec3 rd, float tSurface, int face, float depth, uint id) {
+    vec3 tint = texelFetch(uPalette, ivec2(int(id), 0), 0).rgb;
+    vec3 n = face >= 0 ? vec3(equal(ivec3(face), ivec3(0, 1, 2))) * -sign(rd) : vec3(0.0, 1.0, 0.0);
+    vec3 at = ro + rd * tSurface + n * 0.03;
+    float open = occluded(at, normalize(n + vec3(0.0, 1.6, 0.0)), uSkyProbeLength, 48) ? 0.0 : 1.0;
+
+    vec3 light = uAmbientColor * mix(0.06, 0.9, open) * uDaylight + uSunColor * 0.35 * open * uDaylight;
+    vec3 body = tint * max(light, vec3(uMinLight));
+    vec3 clear = exp(-(1.05 - tint) * uWaterDensity * depth);
+    vec3 color = mix(body, behind, clear);
+
+    // Superficie: reflexo do ceu, mais forte de raspao. Nascida dentro d'agua, a camera nao a ve.
+    if (face >= 0) {
+      float facing = clamp(dot(-rd, n), 0.0, 1.0);
+      float fresnel = 0.06 + 0.94 * pow(1.0 - facing, 5.0);
+      color = mix(color, skyAt(ro, reflect(rd, n)), fresnel * 0.7 * open);
+    }
+    return mix(color, skyAt(ro, rd), smoothstep(uFogNear, uFogFar, tSurface));
+  }
+
   void main() {
     // --- Raio da camera ---
     vec4 farH = uInvViewProjection * vec4(vNdc, 1.0, 1.0);
@@ -330,12 +423,26 @@ const FRAGMENT_SHADER = /* glsl */ `
     float range = uFogToSky > 0.5 ? uFogFar : uFogFar * 1.25;
 
     float t; ivec3 voxel; int axis; uint cell; int steps;
-    // Sem acerto, o pixel pertence ao ceu: deixa o Sky desenhar por baixo.
-    if (!trace(ro, rd, range, uMaxSteps, t, voxel, axis, cell, steps)) discard;
+    bool hit = trace(ro, rd, range, uMaxSteps, t, voxel, axis, cell, steps);
+
+    float tSurface = -1.0, waterDepth = 0.0; int waterFace = -1; uint waterId = 0u;
+    bool water = gWet >= 0.0 &&
+      traceWater(ro, rd, hit ? t : range, tSurface, waterFace, waterDepth, waterId);
+    // Os raios de luz daqui para baixo nao precisam anotar agua.
+    gWet = 0.0;
+
+    if (!hit) {
+      // Sem acerto, o pixel pertence ao ceu: deixa o Sky desenhar por baixo.
+      if (!water || (uFogToSky > 0.5 && smoothstep(uFogNear, uFogFar, tSurface) > 0.998)) discard;
+      vec4 surface = uViewProjection * vec4(rd * tSurface, 1.0);
+      gl_FragDepth = clamp((surface.z / surface.w) * 0.5 + 0.5, 0.0, 1.0);
+      pc_fragColor = vec4(throughWater(skyAt(ro, rd), ro, rd, tSurface, waterFace, waterDepth, waterId), 1.0);
+      return;
+    }
 
     // Totalmente na nevoa o pixel ja E o ceu: deixa o domo desenhar, com sol e estrelas.
     float fog = smoothstep(uFogNear, uFogFar, t);
-    if (uFogToSky > 0.5 && fog > 0.998) discard;
+    if (!water && uFogToSky > 0.5 && fog > 0.998) discard;
 
     vec3 worldHit = ro + rd * t;
     vec4 clip = uViewProjection * vec4(rd * t, 1.0);
@@ -436,11 +543,9 @@ const FRAGMENT_SHADER = /* glsl */ `
       shaded *= 1.0 - uVoxelEdge * line * fade;
     }
 
-    // Mesma direcao que o domo usa (posicao no domo, nao a do raio), senao as cores nao casam.
-    vec3 fogColor = uFogToSky > 0.5
-      ? skyGradient(normalize(vec3(uBase) + ro + rd * ${SKY_DOME_RADIUS.toFixed(1)}), uSkyDay, uSkyNight, uSkyHorizon, uSkySunHeight)
-      : uSkyColor;
-    pc_fragColor = vec4(mix(shaded, fogColor, fog), 1.0);
+    vec3 color = mix(shaded, skyAt(ro, rd), fog);
+    if (water) color = throughWater(color, ro, rd, tSurface, waterFace, waterDepth, waterId);
+    pc_fragColor = vec4(color, 1.0);
   }
 `;
 
@@ -540,7 +645,9 @@ export class GlobalRaymarchPass {
         uSunShadowLength: { value: 6 * s },
         uSkyProbeLength: { value: 5 * s },
         uMaxSteps: { value: 256 },
-        uDebugSteps: { value: 0.0 }
+        uDebugSteps: { value: 0.0 },
+        // Em metros: o vermelho cai a um terco em cerca de um metro de agua.
+        uWaterDensity: { value: 1.3 / s }
       }
     });
 

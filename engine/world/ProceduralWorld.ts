@@ -23,6 +23,7 @@ import { ChunkStore, type LoadedChunk } from './ChunkStore';
 import { MeshChunks } from './MeshChunks';
 import { RaymarchChunks } from './RaymarchChunks';
 import { WorldEditor, type SphereEditMode } from './WorldEditor';
+import { VolumeFluids } from './VolumeFluids';
 import FluidCellularAutomata from '../physics/FluidCellularAutomata';
 import { AIR, blockRegistry } from '../blocks/BlockRegistry';
 import { WorldParams, ChunkDataResult, WorkerResponse, WorldConfig } from '../types';
@@ -35,10 +36,18 @@ import type { GpuTimer } from '../render/GpuTimer';
 
 export type { SphereEditMode } from './WorldEditor';
 
+/** Ver `ProceduralWorldOptions.fluidSimulation`. */
+export type FluidMode = 'cellular_automata' | 'scalar' | 'volume' | 'none';
+
 export interface ProceduralWorldOptions extends WorldConfig {
   camera: PerspectiveCamera;
   /** Spawns a chunk generation worker (usually the game's own chunk worker entry). */
   createChunkWorker: () => Worker;
+  /**
+   * Cria o worker de fluido, cuja entrada chama `runFluidWorker`. So e usado, e e obrigatorio, com
+   * `fluidSimulation: 'volume'`.
+   */
+  createFluidWorker?: () => Worker;
   /** ID of a registered dimension to start in. Defaults to the first registered one. */
   initialDimension?: string;
   workerCount?: number;
@@ -133,9 +142,11 @@ export interface ProceduralWorldOptions extends WorldConfig {
    * Modo de simulacao de fluidos:
    * - 'cellular_automata': simulacao discreta por automato celular (ideal para minivoxels).
    * - 'scalar': simulacao escalar clássica por difusão / water levels.
+   * - 'volume': volume conservado (nivel de 0 a 255 por celula), num worker proprio. So com
+   *   `chunkRenderer: 'raymarch'`, e precisa de `createFluidWorker`.
    * - 'none': desativado.
    */
-  fluidSimulation?: 'cellular_automata' | 'scalar' | 'none';
+  fluidSimulation?: FluidMode;
   /** Intervalo em ms do tick da simulacao de fluidos (default 35ms). */
   fluidTickIntervalMs?: number;
   /** Limite maximo de atualizacoes de celula por tick (default 8000). */
@@ -203,7 +214,9 @@ export default class ProceduralWorld extends Group {
   // ─── Water Simulation ─────────────────────────────────────────────────────
   private waterTickTimer = 0;
   public readonly fluidCA: FluidCellularAutomata;
-  public fluidMode: 'cellular_automata' | 'scalar' | 'none';
+  public fluidMode: FluidMode;
+  /** Existe quando `createFluidWorker` foi dado e o mundo e desenhado por raymarch. */
+  public readonly volumeFluids: VolumeFluids | null = null;
 
   private lastPlayerChunkX = Infinity;
   private lastPlayerChunkY = Infinity;
@@ -353,6 +366,15 @@ export default class ProceduralWorld extends Group {
       );
       this.renderer = this.meshes;
     }
+    if (this.raymarch && config.createFluidWorker) {
+      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker);
+    }
+    if (this.fluidMode === 'volume' && !this.volumeFluids) {
+      console.warn(
+        "[world] fluidSimulation: 'volume' precisa de createFluidWorker e de chunkRenderer: 'raymarch'; " +
+        "usando 'cellular_automata'");
+      this.fluidMode = 'cellular_automata';
+    }
     this.editor = new WorldEditor(this.store, this.renderer, this);
 
     this.sky = new Sky();
@@ -499,6 +521,7 @@ export default class ProceduralWorld extends Group {
     this.unloadQueue.length = 0;
     this.claimed.clear();
     this.fluidCA.clear();
+    this.volumeFluids?.clear();
     this.store.clear();
     this.pendingChunks.clear();
     this.editor.clear();
@@ -762,6 +785,12 @@ export default class ProceduralWorld extends Group {
     }
   }
 
+  private updateVolumeFluids(): void {
+    const start = performance.now();
+    this.volumeFluids?.update();
+    this.profiler?.add('fluido:aplicar', performance.now() - start);
+  }
+
   tick(delta: number = 16.6667): void {
     this.raymarch?.updateFrame({
       sky: this.sky,
@@ -842,6 +871,7 @@ export default class ProceduralWorld extends Group {
 
     // Com o relogio parado o ceu ainda precisa seguir a camera (delta 0 nao avanca a hora).
     if (this.isTimePaused) this.sky.tick(this.camera, 0);
+    this.volumeFluids?.setRunning(!this.isTimePaused && this.fluidMode === 'volume');
     if (!this.isTimePaused) {
         this.sky.tick(this.camera, delta);
         this.elapsedTime += delta / 1000;
@@ -849,7 +879,9 @@ export default class ProceduralWorld extends Group {
         this.entityManager.update(delta);
 
         // 4. Update Water Physics (Cellular Automata or Scalar Field)
-        if (this.fluidMode === 'cellular_automata') {
+        if (this.fluidMode === 'volume') {
+          this.updateVolumeFluids();
+        } else if (this.fluidMode === 'cellular_automata') {
           this.fluidCA.update(delta);
         } else if (this.fluidMode === 'scalar') {
           this.waterTickTimer += delta;
@@ -1143,7 +1175,7 @@ export default class ProceduralWorld extends Group {
         neighbourBorderBlocks: {}, // Na criacao inicial nao precisa de bordas (buildMesh=false)
         computeLight: !this.raymarch,
         voxelsOnly: this.raymarch !== null,
-        findSprings: this.fluidMode === 'cellular_automata',
+        findSprings: this.fluidMode === 'cellular_automata' || this.fluidMode === 'volume',
         presumeSky: this.presumesSky(startY),
         buildMesh: false // We only want terrain data first!
       },
@@ -1162,6 +1194,7 @@ export default class ProceduralWorld extends Group {
       const { startX, startY, startZ } = chunk.data;
       this.fluidCA.addChunkSprings(startX, startY, startZ, response.springs);
     }
+    if (this.fluidMode === 'volume') this.volumeFluids?.chunkArrived(chunk, response.springs);
     this.renderer.chunkArrived(chunk, !!response.light && this.presumesSky(chunk.data.startY));
   }
 
@@ -1169,6 +1202,7 @@ export default class ProceduralWorld extends Group {
     const chunk = this.store.loaded.get(key);
     if (!chunk) return;
     this.renderer.remove(chunk);
+    this.volumeFluids?.chunkRemoved(chunk);
     this.store.remove(chunk);
     this.release(key);
   }
