@@ -22,13 +22,16 @@ function voxelsPerMeter(): number {
 export const SURFACE_BLOCK_Y = 64;
 
 /**
- * Escala corporal do personagem.
+ * O corpo do personagem, em METROS: o unico lugar a mexer, vale para qualquer tamanho de voxel.
  *
- * A altura sai de `1.8 * escala` metros (ver engine/player/Player.ts). Com 1, passo, pulo, olhos
- * e gravidade sao os mesmos do jogo de blocos, em metros.
- *
- * Para experimentar sem recompilar, use o console do navegador:
- * `tinyVoxels.cmd('/scale', '0.9')`. Ver main.ts.
+ * Mais baixo que o do jogo de blocos (1,8 e 1,62): com grama e pedra em escala real, olhar de
+ * 1,62 parece alto demais. `crouch` e quanto os olhos descem ao agachar.
+ */
+export const PLAYER_BODY = { height: 1.55, eyes: 1.4, width: 0.43, crouch: 0.07, step: 0.4 };
+
+/**
+ * Escala do personagem inteiro, corpo e movimento. Com 1, passo, pulo e gravidade sao os do jogo
+ * de blocos, em metros. No chat, `/scale 0.9` experimenta outro valor.
  */
 export const DEFAULT_PLAYER_SCALE = 1;
 

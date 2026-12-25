@@ -423,6 +423,7 @@ export default class Player {
     this.eyeDrop += (targetDrop - this.eyeDrop) * smoothing;
     this.camera.position.y -= this.eyeDrop;
     this.camera.position.y += this.easeStep(frameDeltaMs / 1000);
+    if (this.stepOffset > 0) this.keepEyesBelowCeiling();
 
     const targetFov = this.sprinting ? this.mv.SPRINT_FOV_MULTIPLIER : 1;
     const nextFov = this.fovMultiplier + (targetFov - this.fovMultiplier) * smoothing;
@@ -451,6 +452,18 @@ export default class Player {
       this.stepOffset = this.stepOffsetSpeed = 0;
     }
     return this.stepOffset;
+  }
+
+  /** Descendo sob teto baixo, os olhos atrasados ficariam dentro dele: param logo abaixo. */
+  private keepEyesBelowCeiling(): void {
+    const eye = this.camera.position, gap = 0.05 * this.voxelsPerBlock * this.playerScale;
+    const x = Math.floor(eye.x), z = Math.floor(eye.z), rest = eye.y - this.stepOffset;
+    for (let y = Math.floor(rest); y <= Math.floor(eye.y + gap); y++) {
+      if (!this.world.isBlockSolid(x, y, z)) continue;
+      eye.y = Math.max(rest, y - gap);
+      this.stepOffset = eye.y - rest;
+      return;
+    }
   }
 
   /**

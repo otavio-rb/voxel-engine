@@ -7,8 +7,8 @@ import { TREE_CELL, TREE_REACH } from './trees';
 import { bridgeOver } from './buildings';
 import { eachCell } from './noise';
 import type { Plan } from './plan';
+import { PLAYER_BODY } from '../../config';
 
-const EYE = 1.62;
 
 export interface Spawn { x: number; y: number; z: number; yaw: number; pitch: number }
 
@@ -29,7 +29,7 @@ export function findSpawn(seed: number, s: number): Spawn {
       const a = (i / 24) * Math.PI * 2, r = p.r * 1.45, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r;
       const c = shape.column(x, z);
       if (c.water > -Infinity || c.rock > 0.5 || c.ground > p.level + 1.8) continue;
-      const eye = c.ground + EYE;
+      const eye = c.ground + PLAYER_BODY.eyes;
       // Do olho ate o meio do lago, e um passo para tras: nada na frente do rosto.
       let clear = !inside(plans, s, x + Math.cos(a) * 0.8, eye, z + Math.sin(a) * 0.8);
       // Ceu aberto em cima: a engine procura o chao de cima para baixo, e pararia numa copa.

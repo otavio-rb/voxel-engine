@@ -75,3 +75,45 @@ test('a suavizacao nao depende do FPS e nao sobrevive a um teleporte', async (t)
   player.render(0, 4);
   assert.equal(player.camera.position.y, 3000);
 });
+
+test('o corpo do tiny-voxels tem as mesmas medidas com 4 e 8 cm, e passa por teto baixo', async (t) => {
+  const [{ default: Player }, { applyBody }, { PLAYER_BODY }] = await loadEngine(t, '/engine/player/Player.ts', '/examples/tiny-voxels/src/plugins/body.ts', '/examples/tiny-voxels/src/config.ts');
+  for (const s of [25, 12]) {
+    /** Corredor com teto a `gap` metros do chao, que desce em degraus se `stairs`. */
+    const go = (gap, { stairs = 0, scale = 1 } = {}) => {
+      const floor = (z) => 64 * s + (z < 0 ? Math.round(stairs * s) * Math.floor(z / (0.6 * s)) : 0);
+      const solid = (x, y, z) => y < floor(z) || (z < -s && y >= floor(z) + Math.ceil(gap * s) && y < floor(z) + 6 * s);
+      const camera = new PerspectiveCamera(75, 1.78, 0.1, 1000);
+      const p = new Player({ camera, world: { ...ground(() => 0), isBlockSolid: solid, getBlock: (x, y, z) => solid(x, y, z) ? 1 : -1 }, mode: 'normal', voxelsPerBlock: s });
+      applyBody(p, scale);
+      p.teleport(0.5, 64 * s + p.body.eyeHeight + 0.001, 0.5, 0, 0);
+      p.setLock(true);
+      const run = (seconds, ...keys) => {
+        for (const k of ['w', 'shift']) keys.includes(k) ? p.onKeyDown(k) : p.onKeyUp(k);
+        for (let i = 0; i < seconds * 180; i++) {
+          if (i % 3 === 0) p.update(1000 / 60);
+          p.render((i % 3) * 1000 / 180, 1000 / 180);
+          const e = camera.position;
+          assert.ok(!solid(Math.floor(e.x), Math.floor(e.y), Math.floor(e.z)), `${s}: olho dentro do teto`);
+        }
+        return p.body.position.z / s;
+      };
+      return { p, run, eyes: () => (camera.position.y - floor(p.body.position.z)) / s };
+    };
+    const open = go(4);
+    open.run(1);
+    assert.ok(Math.abs(open.eyes() - PLAYER_BODY.eyes) < 0.01);
+    open.run(1, 'shift');
+    assert.ok(Math.abs(open.eyes() - PLAYER_BODY.eyes + PLAYER_BODY.crouch) < 0.01);
+
+    const low = go(PLAYER_BODY.height + 0.05);
+    const a = low.run(2, 'w', 'shift'), b = low.run(1), c = low.run(1, 'w');
+    assert.ok(a < -1.5 && Math.abs(b - a) < 0.3 && c < b - 3, `${s}: preso sob o teto (${a}, ${b}, ${c})`);
+    assert.ok(go(PLAYER_BODY.height - 0.2).run(3, 'w') > -1.1, 'passou por um vao menor que ele');
+    assert.ok(go(PLAYER_BODY.height + 0.45, { stairs: 0.33 }).run(3, 'w') < -5, 'preso na escada');
+
+    const grown = go(4, { scale: 1.1 });
+    grown.run(1);
+    assert.ok(Math.abs(grown.eyes() - PLAYER_BODY.eyes * 1.1) < 0.01);
+  }
+});

@@ -2,6 +2,7 @@ import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
 import { RAYMARCH_DEBUG_STEPS } from '../config';
 import { findSpawn } from '../content/world/spawn';
+import { applyBody } from './body';
 
 export class OrbitCameraPlugin implements EnginePlugin {
   public readonly name = 'tiny-camera';
@@ -30,16 +31,11 @@ export class OrbitCameraPlugin implements EnginePlugin {
 
     /**
      * 2. TAMANHO DO PERSONAGEM & STEP ASSIST NATIVO DA ENGINE
-     * Tamanho de gente, em metros: as portas, escadas e tuneis do mundo sao feitos para ele.
+     * As medidas ficam em config.ts (PLAYER_BODY): portas, escadas e tuneis do mundo servem nele.
      * Passo e pulo ficam nos valores da engine, os mesmos do jogo de blocos.
      * - Step-assist: sobe degraus de até 0,4 m automaticamente, e desce colado ao chao.
      */
-    player.setDimensions({
-      width: 0.5 * s,
-      height: 1.8 * s,
-      eyeHeight: 1.62 * s
-    });
-    player.stepHeight = Math.round(0.4 * s);
+    applyBody(player);
     player.body.followGround = true;
     player.flySpeed = 0.35 * s;
 
