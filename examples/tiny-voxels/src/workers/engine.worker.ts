@@ -3,7 +3,7 @@ import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
 import { CHUNK_RENDERER, DEFAULT_HOTBAR, DEFAULT_PLAYER_SCALE, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 
-/** Lado do chunk em voxels. A 8 voxels por metro, um chunk cobre 4 x 4 x 4 metros. */
+/** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
 const CHUNK = 32;
 /** Quantos chunks cabem num metro, para escrever as distancias em metros. */
 const CHUNKS_PER_METER = VOXELS_PER_BLOCK / CHUNK;
@@ -21,18 +21,18 @@ const CHUNKS_PER_METER = VOXELS_PER_BLOCK / CHUNK;
  * O atlas guarda um slot por brick MISTO (casca da superficie e parede de caverna). Se estourar,
  * `brickMapStats().allocFailures` deixa de ser zero e aparecem manchas de pedra uniforme.
  */
-const VIEW_METERS = 30;
-/** Para cima: quase so ceu, que nao custa desenhar mas custa carregar. */
-const VIEW_METERS_UP = 10;
+const VIEW_METERS = 30 * (25 / VOXELS_PER_BLOCK);
+/** Para cima: as arvores vao a 12 m e as torres do castelo a 10. */
+const VIEW_METERS_UP = 14;
 /** Para baixo: o que se quer enxergar de uma boca de caverna. */
 const VIEW_METERS_DOWN = 18;
 
-/** Extremos do mundo em METROS, acompanhando o gerador (MicroTerrainGenerator). */
+/** Extremos do mundo em METROS, acompanhando content/world/shape.ts. */
 const BEDROCK_METERS = 0;
-/** Topo possivel do relevo, em metros (MicroTerrainGenerator.MAX_HEIGHT). */
-const MAX_TERRAIN_METERS = 158;
-/** Teto do mundo, com folga acima do pico mais alto. */
-const SKY_TOP_METERS = MAX_TERRAIN_METERS + 12;
+/** Topo possivel do relevo, em metros. */
+const MAX_TERRAIN_METERS = 82;
+/** Teto do mundo: a arvore ou torre mais alta em cima do morro mais alto. */
+const SKY_TOP_METERS = MAX_TERRAIN_METERS + 18;
 
 const chunksFor = (meters: number) => Math.max(1, Math.round(meters * CHUNKS_PER_METER));
 /** Converte uma altitude em metros para indice de chunk, para a faixa nao desalinhar. */
@@ -84,7 +84,7 @@ runEngineWorker({
      * e tratado como ceu aberto a partir daqui; mais baixo que isso ele comeca escuro e
      * espera a luz real chegar. Com o default 0, todo o subsolo nasceria iluminado.
      */
-    openSkyMinY: (MAX_TERRAIN_METERS + 4) * VOXELS_PER_BLOCK,
+    openSkyMinY: (SKY_TOP_METERS + 1) * VOXELS_PER_BLOCK,
 
     // A superficie lisa e o que mais faz um minivoxel parecer um bloco grande: o greedy
     // meshing funde a parede num quad unico e a AO e por vertice. O grao por voxel e o
@@ -114,7 +114,8 @@ runEngineWorker({
       softSky: true,
       waterReflectionBlocks: 26,
       // Lago raso: o fundo aparece na margem e some no meio.
-      waterDensity: 0.55
+      waterDensity: 0.55,
+      lightGain: 4.5
     },
 
     // Volume conservado, simulado fora da thread que desenha. `/fluid ca` volta ao automato antigo.

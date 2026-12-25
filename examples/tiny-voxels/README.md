@@ -8,20 +8,16 @@ tudo o que se ve. Ver `engine/render/brickmap/`.
 
 ## A convencao de escala
 
-**1 metro = 1 bloco = 25 voxels.** O personagem tem 2,0 m (50 voxels). Arvores vao de 8 a 16 m,
-montanhas chegam a ~110 m sobre uma planicie em torno de 65 m, e o nivel do mar fica em 58 m.
+**1 metro = 1 bloco = 25 voxels.** O personagem tem 1,8 m, e portas, escadas e tuneis sao feitos
+para ele. Arvores vao de 4 a 12 m; o chao ondula entre 55 e 80 m de altitude.
 
-**A distancia de visao custa VOXELS, nao metros**, e esse e o eixo da troca. Com a mesma VRAM:
+**A distancia de visao custa VOXELS, nao metros.** `VOXELS_PER_BLOCK` em `src/config.ts` e o unico
+lugar a mexer, e a variavel `VITE_VOXELS_PER_METER` troca o valor sem editar nada:
 
 | resolucao | alcance |
 | --- | --- |
-| 8 voxels/m (12,5 cm) | 56 m |
-| **25 voxels/m (4 cm)** | **20 m** |
-
-Resolucao linear 3x mais fina sao 27x mais voxels por volume, e o alcance paga. 20 m com
-nevoa fechando antes e curto, mas e o regime de um jogo de destruicao fina, nao de paisagem
-aberta. `VOXELS_PER_BLOCK` em `src/config.ts` e o unico lugar a mexer — tudo o mais no gerador
-esta escrito em metros.
+| **25 voxels/m (4 cm)** | **30 m** |
+| 12 voxels/m (8,3 cm) | 62 m |
 
 **O voxel nao e unidade de interacao.** Nenhuma ferramenta remove um voxel so: tudo opera em
 esfera, via `editSphere` da engine.
@@ -57,7 +53,8 @@ maior consumidor de memoria do mundo**. Um `hash3(x, y, z)` escolhendo entre doi
 pedra nas camadas profundas tornava todo brick de rocha misto: a rocha profunda custava 45 a
 62 slots por chunk contra 9 a 20 perto da superficie, e a visao inteira pedia mais slots do
 que o atlas tinha. Daqui para baixo da pele, a variacao e por brick (`brickHash`) ou em faixas
-multiplas de 8 voxels. Ver a nota em `MicroTerrainGenerator.material`.
+multiplas de 8 voxels. No gerador atual quem cuida disso e o `core` de cada `Coat` (`world/plan.ts`):
+so a casca visivel tem varios tons, o miolo e de um bloco so.
 
 ### Luz
 
@@ -71,83 +68,39 @@ medido, 99,2% das candidatas sao cristais enterrados que nao iluminam nada.
 
 ## Distancias e o que as fixa
 
-**20 m, tudo em resolucao cheia.** Nao ha LOD: a nevoa fecha pouco antes da borda carregada,
-derivada do alcance (`ProceduralWorld.raymarchReach`).
+**30 m na horizontal, 14 m para cima e 18 m para baixo, tudo em resolucao cheia.** Nao ha LOD: a
+nevoa fecha pouco antes da borda carregada (`ProceduralWorld.raymarchReach`). Para cima cabem as
+arvores e as torres do castelo. As medidas estao em `src/workers/engine.worker.ts`.
 
-Visao de **20 m na horizontal, 18 m para baixo e 10 m para cima**, em chunks de 1,28 m.
-
-O alcance vertical e assimetrico de proposito: para cima quase so ha ceu, que nao custa
-desenhar mas custa carregar. Com um numero so, a unica forma de enxergar fundo numa caverna
-era carregar a mesma altura de ar la em cima.
-
-O orcamento e o atlas. Medido, pior caso entre jogador na superficie e fundo na caverna:
-
-| raio | abaixo | slots | VRAM |
-| --- | --- | --- | --- |
-| 24 m | 20 m | 418.000 | 204 MB |
-| 22 m | 18 m | 299.000 | 146 MB |
-| **20 m** | **18 m** | **255.000** | **125 MB** |
-| 18 m | 16 m | 178.000 | 87 MB |
-
-O pior caso e DENTRO de caverna, nao na superficie: a 4 cm por voxel a parede de um tunel tem
-tres vezes mais bricks mistos que a casca do terreno aberto. Contra 300.000 slots alocados,
-o que deixa 18% de folga. Se estourar,
-`world.brickMapStats().allocFailures` para de ser zero e aparecem manchas de pedra uniforme.
+O orcamento e o atlas: se estourar, `world.brickMapStats().allocFailures` deixa de ser zero e
+aparecem manchas de pedra uniforme.
 
 ## O gerador
 
-`src/content/generators/MicroTerrainGenerator.ts` **nao** e um campo de altura. Um campo de
-altura nao consegue ter relevo de minivoxel: por construcao existe um voxel de superficie por
-coluna, e a forma vem da frequencia do ruido 2D. Aqui o terreno e um campo de densidade 3D
-montado numa latice de 4 voxels interpolada (ruido 3D por voxel custava 6,5 ms/chunk; a latice
-custa 0,2), com detalhe fino por hash inteiro.
+`src/content/world/`. Tudo e medido em **metros** e feito para caber na distancia que se enxerga: o
+ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 
-### Altura nao vem de bioma
+| arquivo | o que decide |
+| --- | --- |
+| `shape.ts` | forma do chao, ambientes, lagos, riachos, trilhas, degraus, onde fica cada caverna e construcao |
+| `TinyWorldGenerator.ts` | monta o chunk: chao, cavernas, construcoes, arvores, capim |
+| `plan.ts` | desenha um objeto grande por pecas, a fatia que cai em cada chunk |
+| `trees.ts`, `props.ts` | especies de arvore; arbustos, pedras, troncos, flores, samambaias |
+| `caves.ts`, `buildings.ts` | tuneis, camaras, cristais, lampioes; castelo, ruinas, pontes |
+| `palette.ts` | os tons, ids 32 a 127 |
+| `spawn.ts` | acha a margem de lago onde o jogador nasce |
 
-Cada bioma tinha a **sua** formula de altura, e nas duas colunas vizinhas onde a temperatura
-cruzava o limiar a altura saltava de uma formula para a outra. Medido numa transecta de 220
-blocos: degrau de **8 blocos entre colunas adjacentes** — parede vertical sem nenhuma extensao
-horizontal. Os rios faziam o mesmo por outro caminho, forcando a coluna ao nivel do mar numa
-faixa estreita sem olhar a altura em volta, o que abria fendas em vez de vales.
+### Tres regras
 
-Agora a altura vem de campos continuos que nao sabem o que e um bioma — continentalidade,
-erosao e cume — e o bioma so escolhe material e flora. O alpino vem da **altitude**, nao do
-clima: montanha e propriedade do relevo, e um bioma alpino sorteado por temperatura produz
-neve no meio da planicie.
+1. **Funcao pura da semente e da posicao.** Os chunks nascem em varios workers e em qualquer ordem.
+   Cache so guarda o que daria para recalcular.
+2. **Nada e escrito "no chunk onde nasce".** Uma arvore de 8 m atravessa dezenas de chunks de 1,28 m;
+   cada chunk pergunta o que o toca e desenha a sua parte. O gerador anterior fazia o contrario, e
+   toda arvore saia cortada na borda do primeiro chunk.
+3. **Agua nasce em repouso.** Lago fica abaixo da margem mais baixa, e riacho e uma escada de trechos
+   nivelados. Assim nenhuma agua acorda o simulador de fluidos ao carregar.
 
-| | antes | depois |
-| --- | --- | --- |
-| degrau maximo entre colunas | 8,0 blocos | 2,6 blocos |
-| degraus acima de 3 blocos | 8 | **0** |
-| colunas no nivel do mar | 42% | 25% |
-
-O bioma de canyon foi removido: as mesas em degraus (`Math.floor`) produziam terracos
-verticais de 2 blocos por construcao, que e a mesma parede por outro caminho.
-
-### O campo 3D so pesa onde ha relevo
-
-O gerador nao e um heightmap porque um heightmap nao faz saliencia, arco nem parede negativa.
-Mas o campo de densidade 3D tinha amplitude 1,62 com periodos de 1 a 4 metros e, como a
-superficie fica onde a densidade cruza zero, isso deslocava o chao em **+/- 2,6 m a cada
-poucos metros**. Numa planicie o resultado nao e relevo, e entulho — e voxel mais fino so
-renderiza o entulho com mais nitidez.
-
-Agora o peso do campo 3D acompanha o mesmo fator de montanha que `macroSurface` ja calcula:
-quase zero na planicie, cheio na serra. Medido numa transecta de 120 m, desvio da superficie
-em relacao a uma media movel de 2 m:
-
-| | antes | depois |
-| --- | --- | --- |
-| desvio medio | 31,4 cm | **7,7 cm** |
-| degrau p99 entre colunas | 18 voxels | **2 voxels** |
-| degrau maximo | 248 cm | 72 cm |
-
-### Cavernas
-
-Dois ruidos de "verme" cuja intersecao e uma curva unidimensional — escavar em volta dela abre
-um tunel que serpenteia de verdade, em vez do queijo suico que sai de limiarizar um unico
-ruido 3D — mais cameras de baixa frequencia achatadas em Y. Medido sobre 5 seeds: **17,8% do
-subsolo escavado** (14,7% a 21,4%), a ~1,9 ms por chunk.
+`tests/tiny-world.test.mjs` cobra as tres, e tambem que se possa entrar andando nas cavernas.
 
 ## Rodando
 
@@ -165,7 +118,7 @@ vivo; `/time`, `/tp`, `/shaders` e os demais comandos da engine funcionam igual.
 
 ```
 src/
-  content/      blocos, dimensao e o gerador de relevo
+  content/      blocos, dimensao e o gerador de mundo (`world/`)
   plugins/      escultor (pincel add/cavar/pintar) e telemetria de camera
   ui/           HUD, biblioteca de materiais, atalhos
   workers/      entradas do engine worker e do chunk worker

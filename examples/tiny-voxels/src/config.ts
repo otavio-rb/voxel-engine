@@ -5,20 +5,20 @@
  *
  * ## O que esse numero custa
  *
- * A distancia de visao custa VOXELS, nao metros, e o orcamento e o atlas de bricks. Medido
- * neste mundo, com a mesma VRAM (~220.000 slots, 113 MB):
- *
- *    8 voxels/m (12,5 cm)  ->  56 m de visao
- *   25 voxels/m (4 cm)     ->  18 m de visao
- *
- * Nao e uma troca escondida: resolucao linear 3x mais fina e 27x mais voxels por volume, e
- * o alcance paga. 18 m com nevoa fechando antes disso e curto, mas e o regime de um jogo de
- * destruicao fina, nao de paisagem aberta. Se um dia a paisagem importar mais que o detalhe,
- * este numero e o unico lugar a mexer -- tudo o mais no gerador esta escrito em metros.
+ * A distancia de visao custa VOXELS, nao metros: resolucao linear 2x mais fina sao 8x mais voxels
+ * por volume, e o alcance paga. Com 4 cm se enxerga 30 m; com 8,3 cm (12 voxels por metro), 62 m.
+ * Este numero e o unico lugar a mexer: o gerador e as distancias estao escritos em metros.
  */
-export const VOXELS_PER_BLOCK = 25;
+export const VOXELS_PER_BLOCK = voxelsPerMeter();
 
-/** Altura de referencia do terreno, em metros (ver content/generators/MicroTerrainGenerator.ts). */
+/** `VITE_VOXELS_PER_METER=12` troca o tamanho do voxel sem editar codigo. */
+function voxelsPerMeter(): number {
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  const asked = Math.round(Number(env?.VITE_VOXELS_PER_METER));
+  return asked >= 8 && asked <= 32 ? asked : 25;
+}
+
+/** Altura media do terreno, em metros (ver content/world/shape.ts). */
 export const SURFACE_BLOCK_Y = 64;
 
 /**

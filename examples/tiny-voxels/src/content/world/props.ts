@@ -69,7 +69,7 @@ export function growSprout(s: number, d: Dice, c: Column, patch: number, hue: nu
     if (d.chance(0.3)) bloom(out, 0, 1, 0, d.pick([T.flowerPink, T.flowerWhite]), T.flowerYellow);
     return { specks: out, floats: true };
   }
-  if (c.path > 0.25 || c.rock > 0.6 || c.site > 0.5) return null;
+  if (c.path > 0.25 || c.rock > 0.6 || c.site > 0.97) return null;
   if (c.shore < 1.12 && d.chance(0.35)) { reeds(out, d, vox, 4); return { specks: out, floats: false }; }
 
   const flowers = (b.meadow * 0.75 + b.garden * 0.5 + b.forest * 0.12) * (patch > 0.52 ? 1 : 0.08);

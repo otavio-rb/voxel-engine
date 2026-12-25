@@ -60,6 +60,17 @@ export class Plan {
       this.maxY >= c.y0 && this.minY < c.y0 + c.size;
   }
 
+  /** Se o ponto, em voxels, esta a menos de `margin` de alguma peca. */
+  public covers(x: number, y: number, z: number, margin: number): boolean {
+    if (x < this.minX - margin || x > this.maxX + margin || y < this.minY - margin || y > this.maxY + margin || z < this.minZ - margin || z > this.maxZ + margin) return false;
+    return this.parts.some(p => {
+      if (p.kind === 1) return ((x - p.x) / (p.rx + margin)) ** 2 + ((y - p.y) / (p.ry + margin)) ** 2 + ((z - p.z) / (p.rz + margin)) ** 2 < 1;
+      const dx = p.x1 - p.x0, dy = p.y1 - p.y0, dz = p.z1 - p.z0;
+      const t = Math.max(0, Math.min(1, ((x - p.x0) * dx + (y - p.y0) * dy + (z - p.z0) * dz) / (dx * dx + dy * dy + dz * dz + 1e-6)));
+      return Math.hypot(x - p.x0 - dx * t, y - p.y0 - dy * t, z - p.z0 - dz * t) < Math.max(p.r0, p.r1) + margin;
+    });
+  }
+
   public draw(c: Canvas): void {
     // Madeira antes de folha: o galho atravessa a copa.
     for (const p of this.parts) if (p.kind === 0) drawCapsule(c, p);
@@ -150,6 +161,8 @@ export const COATS = {
   petal: coat(T.petalMid, T.petalDeep, T.petalMid, T.petalMid, T.petalLight, T.petalLight),
   stone: coat(T.stoneGrey, T.stoneDark, T.stoneMid, T.stoneGrey, T.stonePale, T.stoneMoss),
   boulder: coat(T.stoneGrey, T.stoneMid, T.stoneGrey, T.stoneGrey, T.stonePale),
+  lamp: coat(T.lamp, T.lamp),
+  glowMoss: coat(T.mossBright, T.mossDeep, T.mossBright, T.mossGlow, T.mossGlow),
   crystal: coat(T.crystalBlue, T.crystalDeep, T.crystalBlue, T.crystalGlow, T.crystalPale),
   drip: coat(T.caveWarm, T.caveMid, T.caveWarm, T.caveTan)
 } satisfies Record<string, Coat>;

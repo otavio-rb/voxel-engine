@@ -140,6 +140,7 @@ const FRAGMENT_SHADER = /* glsl */ `
   uniform float uSoftSky;
   /** Alcance do reflexo tracado na agua, em voxels; 0 reflete so o ceu. */
   uniform float uReflectLength;
+  uniform float uLightGain;
 
   ${SKY_GRADIENT_GLSL}
 
@@ -368,6 +369,14 @@ const FRAGMENT_SHADER = /* glsl */ `
     return trace(ro, rd, maxDist, maxSteps, t, v, axis, cell, steps);
   }
 
+  /** 1 se o raio sai para o ceu; senao cresce com a distancia do que o barrou. */
+  float skyReach(vec3 ro, vec3 rd, float len) {
+    float t; ivec3 v; int axis; uint cell; int steps;
+    if (!trace(ro, rd, len, 64, t, v, axis, cell, steps)) return 1.0;
+    float far = min(t / len, 1.0);
+    return 0.6 * far;
+  }
+
   float hash13(vec3 p) {
     p = fract(p * 0.3183099 + 0.1);
     p *= 17.0;
@@ -530,16 +539,19 @@ const FRAGMENT_SHADER = /* glsl */ `
     // E o que separa a caverna do exterior sem precisar de lightmap: dentro da caverna o raio
     // bate no teto e o ambiente cai para 'uMinLight', que e a escuridao de fundo da cena.
     vec3 skyDir = normalize(n + vec3(0.0, 1.6, 0.0));
-    float skyVis = occluded(shadowOrigin, skyDir, uSkyProbeLength, 48) ? 0.0 : 1.0;
+    float skyVis = uSoftSky > 0.5 ? skyReach(shadowOrigin, skyDir, uSkyProbeLength)
+      : occluded(shadowOrigin, skyDir, uSkyProbeLength, 48) ? 0.0 : 1.0;
     if (uSoftSky > 0.5) {
-      // Mais dois raios, baixos e opostos, com um giro por voxel: debaixo de uma copa o ceu
-      // entra pelos lados; no fundo de uma caverna, nao.
-      float turn = hash13(vec3(voxel + uBase) + 5.0) * 6.2831853;
+      // Mais dois raios, baixos e opostos: debaixo de uma copa o ceu entra pelos lados; no fundo
+      // de uma caverna, nao. O giro por voxel e pequeno: so desfaz a borda da penumbra.
+      float turn = 0.6 + hash13(vec3(voxel + uBase) + 5.0) * 0.7;
       vec3 side = vec3(cos(turn), 0.0, sin(turn));
       vec3 low = n * 0.6 + vec3(0.0, 0.75, 0.0);
-      float a = occluded(shadowOrigin, normalize(low + side), uSkyProbeLength * 1.6, 64) ? 0.0 : 1.0;
-      float b = occluded(shadowOrigin, normalize(low - side), uSkyProbeLength * 1.6, 64) ? 0.0 : 1.0;
-      skyVis = skyVis * 0.5 + (a + b) * 0.25;
+      float a = skyReach(shadowOrigin, normalize(low + side), uSkyProbeLength * 1.6);
+      float b = skyReach(shadowOrigin, normalize(low - side), uSkyProbeLength * 1.6);
+      // Nenhum dos tres saiu: e lugar fechado, e lugar fechado e escuro.
+      float shut = max(skyVis, max(a, b)) < 0.99 ? 0.5 : 1.0;
+      skyVis = (skyVis * 0.5 + (a + b) * 0.25) * shut;
       ao = mix(ao, 1.0, 0.3);
       // O sol que bate no chao em volta volta para cima, quente.
       lighting += (uAmbientColor * mix(0.05, 1.1, skyVis) + uSunColor * 0.16 * skyVis) * uDaylight;
@@ -552,6 +564,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     // A lista chega ordenada da mais forte para a mais fraca (ver EmissiveLightField.refresh),
     // entao gastar o orcamento de sombra nas primeiras e gasta-lo onde se enxerga a diferenca.
     int shadowsLeft = uShadowBudget;
+    vec3 glow = vec3(0.0);
     for (int i = 0; i < ${MAX_ACTIVE_LIGHTS}; i++) {
       if (i >= uLightCount) break;
 
@@ -572,14 +585,18 @@ const FRAGMENT_SHADER = /* glsl */ `
 
       if (shadowsLeft > 0) {
         shadowsLeft--;
-        if (occluded(shadowOrigin, ldir, dist - 0.6, 64)) continue;
+        // O raio para antes do centro: a luz de um lampiao solto fica DENTRO dele, que se taparia.
+        if (occluded(shadowOrigin, ldir, dist - 4.0, 64)) continue;
       } else if (skyVis > 0.5) {
         // Sem raio para conferir, luz de caverna nao pode vazar para o chao la em cima.
         continue;
       }
 
-      lighting += lc.rgb * ndl * atten;
+      glow += lc.rgb * ndl * atten * uLightGain;
     }
+    // Muitos cristais juntos somam sem limite; a compressao segura o branco e mantem a cor.
+    if (uLightGain > 1.0) glow /= 1.0 + 0.7 * max(glow.r, max(glow.g, glow.b));
+    lighting += glow;
 
     // Piso de luz: sem ele o fundo da caverna e preto puro e some junto com o relevo.
     lighting = max(lighting, vec3(uMinLight));
@@ -629,6 +646,8 @@ export interface RaymarchLook {
   waterReflectionBlocks?: number;
   /** Quanto a agua absorve, relativo ao padrao. Menor e mais transparente. */
   waterDensity?: number;
+  /** Forca das luzes de cristal e lampiao. Default 1. */
+  lightGain?: number;
 }
 
 /**
@@ -721,6 +740,7 @@ export class GlobalRaymarchPass {
         uDebugSteps: { value: 0.0 },
         // Em metros: o vermelho cai a um terco em cerca de um metro de agua.
         uWaterDensity: { value: (1.3 * (options.look?.waterDensity ?? 1)) / s },
+        uLightGain: { value: options.look?.lightGain ?? 1 },
         uSoftSky: { value: options.look?.softSky ? 1 : 0 },
         uReflectLength: { value: (options.look?.waterReflectionBlocks ?? 0) * s }
       }

@@ -1,4 +1,5 @@
 import { dimensionRegistry } from '@voxel/engine/worker';
+import { SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 
 export function registerDimensions(): void {
   dimensionRegistry.register({
@@ -7,8 +8,7 @@ export function registerDimensions(): void {
     description: 'Mundo procedural em alta resolução com micro-detalhes, terraços geológicos e vegetação densa.',
     generatorId: 'micro_terrain',
     coordinateScale: 1.0,
-    // Em voxels: 24 blocos acima da origem, com 16 voxels por bloco.
-    defaultSpawnY: 94 * 25,
+    defaultSpawnY: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK,
     accentColor: 0x00f0ff,
     physics: {
       gravity: 0.008,

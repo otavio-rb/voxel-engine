@@ -111,7 +111,7 @@ function castle(x: number, y: number, z: number, wx: number, wy: number, wz: num
     if (back && y >= 4 && y < 8.5 && x < 3.6 && x > -2.9 && y < up2 && y > up2 - 0.35) return planks(x, wx, wy, wz, salt);
     if (y > 3.8 && y < 4) return back && x > -2.6 && x < 2.4 ? AIR : planks(x, wx, wy, wz, salt);
     if (y > 8.3 && y < 8.5) return back && x < 0.4 && x > -2.9 ? AIR : planks(x, wx, wy, wz, salt);
-    if (Math.abs(ax - 4.4) < 0.1 && inner < 0.86 && (Math.abs(y - 2.3) < 0.12 || Math.abs(y - 6.4) < 0.12)) return T.lamp;
+    if (Math.abs(ax - 4.4) < 0.1 && kz < 0.1 && (Math.abs(y - 2.3) < 0.12 || Math.abs(y - 6.4) < 0.12)) return T.lamp;
     if (Math.abs(ax - 2.2) < 0.14 && Math.abs(z + 4) < 0.14 && y < 8.3) return T.barkMid;
     return y < 12 ? AIR : KEEP;
   }

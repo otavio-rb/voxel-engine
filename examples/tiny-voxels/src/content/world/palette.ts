@@ -30,7 +30,7 @@ const SOLID = {
   // Caverna
   caveDark: [0x3a291d], caveMid: [0x59412d], caveWarm: [0x7a5b3d], caveTan: [0x9d7c56],
   mossBright: [0x62aa2c], mossDeep: [0x376f20], mossGlow: [0x93f04c, 7],
-  crystalDeep: [0x1c3c8a], crystalBlue: [0x2d68d4], crystalGlow: [0x4b9cff, 11], crystalPale: [0xa9dcff, 13],
+  crystalDeep: [0x1c3c8a], crystalBlue: [0x2d68d4], crystalGlow: [0x4b9cff, 7], crystalPale: [0x8fd0ff, 11],
   lamp: [0xfff0cc, 15],
   // Alvenaria
   wallLight: [0xcdb991], wallMid: [0xbba680], wallDark: [0xa79270], mortar: [0x8c7a5d], plank: [0x91643a], plankDark: [0x6b4829]

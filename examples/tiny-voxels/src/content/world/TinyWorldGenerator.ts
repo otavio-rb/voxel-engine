@@ -166,7 +166,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       const k = (z + 1) * n + x + 1, h = tile.top[k] + 1;
       if (h >= y0 + size || h + s < y0 || tile.water[k] >= h) continue;
       const wx = x + x0, wz = z + z0, col = tile.columns[z * size + x];
-      if (col.site > 0.6 || col.rock > 0.5) continue;
+      if (col.site > 0.985 || col.rock > 0.5) continue;
       const blade = bladeAt(wx, wz, s, col, salt);
       if (blade === 0) continue;
       const base = h - y0;
@@ -202,7 +202,7 @@ export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: numb
   const field = value2(x / 3.2, z / 3.2, salt + 23), tuft = value2(x / 0.2, z / 0.2, salt + 24);
   const lush = (b.garden * 0.8 + b.forest * 0.55 + b.meadow + b.rocky * 0.3) * (0.25 + 1.2 * field) * (1 - c.path);
   if (v > 0.42 * lush * (tuft > 0.45 ? 1 : 0.12)) return 0;
-  const tall = 0.08 + 0.42 * Math.max(0, field - 0.25) * tuft * (0.5 + hash2(wx, wz, salt + 25));
+  const tall = 0.05 + 0.75 * Math.max(0, field - 0.2) * tuft * (0.15 + hash2(wx, wz, salt + 25) ** 2);
   return Math.max(1, Math.round(tall * s * 1.25));
 }
 
@@ -238,7 +238,7 @@ function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Co
   return band < 0.24 ? T.soilDark : band < 0.48 ? T.soilMid : band < 0.72 ? T.soilWarm : T.soilLight;
 }
 
-function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
+export function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
   const d = new Dice(cx, cz, shape.seed + 707);
   const x = (cx + d.range(0.2, 0.8)) * TREE_CELL, z = (cz + d.range(0.2, 0.8)) * TREE_CELL, roll = d.next();
   const c = shape.column(x, z);
@@ -248,7 +248,7 @@ function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | nu
   return growTree(s, d, c.biome, x, c.ground, z);
 }
 
-function propIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
+export function propIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
   const d = new Dice(cx, cz, shape.seed + 808);
   const x = (cx + d.range(0.15, 0.85)) * PROP_CELL, z = (cz + d.range(0.15, 0.85)) * PROP_CELL, c = shape.column(x, z);
   if (c.path > 0.1 || c.shore < 1.02 || c.site > 0.4) return null;

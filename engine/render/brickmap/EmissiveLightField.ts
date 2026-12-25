@@ -7,6 +7,9 @@ export const MAX_ACTIVE_LIGHTS = 48;
 /** Ate onde uma luz disputa vaga, em alcances maximos de luz. */
 const VISIBLE_REACH = 3.5;
 
+/** Lado da regiao que divide uma vaga por cor, em alcances maximos de luz. */
+const REGION = 0.4;
+
 /**
  * As luzes do mundo, agrupadas por brick e enviadas ao shader como lista.
  *
@@ -47,6 +50,8 @@ export class EmissiveLightField {
 
   /** Buffer de ordenacao reusado, para nao alocar por quadro. */
   private readonly scratch: ClusterLight[] = [];
+  /** Vaga de cada regiao e cor neste quadro. */
+  private readonly spots = new Map<string, number>();
 
   /**
    * Alcance maximo de uma luz, em voxels. Escrito em voxels e nao em blocos porque o shader
@@ -143,6 +148,8 @@ export class EmissiveLightField {
   public refresh(cameraPosition: Vector3): void {
     const picks = this.scratch;
     picks.length = 0;
+    this.spots.clear();
+    const region = this.maxRadius * REGION;
 
     for (const lights of this.merged.values()) {
       for (const light of lights) {
@@ -156,7 +163,15 @@ export class EmissiveLightField {
         const reach = this.maxRadius * VISIBLE_REACH + light.radius;
         if (dist2 > reach * reach) continue;
 
-        picks.push(light);
+        // Uma vaga por cor em cada regiao: uma camara de cristal nao apaga os lampioes do tunel.
+        const spot = `${Math.floor(light.x / region)},${Math.floor(light.y / region)},${Math.floor(light.z / region)},${hueOf(light)}`;
+        const taken = this.spots.get(spot);
+        if (taken === undefined) {
+          this.spots.set(spot, picks.length);
+          picks.push(light);
+        } else if (light.power > picks[taken].power) {
+          picks[taken] = light;
+        }
       }
     }
 
@@ -203,23 +218,29 @@ function mergeByColor(lights: ClusterLight[]): ClusterLight[] {
   if (lights.length === 1) return lights;
   const groups = new Map<number, ClusterLight & { sum: number; energy: number }>();
   for (const l of lights) {
-    const top = Math.max(l.r, l.g, l.b) * 0.7;
-    const hue = (l.r > top ? 4 : 0) | (l.g > top ? 2 : 0) | (l.b > top ? 1 : 0);
+    const hue = hueOf(l);
     const w = l.power;
     const g = groups.get(hue);
     if (!g) {
-      groups.set(hue, { ...l, x: l.x * w, y: l.y * w, z: l.z * w, r: l.r * w, g: l.g * w, b: l.b * w, sum: w, energy: w * w });
+      groups.set(hue, { ...l, r: l.r * w, g: l.g * w, b: l.b * w, sum: w, energy: w * w });
       continue;
     }
-    g.x += l.x * w; g.y += l.y * w; g.z += l.z * w;
+    // Fica onde esta a mais forte: a media de dois pontos da parede cairia dentro da rocha.
+    if (w > g.power) { g.x = l.x; g.y = l.y; g.z = l.z; g.power = w; }
     g.r += l.r * w; g.g += l.g * w; g.b += l.b * w;
     g.sum += w; g.energy += w * w;
     if (l.radius > g.radius) g.radius = l.radius;
   }
   return [...groups.values()].map(({ sum, energy, ...g }) => ({
-    ...g, x: g.x / sum, y: g.y / sum, z: g.z / sum, r: g.r / sum, g: g.g / sum, b: g.b / sum,
+    ...g, r: g.r / sum, g: g.g / sum, b: g.b / sum,
     power: Math.min(2, Math.sqrt(energy))
   }));
+}
+
+/** Quais canais dominam a cor: separa cristal, musgo e lampiao. */
+function hueOf(l: ClusterLight): number {
+  const top = Math.max(l.r, l.g, l.b) * 0.7;
+  return (l.r > top ? 4 : 0) | (l.g > top ? 2 : 0) | (l.b > top ? 1 : 0);
 }
 
 function weight(light: ClusterLight, cx: number, cy: number, cz: number): number {

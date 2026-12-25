@@ -23,6 +23,17 @@ export interface CaveSystem {
   entrance: { x: number; z: number; hill: { x: number; z: number; r: number } } | null;
 }
 
+/** Um trecho reto de riacho, com agua nivelada. Os degraus ficam entre um trecho e outro. */
+export interface Reach {
+  ax: number; az: number; bx: number; bz: number;
+  half: number;
+  level: number;
+  /** Nivel do trecho de cima, se a agua cai no comeco deste. */
+  from: number;
+  /** Este trecho acaba num degrau. */
+  drops: boolean;
+}
+
 export interface Column {
   /** Altura do chao, em metros. */
   ground: number;
@@ -46,8 +57,13 @@ const CASTLE_CELL = 130;
 const RUIN_CELL = 46;
 export const CAVE_CELL = 38;
 
+/** Rocha que fica fechada embaixo de cada coisa, em metros, para a agua e os alicerces nao furarem. */
+export const POND_SEAL = 2.4, STREAM_SEAL = 1.6, SITE_SEAL = 4.5;
+/** Altura que um tunel precisa livre acima do piso. */
+const TUNNEL_CLEAR = 2.9;
+
 /** O que pode alterar o chao numa area; juntado uma vez por chunk em vez de por coluna. */
-export interface Nearby { ponds: Pond[]; pads: Pad[]; sites: Site[]; hills: { x: number; z: number; r: number }[] }
+export interface Nearby { ponds: Pond[]; streams: Reach[]; pads: Pad[]; sites: Site[]; hills: { x: number; z: number; r: number }[] }
 
 /**
  * A forma do mundo, em METROS: altura do chao, lagos, trilhas, degraus e onde fica cada coisa
@@ -59,6 +75,8 @@ export class WorldShape {
   private readonly pads = new CellCache<Pad | null>((cx, cz) => this.makePad(cx, cz), 16384);
   private readonly castles = new CellCache<Site | null>((cx, cz) => this.makeCastle(cx, cz));
   private readonly ruins = new CellCache<Site | null>((cx, cz) => this.makeRuin(cx, cz));
+  private readonly streamsEast = new CellCache<Reach[]>((cx, cz) => this.makeStream(cx, cz, 1, 0));
+  private readonly streamsSouth = new CellCache<Reach[]>((cx, cz) => this.makeStream(cx, cz, 0, 1));
   private readonly caves = new CellCache<CaveSystem>((cx, cz) => this.makeCave(cx, cz));
 
   constructor(private readonly simplex: Simplex, public readonly seed: number) {}
@@ -163,6 +181,79 @@ export class WorldShape {
     return d + (value2(x / 2.6, z / 2.6, p.salt) - 0.5) * 0.55 * Math.min(1, d * 2);
   }
 
+  // ─── Riachos ───────────────────────────────────────────────────────────────
+
+  /**
+   * Liga dois lagos vizinhos, do mais alto ao mais baixo, em degraus: agua parada em cada trecho
+   * e uma queda de poucos centimetros entre eles. Assim o riacho nasce em repouso, sem acordar o
+   * simulador de fluidos.
+   */
+  private makeStream(cx: number, cz: number, ox: number, oz: number): Reach[] {
+    let a = this.ponds.get(cx, cz), b = this.ponds.get(cx + ox, cz + oz);
+    const d = new Dice(cx * 2 + ox, cz * 2 + oz, this.seed + 1111);
+    if (!a || !b || !d.chance(0.8)) return [];
+    if (a.level < b.level) [a, b] = [b, a];
+    const length = Math.hypot(b.x - a.x, b.z - a.z), n = Math.round(length / 0.8), px = -(b.z - a.z) / length, pz = (b.x - a.x) / length;
+    const phase = d.next() * 6.28, bend = d.range(1.6, 3), waves = d.range(1.2, 2.2);
+    const pts = Array.from({ length: n + 1 }, (_, i) => {
+      const t = i / n, off = Math.sin(t * Math.PI) * bend * Math.sin(t * Math.PI * 2 * waves + phase);
+      return { x: lerp(a!.x, b!.x, t) + px * off, z: lerp(a!.z, b!.z, t) + pz * off };
+    });
+    for (let i = 0; i <= n; i += 2) {
+      const { x, z } = pts[i];
+      if (this.sitesNear(x, z, x, z, 4).some(s => Math.hypot(s.x - x, s.z - z) < s.r + 4)) return [];
+      for (const c of this.cavesNear(x, z, x, z)) {
+        if (!c.entrance) continue;
+        if (Math.hypot(c.entrance.hill.x - x, c.entrance.hill.z - z) < c.entrance.hill.r + 2.5) return [];
+        if (c.paths[0].some(p => Math.hypot(p.x - x, p.z - z) < 4 && p.y + TUNNEL_CLEAR > this.basin(x, z) - 2 - STREAM_SEAL)) return [];
+      }
+    }
+    // Desce com o terreno e nunca sobe.
+    const levels: number[] = [];
+    let run = a.level;
+    for (const { x, z } of pts) {
+      const h = Math.min(this.basin(x, z), this.basin(x + px * 1.1, z + pz * 1.1), this.basin(x - px * 1.1, z - pz * 1.1));
+      run = Math.max(b.level, Math.min(run, h - 0.2));
+      if (this.basin(x, z) - run > 1.9) return [];
+      levels.push(run);
+    }
+    const out: Reach[] = [], STEP = 4;
+    let above = a.level;
+    for (let i = 0; i < n; i++) {
+      const group = Math.floor(i / STEP) * STEP, level = levels[Math.min(n, group + STEP)];
+      const next = levels[Math.min(n, group + STEP * 2)];
+      const first = i === group && above - level > 0.03;
+      out.push({
+        ax: pts[i].x, az: pts[i].z, bx: pts[i + 1].x, bz: pts[i + 1].z,
+        half: 0.42 + 0.35 * value2(i / 3, phase, this.seed + 12), level, from: first ? above : level, drops: (i + 1) % STEP === 0 && level - next > 0.03
+      });
+      if (i === group + STEP - 1) above = level;
+    }
+    return out;
+  }
+
+  /** O morro ja rebaixado em volta dos lagos: e por ele que o riacho desce. */
+  private basin(x: number, z: number): number {
+    let h = this.hills(x, z);
+    for (const p of this.pondsNear(x, z, x, z, 17)) {
+      const e = this.shoreOf(p, x, z);
+      if (e < 2) h = Math.min(h, p.level + 0.2 + Math.max(0, e - 1) * p.r * 0.75);
+    }
+    return h;
+  }
+
+  private streamsNear(x0: number, z0: number, x1: number, z1: number, reach: number): Reach[] {
+    const found: Reach[] = [];
+    const add = (g: Reach) => {
+      if (Math.max(g.ax, g.bx) > x0 - reach && Math.min(g.ax, g.bx) < x1 + reach && Math.max(g.az, g.bz) > z0 - reach && Math.min(g.az, g.bz) < z1 + reach) found.push(g);
+    };
+    eachCell(x0, z0, x1, z1, POND_CELL, POND_CELL + 4, (cx, cz) => {
+      this.streamsEast.get(cx, cz).forEach(add);
+      this.streamsSouth.get(cx, cz).forEach(add);
+    });
+    return found;
+  }
+
   // ─── Cavernas ──────────────────────────────────────────────────────────────
 
   private chamberOf(cx: number, cz: number): CavePoint {
@@ -184,9 +275,14 @@ export class WorldShape {
       const clear = this.pondsNear(x, z, x, z, 18).every(p =>
         this.shoreOf(p, x, z) > 1.9 && this.shoreOf(p, hill.x, hill.z) > 2.1);
       if (!clear || this.sitesNear(x, z, x, z, 9).length > 0) continue;
+      const path = this.tunnel({ x, y: this.hills(x, z), z, r: 1.15 }, chamber, 1.4, d);
+      // Debaixo de lago e de construcao a rocha fica fechada (ver `sealOf`): o tunel nao pode passar ali raso.
+      const blocked = path.some(q =>
+        this.pondsNear(q.x, q.z, q.x, q.z, 17).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r * 2 + 0.8 && q.y + TUNNEL_CLEAR > p.level - POND_SEAL) ||
+        this.sitesNear(q.x, q.z, q.x, q.z, 2).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r + 2 && q.y + TUNNEL_CLEAR > p.level - SITE_SEAL));
+      if (blocked) continue;
       entrance = { x, z, hill };
-      const top = this.hills(x, z);
-      paths.push(this.tunnel({ x, y: top, z, r: 1.15 }, chamber, 1.4, d));
+      paths.push(path);
     }
     for (const [ox, oz] of [[1, 0], [0, 1]]) {
       if (d.chance(0.8)) paths.push(this.tunnel(chamber, this.chamberOf(cx + ox, cz + oz), 3.2, d));
@@ -247,7 +343,7 @@ export class WorldShape {
     });
     const hills = this.cavesNear(x0, z0, x1, z1).flatMap(c => c.entrance ? [c.entrance.hill] : [])
       .filter(h => h.x > x0 - 6 && h.x < x1 + 6 && h.z > z0 - 6 && h.z < z1 + 6);
-    return { ponds: this.pondsNear(x0, z0, x1, z1, 17), pads, sites: this.sitesNear(x0, z0, x1, z1, 9), hills };
+    return { ponds: this.pondsNear(x0, z0, x1, z1, 17), streams: this.streamsNear(x0, z0, x1, z1, 3), pads, sites: this.sitesNear(x0, z0, x1, z1, 9), hills };
   }
 
   public column(x: number, z: number, near: Nearby = this.nearby(x, z, x, z)): Column {
@@ -302,7 +398,30 @@ export class WorldShape {
       const e = this.shoreOf(p, x, z);
       if (e >= 1 && e < 1.9) ground = Math.max(ground, p.level + 0.1 - Math.max(0, e - 1.3) * p.r * 0.5);
     }
-    const water = inside && ground < pond!.level ? pond!.level : -Infinity;
+    let water = inside && ground < pond!.level ? pond!.level : -Infinity;
+
+    if (!inside && near.streams.length > 0) {
+      let best: Reach | null = null, bestE = Infinity, along = 0;
+      const wobble = (value2(x / 0.6, z / 0.6, this.seed + 13) - 0.5) * 0.3;
+      for (const g of near.streams) {
+        const dx = g.bx - g.ax, dz = g.bz - g.az, t = Math.max(0, Math.min(1, ((x - g.ax) * dx + (z - g.az) * dz) / (dx * dx + dz * dz)));
+        const d = Math.hypot(x - g.ax - dx * t, z - g.az - dz * t) + wobble, e = d < g.half ? d / g.half : 1 + (d - g.half) / 0.9;
+        // Onde dois riachos se tocam vale o mais baixo, senao um derrama no outro.
+        if (e < bestE - 1e-9 || (e < 1 && best && bestE < 1 && g.level < best.level)) { best = g; bestE = e; along = t; }
+      }
+      if (best && bestE < 1) {
+        const length = Math.hypot(best.bx - best.ax, best.bz - best.az);
+        const fall = best.from > best.level && along * length < 0.09, lip = best.drops && (1 - along) * length < 0.3;
+        water = fall ? best.from : best.level;
+        ground = lip ? best.level - 0.05 : best.level - 0.12 - 0.26 * (1 - bestE * bestE);
+        shore = 0.62 + 0.38 * bestE;
+        rock = 0;
+      } else if (best && bestE < 3 && shore > 1.2) {
+        ground = Math.min(ground, best.level + 0.14 + (bestE - 1) * 0.95);
+        if (bestE < 1.7) ground = Math.max(ground, Math.max(best.level, best.from) + 0.09);
+        shore = Math.min(shore, bestE);
+      }
+    }
     return { ground, water, shore, path, rock, site, biome };
   }
 

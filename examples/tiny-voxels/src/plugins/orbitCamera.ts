@@ -1,6 +1,7 @@
 import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel, blockRegistry } from '@voxel/engine/worker';
 import { RAYMARCH_DEBUG_STEPS } from '../config';
+import { findSpawn } from '../content/world/spawn';
 
 export class OrbitCameraPlugin implements EnginePlugin {
   public readonly name = 'tiny-camera';
@@ -28,24 +29,22 @@ export class OrbitCameraPlugin implements EnginePlugin {
     ctx.executeCommand('/time', ['0.85', '--silent']);
 
     /**
-     * 2. PERSONAGEM MAIOR & STEP ASSIST NATIVO DA ENGINE
-     * Aumenta a altura e dimensões do jogador em ~33% para uma escala imersiva:
-     * - Altura total: 2.4 blocos (38.4 voxels vs 28.8 originais)
-     * - Altura dos olhos: 2.15 blocos (34.4 voxels vs 25.9 originais)
-     * - Largura do corpo: 0.75 blocos (12 voxels vs 9.6 originais)
-     * - Step-assist: sobe degraus de até 10 minivoxels (~0.625 blocos) automaticamente.
+     * 2. TAMANHO DO PERSONAGEM & STEP ASSIST NATIVO DA ENGINE
+     * Tamanho de gente, em metros: as portas, escadas e tuneis do mundo sao feitos para ele.
+     * - Step-assist: sobe degraus de até 0,4 m automaticamente.
      */
     player.setDimensions({
-      width: 0.75 * s,
-      height: 2.4 * s,
-      eyeHeight: 2.15 * s
+      width: 0.5 * s,
+      height: 1.8 * s,
+      eyeHeight: 1.66 * s
     });
     player.mv.JUMP_VELOCITY = 0.48 * s;
     player.mv.WALK_SPEED = 0.12 * s;
-    player.stepHeight = 10;
+    player.stepHeight = Math.round(0.4 * s);
     player.flySpeed = 0.35 * s;
 
-    // Teleporta para o spawn point da superfície para iniciar com gravidade
+    // Nasce na margem de um lago, em chao livre, olhando para a agua.
+    Object.assign(ctx.spawnPoint, findSpawn(ctx.world.params.seed, s));
     ctx.teleportToSpawn();
 
     /**
@@ -118,7 +117,7 @@ export class OrbitCameraPlugin implements EnginePlugin {
         hitDist: hit ? Math.round(hit.distance * 10) / 10 : null,
         gravity: player.getMode() === 'normal',
         isGrounded: player.isGrounded,
-        playerHeight: '2.40m'
+        playerHeight: '1.80m'
       });
     });
   }

@@ -1,11 +1,12 @@
 import type { CavePoint, CaveSystem, Nearby, WorldShape } from './shape';
 import type { Canvas } from './plan';
+import { POND_SEAL, SITE_SEAL, STREAM_SEAL } from './shape';
 import { COATS, Plan } from './plan';
 import { TONE as T } from './palette';
 import { Dice, hash3, value3 } from './noise';
 
 /** Altura livre de um tunel, em metros. */
-const HEADROOM = 2.3;
+const HEADROOM = 2.75;
 /** Casca de rocha em volta do vazio que recebe tons de caverna, em metros. */
 const SKIN = 0.14;
 
@@ -35,6 +36,7 @@ export function gatherCaves(shape: WorldShape, s: number, x0: number, z0: number
         area.maxY = Math.max(area.maxY, path[i].y, path[i + 1].y);
       }
     }
+    area.plans.push(...hang(cave, s, shape.seed));
     if (near(cave.chamber, 7)) {
       area.chambers.push(cave.chamber);
       area.minY = Math.min(area.minY, cave.chamber.y);
@@ -48,6 +50,38 @@ export function gatherCaves(shape: WorldShape, s: number, x0: number, z0: number
 }
 
 const decorations = new WeakMap<CaveSystem, Plan[]>();
+const lamps = new WeakMap<CaveSystem, Plan[]>();
+
+/** Lampioes na parede e almofadas de musgo aceso, alternados ao longo dos tuneis. */
+function hang(cave: CaveSystem, s: number, seed: number): Plan[] {
+  let plans = lamps.get(cave);
+  if (plans) return plans;
+  plans = [];
+  for (const path of cave.paths) {
+    const d = new Dice(Math.round(path[1].x * 9), Math.round(path[1].z * 9), seed + 808);
+    for (let i = 3, k = 0; i < path.length - 2; i += 2, k++) {
+      // So em tunel: dentro de uma camara a parede esta longe e a peca flutuaria.
+      const end = path[path.length - 1], away = (q: CavePoint, r: number) => Math.hypot(path[i].x - q.x, path[i].z - q.z) > r;
+      if (!away(cave.chamber, cave.chamber.r + 0.4) || !away(end, end.r + 0.4)) continue;
+      const a = path[i], b = path[i + 1], l = Math.hypot(b.x - a.x, b.z - a.z) || 1, side = d.chance(0.5) ? 1 : -1;
+      const nx = -(b.z - a.z) / l * side, nz = (b.x - a.x) / l * side, p = new Plan(s);
+      if (k % 2 === 0) {
+        // Braco de madeira saindo da parede, com a caixa de luz na ponta.
+        const y = a.y + 2, r = a.r * 0.52;
+        p.capsule(a.x + nx * (a.r + 0.5), y, a.z + nz * (a.r + 0.5), a.x + nx * r, y, a.z + nz * r, 0.04, 0.04, COATS.barkBrown);
+        p.tuft(a.x + nx * r, y - 0.16, a.z + nz * r, 0.1, 0.12, 0.1, COATS.lamp, 0.04, 0);
+      } else {
+        for (let k = 0; k < 4; k++) {
+          const w = d.range(0.12, 0.26), up = d.range(1.3, 2.3), out = a.r * (0.86 - 0.3 * (up - 1.3));
+          p.tuft(a.x + nx * out + d.range(-0.5, 0.5) * (b.x - a.x), a.y + up, a.z + nz * out + d.range(-0.5, 0.5) * (b.z - a.z), w, w * 0.7, w, COATS.glowMoss, 0.07, 0.6);
+        }
+      }
+      plans.push(p);
+    }
+  }
+  lamps.set(cave, plans);
+  return plans;
+}
 
 /** Cristais e estalactites da camara. */
 function decorate(cave: CaveSystem, s: number, seed: number): Plan[] {
@@ -55,8 +89,11 @@ function decorate(cave: CaveSystem, s: number, seed: number): Plan[] {
   if (plans) return plans;
   plans = [];
   const { x, y, z, r } = cave.chamber, d = new Dice(Math.round(x * 7), Math.round(z * 7), seed + 707);
+  // Nada nasce no caminho de quem entra ou sai.
+  const walked = (px: number, pz: number) => cave.paths.some(path => path.some(q => Math.hypot(q.x - px, q.z - pz) < 1.7));
   for (let i = 0; i < 7; i++) {
     const p = new Plan(s), a = i * 0.9 + d.next() * 0.6, q = r * d.range(0.72, 0.95), bx = x + Math.cos(a) * q, bz = z + Math.sin(a) * q;
+    if (walked(bx, bz)) continue;
     for (let k = 0; k < 5; k++) {
       const h = d.range(0.35, 1.25), lean = d.range(-0.35, 0.35), side = d.range(-0.35, 0.35), ox = d.range(-0.3, 0.3), oz = d.range(-0.3, 0.3);
       p.capsule(bx + ox, y - 0.2, bz + oz, bx + ox + lean * h, y + h, bz + oz + side * h, d.range(0.09, 0.17), 0.03, COATS.crystal);
@@ -65,6 +102,7 @@ function decorate(cave: CaveSystem, s: number, seed: number): Plan[] {
   }
   for (let i = 0; i < 14; i++) {
     const p = new Plan(s), a = d.next() * 6.28, q = r * Math.sqrt(d.next()) * 0.85, bx = x + Math.cos(a) * q, bz = z + Math.sin(a) * q, w = d.range(0.06, 0.15);
+    if (walked(bx, bz)) continue;
     if (i % 4 === 0) p.capsule(bx, y - 0.2, bz, bx, y + d.range(0.3, 0.8), bz, w * 1.2, 0.03, COATS.drip);
     else p.capsule(bx, y + r * 1.25, bz, bx, y + r * 1.25 - r * d.range(0.4, 0.75), bz, w * 1.6, 0.03, COATS.drip);
     plans.push(p);
@@ -155,12 +193,9 @@ function wall(wx: number, wy: number, wz: number, x: number, y: number, z: numbe
   // Cristal em manchas, que tomam a parede perto da camara.
   if (blue > 0) {
     const vein = value3(x / 0.8, y / 0.8, z / 0.8, salt + 2);
-    if (vein > 1 - 0.62 * blue) return mix > 0.86 ? T.crystalPale : mix > 0.7 ? T.crystalGlow : mix > 0.36 ? T.crystalBlue : T.crystalDeep;
+    const seam = Math.abs(vein - 0.55);
+    if (seam < 0.17 * blue + (lump - 0.5) * 0.06) return mix > 0.93 ? T.crystalPale : mix > 0.8 ? T.crystalGlow : mix > 0.42 ? T.crystalBlue : T.crystalDeep;
   }
-  // Lampiao: um cubo aceso na altura do ombro, um a cada tantos metros de parede.
-  const lx = Math.floor(x / 0.16), ly = Math.floor(y / 0.16), lz = Math.floor(z / 0.16);
-  if (height > 1.25 && height < 1.75 && hash3(lx, ly, lz, salt + 3) > 0.9965) return T.lamp;
-
   const moss = value3(x / 1.3, y / 1.3, z / 1.3, salt + 4);
   if (height > 1.5 ? moss > 0.36 : moss > 0.68 && height > 0.1) {
     if (moss > 0.74 && height > 1.3 && speck > 0.93) return T.mossGlow;
@@ -172,7 +207,8 @@ function wall(wx: number, wy: number, wz: number, x: number, y: number, z: numbe
 /** Ate onde cada coluna pode ser furada: nada por baixo de lago nem de construcao. */
 export function sealOf(near: Nearby, shore: number, x: number, z: number): number {
   let seal = Infinity;
-  if (shore < 1.6) for (const p of near.ponds) if (Math.hypot(p.x - x, p.z - z) < p.r * 2) seal = Math.min(seal, p.level - 2.4);
-  for (const s of near.sites) if (Math.hypot(s.x - x, s.z - z) < s.r + 1) seal = Math.min(seal, s.level - 4.5);
+  if (shore < 1.6) for (const p of near.ponds) if (Math.hypot(p.x - x, p.z - z) < p.r * 2) seal = Math.min(seal, p.level - POND_SEAL);
+  for (const g of near.streams) if (Math.hypot(g.ax - x, g.az - z) < 2.6) seal = Math.min(seal, g.level - STREAM_SEAL);
+  for (const s of near.sites) if (Math.hypot(s.x - x, s.z - z) < s.r + 1) seal = Math.min(seal, s.level - SITE_SEAL);
   return seal;
 }

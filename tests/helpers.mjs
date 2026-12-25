@@ -7,7 +7,10 @@ const root = resolve(import.meta.dirname, '..');
 
 export async function loadEngine(t, ...paths) {
   const server = await createServer({
-    root, configFile: false, appType: 'custom', logLevel: 'error',
+    root, configFile: false,
+    resolve: { alias: [
+      { find: /^@voxel\/engine\/(chunk-)?worker$/, replacement: `${root.replace(/\\/g, '/')}/engine/$1worker.ts` }
+    ] }, appType: 'custom', logLevel: 'error',
     server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true }
   });
   t.after(() => server.close());
