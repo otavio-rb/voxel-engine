@@ -11,27 +11,17 @@ const CHUNKS_PER_METER = VOXELS_PER_BLOCK / CHUNK;
 /**
  * Distancias de carregamento, em METROS.
  *
- * O orcamento e o atlas de bricks: cada coluna gasta um slot por brick MISTO que atravessa
- * (a casca da superficie e as paredes de caverna). Medido com a rocha enterrada ja coerente
- * por brick -- ver MicroTerrainGenerator.material --, uma coluna de chunk custa ~10 slots.
+ * Quem limita e a memoria, nao a GPU: o raio pula vazio de 32 em 32 voxels e custa quase o mesmo
+ * nos tres. Medido numa RX 9060 XT a 1920x1080, mesma semente (RAM do processo parado / andando):
  *
- * Medido, pior caso entre jogador na superficie e fundo na caverna:
+ *   20 m   18.000 chunks    796 / 1349 MB    VRAM do mundo 173 MB
+ *   30 m   38.000 chunks   1167 / 1867 MB    VRAM do mundo 402 MB   <- escolhido
+ *   40 m   69.000 chunks   1780 / 2180 MB    VRAM do mundo 687 MB
  *
- *   24 m de raio, 20 abaixo  ->  418.000 slots  204 MB
- *   22 m de raio, 18 abaixo  ->  299.000 slots  146 MB
- *   20 m de raio, 18 abaixo  ->  255.000 slots  125 MB   <- escolhido
- *   18 m de raio, 16 abaixo  ->  178.000 slots   87 MB
- *
- * contra os 300.000 de `brickAtlasSlots`, que deixa 18% de folga. Se estourar,
- * `brickMapStats().allocFailures` para de ser zero e aparecem manchas de pedra uniforme.
- *
- * O pior caso e DENTRO de caverna, nao na superficie: a 4 cm por voxel a parede de um tunel
- * tem tres vezes mais bricks mistos que a casca do terreno aberto.
- *
- * A troca que tornou isto possivel foi cair de 32 para 8 voxels por metro (ver config.ts):
- * o mesmo numero de chunks passou a cobrir quatro vezes mais mundo em metros.
+ * O atlas guarda um slot por brick MISTO (casca da superficie e parede de caverna). Se estourar,
+ * `brickMapStats().allocFailures` deixa de ser zero e aparecem manchas de pedra uniforme.
  */
-const VIEW_METERS = 20;
+const VIEW_METERS = 30;
 /** Para cima: quase so ceu, que nao custa desenhar mas custa carregar. */
 const VIEW_METERS_UP = 10;
 /** Para baixo: o que se quer enxergar de uma boca de caverna. */
@@ -110,10 +100,9 @@ runEngineWorker({
     chunkRenderer: CHUNK_RENDERER,
     greedyMeshing: GREEDY_MESHING,
 
-    // 200.000 bricks de 8^3 = ~102 MB de VRAM para os voxels do mundo inteiro, contra os
-    // 167.000 que a visao acima pede no pior caso. Para comparar: a versao por chunk pedia
-    // mais de 1 GB em texturas de 34^3 para cobrir menos mundo.
-    brickAtlasSlots: 300_000,
+    // A 20 m o pior caso medido, dentro de caverna, pediu 255.000 slots; a area cresce com o
+    // quadrado do raio, entao 30 m pedem ate ~575.000.
+    brickAtlasSlots: 700_000,
     // Cada unidade e um DDA de sombra a mais por pixel. 3 cobre o caso da cena de referencia
     // (lanterna + dois aglomerados de cristal visiveis ao mesmo tempo) sem passar disso.
     lightShadowBudget: 3,
