@@ -1,4 +1,4 @@
-import type { PerspectiveCamera, ShaderMaterial, WebGLRenderer } from 'three';
+import type { Color, PerspectiveCamera, ShaderMaterial, Vector3, WebGLRenderer } from 'three';
 import { AIR, blockRegistry } from '../blocks/BlockRegistry';
 import type { FrameProfiler } from '../core/FrameProfiler';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
@@ -67,6 +67,14 @@ export class RaymarchChunks implements ChunkRenderer {
   private publishQueueSorted = true;
   /** Chunks com `editedBricks`, na ordem em que foram editados. */
   private readonly editedChunks = new Set<LoadedChunk>();
+
+  /** Soma em `out` as luzes de bloco que chegam a um ponto. */
+  public addGlow(at: Vector3, out: Color): void {
+    const gain = this.pass.material.uniforms.uLightGain.value as number;
+    this.lightField.glowAt(at, out);
+    out.multiplyScalar(gain);
+    if (gain > 1) out.multiplyScalar(1 / (1 + 0.7 * Math.max(out.r, out.g, out.b)));
+  }
 
   /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
   public debugSteps = false;

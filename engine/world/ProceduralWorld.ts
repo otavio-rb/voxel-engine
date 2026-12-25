@@ -34,6 +34,9 @@ import { EntityManager } from '../entities/EntityManager';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
 import type { GpuTimer } from '../render/GpuTimer';
+import type { SurfaceUniforms } from '../render/surfaceLight';
+import { VoxelModels } from '../models/VoxelModels';
+import type { LightSample } from '../models/VoxelModelInstance';
 
 export type { SphereEditMode } from './WorldEditor';
 
@@ -169,6 +172,14 @@ function slotOf(cx: number, cy: number, cz: number): number {
   return ((cx & 1023) << 20) | ((cz & 1023) << 10) | (cy & 1023);
 }
 
+const LIGHT_DIR = new Vector3();
+
+/** Entorta uma direcao em ate `amount`. */
+function jitter(v: Vector3, amount: number): Vector3 {
+  const shake = () => (Math.random() - 0.5) * 2 * amount;
+  return v.set(v.x + shake(), v.y + shake(), v.z + shake()).normalize();
+}
+
 /** Payload of the `chunk:ready` event, fired the first time a chunk gets a mesh. */
 export interface ChunkReadyEvent {
   key: string;
@@ -234,6 +245,10 @@ export default class ProceduralWorld extends Group {
   private readonly blockEdgeMat:    LineBasicMaterial;
   private readonly entityManager: EntityManager;
   public activeDimension: DimensionDefinition;
+  /** Luz, nevoa e agua do mundo, por referencia, para qualquer material que queira combinar com ele. */
+  public readonly surfaceUniforms: SurfaceUniforms;
+  /** Objetos de mini voxels que se mexem. Ver `VoxelModels`. */
+  public readonly models: VoxelModels;
 
   public get daylight(): number {
     return this.sky.daylight;
@@ -384,6 +399,9 @@ export default class ProceduralWorld extends Group {
     this.sky = new Sky(this.voxelsPerBlock);
     this.sky.setDimension(this.activeDimension);
     this.add(this.sky);
+    this.surfaceUniforms = this.collectSurfaceUniforms();
+    this.models = new VoxelModels(this);
+    this.add(this.models);
 
     // ── Block outline: two-layer inset (shadow + main) ─────────────────────
     //  Shadow layer  (0.992) — slightly larger, dark-gray, low opacity
@@ -421,6 +439,70 @@ export default class ProceduralWorld extends Group {
     this.blockEdge.renderOrder = 2;
     this.blockEdge.visible = false;
     this.add(this.blockEdge);
+  }
+
+  private collectSurfaceUniforms(): SurfaceUniforms {
+    const terrain = this.opaqueMaterial.uniforms, march = this.raymarch?.pass.material.uniforms, dome = this.sky.domeUniforms;
+    const water = blockRegistry.getAll().find((block) => blockRegistry.isFluid(block.id));
+    const from = march ?? terrain;
+    return {
+      uSunDirection: from.uSunDirection, uSunColor: from.uSunColor, uAmbientColor: from.uAmbientColor,
+      uDaylight: from.uDaylight, uMinLight: from.uMinLight,
+      uFogNear: from.uFogNear, uFogFar: from.uFogFar, uSkyColor: from.uSkyColor,
+      // O terreno de malha some em `uSkyColor`; o de raymarch, na cor do domo.
+      uFogToSky: march?.uFogToSky ?? { value: 0 },
+      uSkyDay: dome.uDayColor, uSkyNight: dome.uNightColor, uSkyHorizon: dome.uHorizonColor, uSkySunHeight: dome.uSunHeight,
+      uWaterDensity: march?.uWaterDensity ?? { value: 1.3 / this.voxelsPerBlock },
+      uWaterTint: { value: new Color(water ? blockRegistry.getColor(water.id) : 0x3f76e4) }
+    };
+  }
+
+  /** De onde se ve o mundo. */
+  public get viewpoint(): Readonly<Vector3> {
+    return this.camera.position;
+  }
+
+  /**
+   * Leva entidades e modelos ate este quadro. `alpha` e quanto do proximo tick ja passou, de 0 a 1:
+   * a simulacao anda em passo fixo, e sem isso tudo que se mexe tremeria numa tela mais rapida.
+   */
+  public renderEntities(alpha: number, frameDeltaMs: number): void {
+    this.entityManager.render(this.isTimePaused ? 1 : alpha, this.isTimePaused ? 0 : frameDeltaMs);
+    this.models.update(this.camera, this.isTimePaused ? 0 : frameDeltaMs);
+  }
+
+  /**
+   * A luz que chega a um ponto: sol, ceu, luzes de bloco e agua por cima.
+   *
+   * O raio do sol sai um pouco torto a cada chamada, e a media de varias da a penumbra. Anda de dois
+   * em dois voxels: para uma folha perdida no caminho tanto faz.
+   */
+  public sampleLight(at: Vector3, out: LightSample): void {
+    const s = this.voxelsPerBlock, sun = LIGHT_DIR.copy(this.surfaceUniforms.uSunDirection.value as Vector3);
+    out.sun = sun.y > 0.02 && this.isOpen(at, jitter(sun, 0.06), 15 * s) ? 1 : 0;
+    const turn = Math.random() * Math.PI;
+    const a = this.isOpen(at, LIGHT_DIR.set(Math.cos(turn) * 0.7, 0.75, Math.sin(turn) * 0.7), 7 * s) ? 1 : 0;
+    const b = this.isOpen(at, LIGHT_DIR.set(-Math.cos(turn) * 0.7, 0.75, -Math.sin(turn) * 0.7), 7 * s) ? 1 : 0;
+    out.sky = a && b ? 1 : a || b ? 0.65 : 0.12;
+    out.glow.setRGB(0, 0, 0);
+    this.raymarch?.addGlow(at, out.glow);
+
+    out.waterY = -Infinity;
+    const x = Math.floor(at.x), z = Math.floor(at.z), y = Math.floor(at.y);
+    // Quem boia tem o meio fora d'agua: procura a superficie um pouco abaixo tambem.
+    for (let k = y - Math.ceil(0.35 * s); k <= y + 6 * s; k++) {
+      const wet = blockRegistry.isFluid(this.getBlock(x, k, z));
+      if (wet) out.waterY = k + 1;
+      else if (k >= y || out.waterY !== -Infinity) break;
+    }
+  }
+
+  private isOpen(from: Vector3, direction: Vector3, length: number): boolean {
+    const step = this.voxelsPerBlock > 4 ? 2 : 0.5;
+    for (let t = step * 1.5; t < length; t += step) {
+      if (this.isBlockSolid(Math.floor(from.x + direction.x * t), Math.floor(from.y + direction.y * t), Math.floor(from.z + direction.z * t))) return false;
+    }
+    return true;
   }
 
   public setChunkHeight(height: number): void {
@@ -1012,6 +1094,10 @@ export default class ProceduralWorld extends Group {
   isBlockSolid(bx: number, by: number, bz: number): boolean { 
       const b = this.getBlock(bx, by, bz);
       return b !== -1 && blockRegistry.isSolid(b);
+  }
+
+  isBlockFluid(bx: number, by: number, bz: number): boolean {
+    return blockRegistry.isFluid(this.getBlock(bx, by, bz));
   }
 
   /** True quando o chunk que contem esse voxel ja esta carregado. */

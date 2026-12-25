@@ -51,6 +51,25 @@ export { DimensionRegistry, dimensionRegistry } from './dimension/DimensionRegis
 export { Entity, type EntityDimensions } from './entities/Entity';
 export { EntityManager } from './entities/EntityManager';
 export { EntityRegistry, entityRegistry, type EntityFactory } from './entities/EntityRegistry';
+export { VoxelEntity, type VoxelEntityOptions, type EntityBehavior } from './entities/VoxelEntity';
+export {
+  WalkBehavior, FlyBehavior, SwimBehavior,
+  type WalkOptions, type FlyOptions, type SwimOptions
+} from './entities/behaviors';
+export {
+  EntitySpawner, onGround, inAir, inWater,
+  type EntitySpawnerOptions, type SpawnRule, type Habitat
+} from './entities/EntitySpawner';
+export { groundNear, fluidSurface, type TerrainWorld } from './entities/ground';
+
+export { VoxelSculpt } from './models/VoxelSculpt';
+export {
+  VoxelModel, VoxelPose,
+  type VoxelModelDefinition, type VoxelPart, type VoxelClip, type Vec3
+} from './models/VoxelModel';
+export { VoxelModelInstance, type PlayOptions, type LightSample } from './models/VoxelModelInstance';
+export { VoxelModels, type VoxelModelsOptions, type VoxelModelWorld } from './models/VoxelModels';
+export { SURFACE_LIGHT_GLSL, type SurfaceUniforms } from './render/surfaceLight';
 
 export {
   KinematicBody,
@@ -74,8 +93,11 @@ export {
   VoxelParticles,
   type ParticleOptions,
   type VoxelParticlesOptions,
+  type ParticleWorld,
+  type WindField,
   type Vec3Like
 } from './effects/VoxelParticles';
+export { BlockParticles, type BlockParticleRule, type BlockParticlesOptions } from './effects/BlockParticles';
 export { default as PlayerInteraction } from './player/PlayerInteraction';
 
 export { default as RNG } from './utils/rng';

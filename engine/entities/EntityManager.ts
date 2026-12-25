@@ -32,7 +32,12 @@ export class EntityManager {
     public update(deltaTime: number): void {
         for (const entity of this.entities) {
             entity.update(deltaTime);
+            if (entity.expired) this.remove(entity);
         }
+    }
+
+    public render(alpha: number, frameDeltaMs: number): void {
+        for (const entity of this.entities) entity.render(alpha, frameDeltaMs);
     }
 
     public clear(): void {

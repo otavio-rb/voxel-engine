@@ -1,4 +1,4 @@
-import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3 } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Color, type Vector3 } from 'three';
 import { BRICK, LIGHT_RADIUS_BLOCKS, clusterLights, type ClusterLight } from './brickFormat';
 
 /** Quantas luzes o shader considera por quadro. Cada uma custa um raio de sombra por pixel. */
@@ -199,6 +199,21 @@ export class EmissiveLightField {
 
     this.activeCount = picks.length;
     this.texture.needsUpdate = true;
+  }
+
+  /**
+   * Soma em `out` as luzes ativas que alcancam um ponto, como o shader as somaria numa face virada
+   * para elas. Sem raio de sombra: serve para iluminar um objeto pequeno, nao uma parede.
+   */
+  public glowAt(at: Vector3, out: Color): void {
+    const { data } = this;
+    for (let i = 0; i < this.activeCount; i++) {
+      const o = i * 8, reach = data[o + 3];
+      const distance = Math.hypot(data[o] - at.x, data[o + 1] - at.y, data[o + 2] - at.z);
+      if (distance >= reach) continue;
+      const k = (1 - distance / reach) ** 2 * data[o + 7] * 0.6;
+      out.r += data[o + 4] * k; out.g += data[o + 5] * k; out.b += data[o + 6] * k;
+    }
   }
 
   public dispose(): void {

@@ -554,6 +554,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
         player?.render(alpha * (1000 / targetTps), frameDeltaMs);
         interaction?.update(frameDeltaMs);
         ctx.emit<RenderEvent>('render', { alpha, frameDeltaMs });
+        profiler.measure('entidades', () => world.renderEntities(alpha, frameDeltaMs));
       }
       // O shadow map e desenhado antes da cena (o terreno amostra a matriz deste quadro) e
       // antes do applyViewEffects: o balanco de passo mexe a camera em Y, e o mapa seguia
