@@ -200,7 +200,15 @@ export class EngineContext extends EventEmitter {
    */
   public settleSpawn(): void {
     if (this.spawnSettleTicks <= 0 || !this.player) return;
-    this.spawnSettleTicks--;
+
+    // Spawn exato (`spawnPoint.exact`): o jogador espera nele ate a coluna carregar, em vez de
+    // cair no vazio e parar na primeira vizinha que chegar. O prazo so corre com ela carregada;
+    // se nele nao aparecer chao seco, vale a busca em volta.
+    const target = (this.world.activeDimension?.spawnPoint ?? this.spawnPoint) as BlockPosition & { exact?: boolean };
+    const loaded = !target.exact || this.world.isColumnLoaded(Math.round(target.x), Math.round(target.y), Math.round(target.z));
+    if (target.exact) this.player.teleport(target.x + 0.5, target.y, target.z + 0.5);
+    if (loaded) this.spawnSettleTicks--;
+    const rings = target.exact && this.spawnSettleTicks > 0 ? 0 : 10;
 
     const scale = this.player.voxelsPerBlock;
     // O teto da busca acompanha a faixa VERTICAL carregada em volta do jogador, nao um
@@ -210,7 +218,7 @@ export class EngineContext extends EventEmitter {
     const bottomY = Math.round(this.player.body.position.y - 80 * scale);
     const step = Math.max(1, Math.round(3 * scale));
 
-    for (let ring = 0; ring <= 10; ring++) {
+    for (let ring = 0; ring <= rings; ring++) {
       for (let dx = -ring; dx <= ring; dx++) {
         for (let dz = -ring; dz <= ring; dz++) {
           // So a casca do anel: o interior ja foi visto nos aneis anteriores.

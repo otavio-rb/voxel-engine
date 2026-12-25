@@ -9,7 +9,6 @@ import { eachCell } from './noise';
 import type { Plan } from './plan';
 import { PLAYER_BODY } from '../../config';
 
-
 export interface Spawn { x: number; y: number; z: number; yaw: number; pitch: number }
 
 /**

@@ -40,7 +40,7 @@ export class OrbitCameraPlugin implements EnginePlugin {
     player.flySpeed = 0.35 * s;
 
     // Nasce na margem de um lago, em chao livre, olhando para a agua.
-    Object.assign(ctx.spawnPoint, findSpawn(ctx.world.params.seed, s));
+    Object.assign(ctx.spawnPoint, findSpawn(ctx.world.params.seed, s), { exact: true });
     ctx.teleportToSpawn();
 
     /**
