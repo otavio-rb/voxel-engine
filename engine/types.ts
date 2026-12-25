@@ -172,6 +172,8 @@ export interface WorkerResponse {
   bricks?: PackedBricks;
   /** Idem: as luzes do chunk, ja agrupadas por brick. */
   lights?: ClusterLight[];
+  /** Idem: os feixes de capim. Ver `findBlades`. */
+  blades?: Uint32Array;
   /** Com `findSprings`: indices locais das nascentes, se houver. */
   springs?: number[];
 }

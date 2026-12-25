@@ -27,6 +27,7 @@ export {
   SURFACE_TYPE_ID,
   type BlockConfig,
   type BlockSurfaceType,
+  type BlockSway,
   type FluidBlockConfig,
   type FluidReactionRule,
   type MicrovoxelBuilderContext,
@@ -35,6 +36,7 @@ export {
 
 export { default as ProceduralWorld, type ProceduralWorldOptions, type ChunkReadyEvent, type SphereEditMode } from './world/ProceduralWorld';
 export { default as Sky } from './world/Sky';
+export { Wind, WIND_GLSL, type WindOptions, type WindVector } from './world/Wind';
 export type { WorldGenerator, ChunkContext } from './world/WorldGenerator';
 export { WorldGeneratorRegistry, worldGeneratorRegistry } from './world/WorldGeneratorRegistry';
 

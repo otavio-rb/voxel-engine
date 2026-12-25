@@ -25,6 +25,7 @@ import { RaymarchChunks } from './RaymarchChunks';
 import type { RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
 import { WorldEditor, type SphereEditMode } from './WorldEditor';
 import { VolumeFluids } from './VolumeFluids';
+import { Wind, type WindOptions } from './Wind';
 import FluidCellularAutomata from '../physics/FluidCellularAutomata';
 import { AIR, blockRegistry } from '../blocks/BlockRegistry';
 import { WorldParams, ChunkDataResult, WorkerResponse, WorldConfig } from '../types';
@@ -119,6 +120,8 @@ export interface ProceduralWorldOptions extends WorldConfig {
   lightShadowBudget?: number;
   /** So no raymarch: alcance da sombra do sol, luz de ceu, reflexo e transparencia da agua. */
   raymarchLook?: RaymarchLook;
+  /** Vento, parado por padrao: `{ strength: 3 }` liga. Muda depois por `world.wind.set`. */
+  wind?: WindOptions;
   /**
    * Se true (default), faz fusao de faces adjacentes coplanares na malha (Greedy Meshing).
    * Se false, emite quads individuais por face exposta (Naive Meshing).
@@ -195,6 +198,8 @@ export default class ProceduralWorld extends Group {
   private readonly editor: WorldEditor;
   /** Um dos dois existe, conforme `chunkRenderer`; `renderer` e o que estiver ligado. */
   private readonly raymarch: RaymarchChunks | null = null;
+  /** O vento do mundo, para desenho, som e particulas: `world.wind.at(x, z)`, em metros e m/s. */
+  public readonly wind: Wind;
   private readonly meshes: MeshChunks | null = null;
   private readonly renderer: ChunkRenderer;
   private readonly pendingChunks     = new Set<string>();
@@ -320,6 +325,7 @@ export default class ProceduralWorld extends Group {
       ...look, chunkRiseAnimation: config.chunkRiseAnimation ?? true
     });
 
+    this.wind = new Wind(config.wind);
     const raymarch = config.chunkRenderer === 'raymarch';
     this.store = new ChunkStore(this.chunkSize, raymarch, config.shareUniformChunks ?? true);
     const chunkReady = (key: string, data: ChunkDataResult) =>
@@ -337,10 +343,12 @@ export default class ProceduralWorld extends Group {
           levelsUp: Math.min(this.verticalRenderDistance, span),
           atlasSlots: config.brickAtlasSlots ?? 98_304,
           shadowBudget: config.lightShadowBudget,
-          look: config.raymarchLook
+          look: config.raymarchLook,
+          wind: this.wind
         }
       );
       this.add(this.raymarch.pass.mesh);
+      if (this.raymarch.blades) this.add(this.raymarch.blades.mesh);
       this.renderer = this.raymarch;
     } else {
       // Um passo de LOD so e valido se dividir o chunk: senao a reamostragem nao fecha.
@@ -796,6 +804,7 @@ export default class ProceduralWorld extends Group {
   }
 
   tick(delta: number = 16.6667): void {
+    this.wind.time = this.elapsedTime;
     this.raymarch?.updateFrame({
       sky: this.sky,
       terrain: this.opaqueMaterial.uniforms,
@@ -1243,6 +1252,11 @@ export default class ProceduralWorld extends Group {
   /** Called by Player when switching between debug/survival modes. */
   public setDebugMode(debug: boolean): void {
     this.meshes?.setDebugMode(debug);
+  }
+
+  /** So no raymarch: se as folhas se mexem com o vento. */
+  public setLeafSway(on: boolean): void {
+    if (this.raymarch) this.raymarch.pass.leafSway = on;
   }
 
   /** Separa o tempo de GPU do raymarch do resto da cena. */

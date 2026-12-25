@@ -9,6 +9,7 @@ export type ControlMode = 'auto' | 'touch' | 'keyboard';
 export type Resolution = 'auto' | 'low' | 'medium' | 'high';
 export type Distance = 'near' | 'medium' | 'far';
 export type Effects = 'low' | 'medium' | 'high';
+export type WindChoice = 'off' | 'breeze' | 'strong';
 
 export interface Settings {
   /** Perfil de celular: mundo menor, menos raios por pixel e menos workers. */
@@ -27,6 +28,7 @@ export interface Settings {
   deadzone: number;
   /** Altura do personagem, em metros. */
   playerHeight: number;
+  wind: WindChoice;
 }
 
 export const DEFAULT_PLAYER_HEIGHT = 1.1;
@@ -34,7 +36,7 @@ export const DEFAULT_PLAYER_HEIGHT = 1.1;
 const DEFAULTS: Settings = {
   phone: false, voxels: 0, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
   sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
-  playerHeight: DEFAULT_PLAYER_HEIGHT
+  playerHeight: DEFAULT_PLAYER_HEIGHT, wind: 'breeze'
 };
 /** Voxel de 8,3 cm: com 4 cm o mesmo alcance em metros custa oito vezes mais memoria. */
 export const PHONE_VOXELS = 12;
@@ -49,7 +51,8 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   invertY: [false, true],
   gestures: [true, false],
   deadzone: [0.08, 0.15, 0.25],
-  playerHeight: [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.55]
+  playerHeight: [0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.4, 1.55],
+  wind: ['breeze', 'strong', 'off']
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
@@ -102,6 +105,20 @@ export const PHONE_WORLD = {
   atlasSlots: { near: 60_000, medium: 100_000, far: 210_000 } satisfies Record<Distance, number>,
   lights: 1, sunShadow: 9, reflection: 8
 };
+
+/** O vento de cada escolha, em m/s. */
+export const WIND: Record<WindChoice, { direction: number; strength: number; gusts: number }> = {
+  off: { direction: 0.6, strength: 0, gusts: 0.6 },
+  breeze: { direction: 0.6, strength: 3, gusts: 0.7 },
+  strong: { direction: 0.6, strength: 6.5, gusts: 0.8 }
+};
+/**
+ * Laminas por voxel de capim. Com voxel de 8 cm cada um cobre quatro vezes mais chao. No celular a
+ * grama se mexe e a copa fica parada, que e a parte cara.
+ */
+export const FOLIAGE = SETTINGS.phone
+  ? { bladesPerRoot: 3, bladeWidth: 0.02, leafSway: false }
+  : { bladesPerRoot: SETTINGS.voxels === 12 ? 5 : 3, bladeWidth: 0.014, leafSway: true };
 
 /** Pixels por ponto da tela, e se a resolucao desce sozinha quando a imagem engasga. */
 export const PHONE_RESOLUTION: Record<Resolution, { pixelRatio: number; dynamic: boolean }> = {

@@ -313,6 +313,7 @@ class TinyGame implements ActionTarget {
         this.engine.send('tiny:resolution', SETTINGS.resolution);
       }
       if (key === 'playerHeight') this.engine.send('tiny:height', SETTINGS.playerHeight);
+      if (key === 'wind') this.engine.send('tiny:wind', SETTINGS.wind);
       if (key === 'effects') this.engine.send('tiny:effects', SETTINGS.effects);
     });
 

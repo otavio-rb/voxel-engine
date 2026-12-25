@@ -34,6 +34,7 @@ export interface LoadedChunk extends LightChunk {
   /** Raymarch: classificacao vinda do worker. Some ao publicar, e na primeira escrita. */
   bricks?: PackedBricks;
   clusterLights?: ClusterLight[];
+  blades?: Uint32Array;
   /** Raymarch: o chunk ja foi publicado no brickmap global (e precisa ser retirado no unload). */
   inBrickMap?: boolean;
   /** Passo de LOD da malha atual (1 = resolucao cheia); undefined enquanto nao houver malha. */
@@ -91,6 +92,7 @@ export class ChunkStore {
 
     chunk.bricks = response.bricks;
     chunk.clusterLights = response.lights;
+    chunk.blades = response.blades;
     if (response.compactBlocks) chunk.data.blocks = response.compactBlocks;
     if (response.dry) {
       chunk.data.waterLevels = this.sharedWaterZero;
@@ -226,6 +228,7 @@ export class ChunkStore {
     // Quem chama vai escrever: a classificacao que o worker mandou deixa de valer.
     chunk.bricks = undefined;
     chunk.clusterLights = undefined;
+    chunk.blades = undefined;
     if (id > MAX_COMPACT_ID && chunk.data.blocks instanceof Int8Array) {
       chunk.data.blocks = new Int16Array(chunk.data.blocks);
     }

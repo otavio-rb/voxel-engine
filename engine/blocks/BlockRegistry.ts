@@ -91,7 +91,25 @@ export interface BlockConfig {
   surfaceType?: BlockSurfaceType;
   /** Explicit surface roughness (0.03 to 1.0) for GGX specular lighting. */
   roughness?: number;
+  /**
+   * Planta que se mexe com o vento do mundo (`world.wind`). So no raymarch, e so no DESENHO: o
+   * voxel guardado, a colisao e a mira ficam onde estao.
+   *
+   *  'leaves'  folha de copa: os bricks que so tem folha balancam, e os que tem tronco ficam.
+   *  'blades'  capim: o voxel nao aparece como cubo. Uma coluna deles vira um feixe de laminas
+   *            finas com a altura dela, e o de baixo precisa de `bladeRoot`.
+   *  'plant'   planta pequena, desenhada como cubo; sai junto com o chao que a segura.
+   */
+  sway?: BlockSway;
+  /** Com `sway: 'blades'`: e o voxel de onde o feixe nasce. */
+  bladeRoot?: boolean;
 }
+
+export type BlockSway = 'leaves' | 'blades' | 'plant';
+export const SWAY_LEAVES = 1;
+export const SWAY_BLADES = 2;
+export const SWAY_PLANT = 3;
+const SWAY_ID: Record<BlockSway, number> = { leaves: SWAY_LEAVES, blades: SWAY_BLADES, plant: SWAY_PLANT };
 
 /** Capacidade da tabela indexada de propriedades de blocos (0..1023 cabem em Int16Array). */
 const BLOCK_TABLE_SIZE = 1024;
@@ -142,6 +160,7 @@ export class BlockRegistry {
   private readonly colorTable = new Uint32Array(BLOCK_TABLE_SIZE);
   private readonly surfaceTypeTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly viscosityTable = new Uint8Array(BLOCK_TABLE_SIZE);
+  private readonly swayTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly springEmitsTable = new Int16Array(BLOCK_TABLE_SIZE).fill(-1);
   private readonly meshBuilderTable: Array<MicrovoxelMeshBuilder | undefined> = new Array(BLOCK_TABLE_SIZE);
 
@@ -207,6 +226,7 @@ export class BlockRegistry {
     this.surfaceTypeTable[id] = SURFACE_TYPE_ID[surf] ?? 0;
     this.viscosityTable[id] = Math.max(1, b.fluidConfig?.viscosity ?? (b.fluid && !b.swimmable ? 3 : 1));
     this.springEmitsTable[id] = b.fluidConfig?.emitsFluidId ?? -1;
+    this.swayTable[id] = b.sway ? SWAY_ID[b.sway] : 0;
     this.meshBuilderTable[id] = b.meshBuilder;
   }
 
@@ -321,6 +341,11 @@ export class BlockRegistry {
     if (id < 0) return false;
     const block = this.blocks.get(id);
     return block ? !block.air && !block.fluid : false;
+  }
+
+  /** 0, ou `SWAY_LEAVES`, `SWAY_BLADES` e `SWAY_PLANT`. */
+  public getSway(id: number): number {
+    return id < 0 ? 0 : this.swayTable[id];
   }
 
   public getColor(id: number): number {

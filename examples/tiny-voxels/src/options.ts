@@ -1,11 +1,12 @@
 import { SETTINGS, choicesOf, saveSettings, type Settings } from './settings';
 
-type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone' | 'playerHeight';
+type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone' | 'playerHeight' | 'wind';
 
 /** `for`: em que aparelho a opcao aparece. `reload`: so vale depois de recarregar o mundo. */
 const ROWS: Array<{ key: Choice; name: string; text: Record<string, string> | ((value: unknown) => string); for: string; reload?: boolean }> = [
   { key: 'controls', name: 'Controles', for: 'keyboard touch pad', text: { auto: 'Automático', touch: 'Toque', keyboard: 'Teclado' } },
   { key: 'playerHeight', name: 'Altura do Personagem', for: 'keyboard touch pad', text: (m) => `${Number(m).toFixed(2).replace('.', ',')} m` },
+  { key: 'wind', name: 'Vento', for: 'keyboard touch pad', text: { off: 'Desligado', breeze: 'Brisa', strong: 'Forte' } },
   { key: 'sensitivity', name: 'Sensibilidade', for: 'touch pad', text: { 1: 'Mínima', 2: 'Baixa', 3: 'Média', 4: 'Alta', 5: 'Máxima' } },
   { key: 'gestures', name: 'Tocar na Tela', for: 'touch', text: { true: 'Constrói e Quebra', false: 'Só Olha' } },
   { key: 'invertY', name: 'Eixo Y', for: 'touch pad', text: { false: 'Normal', true: 'Invertido' } },

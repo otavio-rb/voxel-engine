@@ -4,14 +4,19 @@ import type { FrameProfiler } from '../core/FrameProfiler';
 import { EmissiveLightField } from '../render/brickmap/EmissiveLightField';
 import { GlobalBrickMap } from '../render/brickmap/GlobalBrickMap';
 import { GlobalRaymarchPass, type RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
-import { BRICK, MAX_ATLAS_ID } from '../render/brickmap/brickFormat';
+import { BladeField } from '../render/brickmap/BladeField';
+import { BRICK, MAX_ATLAS_ID, MAX_BLADE_CHUNK, findBlades } from '../render/brickmap/brickFormat';
 import type { ChunkDataResult } from '../types';
 import type { ChunkRenderer } from './ChunkRenderer';
 import type { ChunkStore, LoadedChunk } from './ChunkStore';
 import type Sky from './Sky';
+import type { Wind } from './Wind';
 
 /** Teto por tick da copia de chunks novos para as texturas do brickmap. */
 const PUBLISH_BUDGET_MS = 2.5;
+
+/** Quantos feixes de capim por metro quadrado do alcance cabem na placa, em media. */
+const BLADES_PER_SQUARE = 260;
 
 /** Teto por tick do envio de bricks editados. Uma explosao grande chega em alguns quadros. */
 const EDIT_BUDGET_MS = 1.5;
@@ -28,6 +33,7 @@ export interface RaymarchChunksOptions {
   atlasSlots: number;
   shadowBudget?: number;
   look?: RaymarchLook;
+  wind?: Wind;
 }
 
 export interface RaymarchHost {
@@ -56,6 +62,8 @@ export class RaymarchChunks implements ChunkRenderer {
   public readonly brickMap: GlobalBrickMap;
   private readonly lightField: EmissiveLightField;
   public readonly pass: GlobalRaymarchPass;
+  /** So em mundo que tem bloco com `sway: 'blades'`. */
+  public readonly blades: BladeField | null = null;
   /**
    * Chunks carregados que ainda nao foram copiados para as texturas.
    *
@@ -109,8 +117,19 @@ export class RaymarchChunks implements ChunkRenderer {
       voxelEdge: options.voxelEdge,
       voxelEdgeFadeBlocks: options.voxelEdgeFadeBlocks,
       shadowBudget: options.shadowBudget,
-      look: options.look
+      look: options.look,
+      wind: options.wind
     });
+
+    const perRoot = options.look?.bladesPerRoot ?? 2;
+    if (perRoot > 0 && blockRegistry.getAll().some((block) => block.sway === 'blades')) {
+      if (this.chunkSize > MAX_BLADE_CHUNK) throw new Error(`capim em laminas pede chunk de ate ${MAX_BLADE_CHUNK} voxels`);
+      const side = (2 * options.renderDistance + 1) * this.chunkSize / options.voxelsPerBlock;
+      this.blades = new BladeField(this.pass, {
+        chunkSize: this.chunkSize, voxelsPerBlock: options.voxelsPerBlock, perRoot,
+        width: options.look?.bladeWidth ?? 0.012, capacity: side * side * BLADES_PER_SQUARE
+      });
+    }
   }
 
   public chunkArrived(chunk: LoadedChunk): void {
@@ -184,6 +203,7 @@ export class RaymarchChunks implements ChunkRenderer {
           if (performance.now() - start >= budgetMs) break;
         }
         this.lightField.updateBricks(chunk.key, startX, startY, startZ, blocks, this.chunkSize, sent);
+        this.blades?.setChunk(chunk.key, startX, startY, startZ, findBlades(blocks, this.chunkSize));
         if (bricks.size === 0) this.editedChunks.delete(chunk);
       }
       if (performance.now() - start >= budgetMs) return;
@@ -210,9 +230,10 @@ export class RaymarchChunks implements ChunkRenderer {
     chunk.publishQueued = false;
     chunk.editedBricks = undefined;
     this.editedChunks.delete(chunk);
-    const { bricks, clusterLights: lights } = chunk;
+    const { bricks, clusterLights: lights, blades } = chunk;
     chunk.bricks = undefined;
     chunk.clusterLights = undefined;
+    chunk.blades = undefined;
 
     const { startX, startY, startZ, blocks } = chunk.data;
 
@@ -220,6 +241,7 @@ export class RaymarchChunks implements ChunkRenderer {
       if (chunk.inBrickMap) {
         brickMap.removeChunk(chunk.key, startX, startY, startZ);
         this.lightField.removeChunk(chunk.key);
+        this.blades?.removeChunk(chunk.key);
         chunk.inBrickMap = false;
       }
       return;
@@ -229,10 +251,12 @@ export class RaymarchChunks implements ChunkRenderer {
       // Solido uniforme: nenhum voxel exposto, logo nenhuma luz.
       brickMap.uploadUniformChunk(chunk.key, startX, startY, startZ, blocks[0]);
       this.lightField.removeChunk(chunk.key);
+      this.blades?.removeChunk(chunk.key);
     } else {
       brickMap.uploadChunk(chunk.key, startX, startY, startZ, blocks, bricks);
       if (bricks) this.lightField.setChunk(chunk.key, lights);
       else this.lightField.scanChunk(chunk.key, startX, startY, startZ, blocks, this.chunkSize);
+      this.blades?.setChunk(chunk.key, startX, startY, startZ, bricks ? blades : findBlades(blocks, this.chunkSize));
     }
     chunk.inBrickMap = true;
 
@@ -282,6 +306,7 @@ export class RaymarchChunks implements ChunkRenderer {
     const { startX, startY, startZ } = chunk.data;
     this.brickMap.removeChunk(chunk.key, startX, startY, startZ);
     this.lightField.removeChunk(chunk.key);
+    this.blades?.removeChunk(chunk.key);
     chunk.inBrickMap = false;
   }
 
@@ -363,12 +388,14 @@ export class RaymarchChunks implements ChunkRenderer {
     if (this.brickMap.isAttached) return;
 
     this.brickMap.attach(renderer);
+    this.blades?.attach(renderer);
     this.brickMap.assertWindowCoversView(view.xz, view.down, view.up);
   }
 
   /** As texturas morreram com o contexto WebGL: cria outras e poe todo chunk carregado na fila. */
   public restore(renderer: WebGLRenderer): void {
     this.brickMap.restore(renderer);
+    this.blades?.restore(renderer);
     for (const chunk of this.store.loaded.values()) {
       chunk.inBrickMap = false;
       this.queuePublish(chunk);
@@ -385,7 +412,7 @@ export class RaymarchChunks implements ChunkRenderer {
       totalSlots: this.brickMap.totalSlots,
       peakSlotsUsed: this.brickMap.peakSlotsUsed,
       allocFailures: this.brickMap.allocFailures,
-      gpuBytes: this.brickMap.byteLength,
+      gpuBytes: this.brickMap.byteLength + (this.blades?.byteLength ?? 0),
       activeLights: this.lightField.activeCount ?? 0
     };
   }

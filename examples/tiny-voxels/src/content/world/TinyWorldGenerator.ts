@@ -1,7 +1,7 @@
 import type { ChunkContext, WorldGenerator } from '@voxel/engine/chunk-worker';
 import { TinyBlockType } from '../blocks';
 import { TONE as T } from './palette';
-import { CellCache, Dice, eachCell, hash2, hash3, value2 } from './noise';
+import { CellCache, Dice, eachCell, hash2, hash3, smoothstep, value2 } from './noise';
 import { WorldShape, type Column, type Pond } from './shape';
 import { Plan, type Canvas } from './plan';
 import { TREE_CELL, TREE_REACH, growTree, treeChance } from './trees';
@@ -192,8 +192,8 @@ export class TinyWorldGenerator implements WorldGenerator {
       if (blade < 0) { if (base >= 0) put(blocks, (base * size + z) * size + x, -blade); continue; }
       const gold = hash2(wx >> 4, wz >> 4, salt + 21) < col.biome.garden * 0.45;
       for (let y = Math.max(0, base); y < Math.min(size, base + blade); y++) {
-        const t = (y - base) / blade;
-        put(blocks, (y * size + z) * size + x, t < 0.35 ? T.bladeDark : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
+        // A raiz e sempre `bladeDark`, e a ponta da o tom do feixe: ver `findBlades` na engine.
+        put(blocks, (y * size + z) * size + x, y === base ? T.bladeDark : y < base + blade - 1 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
       }
     }
     for (const p of tile.sprouts) for (const [dx, dy, dz, id] of p.specks) {
@@ -214,13 +214,34 @@ const isGround = (id: number) => GROUND.has(id);
 /** Altura do capim na coluna, em voxels; negativo e uma folha caida (o id trocado de sinal). */
 export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
   if (c.path > 0.35 || c.water > -Infinity) return 0;
-  const x = wx / s, z = wz / s, b = c.biome, v = hash2(wx, wz, salt + 20);
+  const b = c.biome, v = hash2(wx, wz, salt + 20);
   if (v > 1 - 0.05 * b.garden - 0.012 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
-  const field = value2(x / 3.2, z / 3.2, salt + 23), tuft = value2(x / 0.2, z / 0.2, salt + 24);
-  const lush = (b.garden * 0.8 + b.forest * 0.55 + b.meadow + b.rocky * 0.3) * (0.25 + 1.2 * field) * (1 - c.path);
-  if (v > 0.42 * lush * (tuft > 0.45 ? 1 : 0.12)) return 0;
-  const tall = 0.05 + 0.75 * Math.max(0, field - 0.2) * tuft * (0.15 + hash2(wx, wz, salt + 25) ** 2);
-  return Math.max(1, Math.round(tall * s * 1.25));
+  const x = (wx + 0.5) / s, z = (wz + 0.5) / s;
+  // Manchas de alguns metros, com clareiras entre elas; a borda do caminho rareia sozinha.
+  const field = value2(x / 3.4, z / 3.4, salt + 23) * 0.7 + value2(x / 1.1, z / 1.1, salt + 26) * 0.3;
+  const lush = (b.garden * 0.85 + b.forest * 0.7 + b.meadow + b.rocky * 0.35) * smoothstep(0.2, 0.62, field) * (1 - c.path / 0.35);
+  if (lush < 0.03) return 0;
+  const tall = tuftAt(x, z, lush, salt);
+  // Por metro quadrado, nao por voxel: com voxel de 8 cm ha um quarto das colunas.
+  const thin = (s / 25) ** 2;
+  if (tall > 0) return v < 0.75 / Math.sqrt(thin) ? Math.max(1, Math.round(tall * (0.78 + 0.3 * hash2(wx, wz, salt + 25)) * s)) : 0;
+  return v < Math.min(0.8, (0.16 * lush) / thin) ? Math.max(1, Math.round(0.055 * (0.6 + v * 3) * s)) : 0;
+}
+
+const TUFT_CELL = 0.24;
+
+/** Altura, em metros, do tufo que cobre o ponto, ou 0. Um tufo e alto no meio e abre nas bordas. */
+function tuftAt(x: number, z: number, lush: number, salt: number): number {
+  const cx = Math.floor(x / TUFT_CELL), cz = Math.floor(z / TUFT_CELL);
+  let best = 0;
+  for (let i = cx - 1; i <= cx + 1; i++) for (let k = cz - 1; k <= cz + 1; k++) {
+    const roll = hash2(i, k, salt + 27);
+    if (roll > lush * 0.62) continue;
+    const size = hash2(i, k, salt + 28), r = 0.05 + 0.08 * size;
+    const d = Math.hypot((i + hash2(i, k, salt + 29)) * TUFT_CELL - x, (k + hash2(k, i, salt + 29)) * TUFT_CELL - z) / r;
+    if (d < 1) best = Math.max(best, (0.1 + 0.24 * size * (0.35 + 0.65 * lush)) * (1 - 0.45 * d * d));
+  }
+  return best;
 }
 
 /** Tom do chao a `d` voxels do topo da coluna. */

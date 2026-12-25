@@ -2,7 +2,7 @@ import { runEngineWorker } from '@voxel/engine/worker';
 import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
 import { CHUNK_RENDERER, DEFAULT_HOTBAR, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
-import { PHONE_WORLD, SETTINGS, workerName } from '../settings';
+import { FOLIAGE, PHONE_WORLD, SETTINGS, WIND, workerName } from '../settings';
 
 /** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
 const CHUNK = 32;
@@ -120,8 +120,10 @@ runEngineWorker({
       waterReflectionBlocks: SETTINGS.phone ? PHONE_WORLD.reflection : 26,
       // Lago raso: o fundo aparece na margem e some no meio.
       waterDensity: 0.55,
-      lightGain: 4.5
+      lightGain: 4.5,
+      ...FOLIAGE
     },
+    wind: WIND[SETTINGS.wind],
 
     // Volume conservado, simulado fora da thread que desenha. `/fluid ca` volta ao automato antigo.
     fluidSimulation: 'volume',

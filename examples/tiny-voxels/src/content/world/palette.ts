@@ -54,6 +54,8 @@ export const TONE = Object.fromEntries(
 ) as Record<Tone, number>;
 
 const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap)/;
+const LEAF = /^(leaf|pine|petal)/;
+const PLANT = /^(flower|stem|fern|reed|litter|cap)/;
 const EARTH = /^(soil|path|bark|plank|sand)/;
 
 export function registerWorldPalette(): void {
@@ -63,6 +65,9 @@ export function registerWorldPalette(): void {
       if (id > 127) throw new Error(`paleta do mundo passou de 127 ids em ${name}`);
       blockRegistry.register({
         id, name: `world:${name}`, color, luminance, solid, opaque: solid,
+        // O vento mexe a copa; o capim deixa de ser cubo e vira lamina. Ver `sway` no registro.
+        sway: name.startsWith('blade') ? 'blades' : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
+        bladeRoot: name === 'bladeDark',
         surfaceType: FOLIAGE.test(name) ? 'foliage' : EARTH.test(name) ? 'default' : 'stone'
       });
     }

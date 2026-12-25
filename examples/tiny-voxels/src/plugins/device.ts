@@ -1,5 +1,5 @@
 import { DynamicResolution, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
-import { PHONE_DYNAMIC, PHONE_RESOLUTION, SETTINGS, type Effects, type Resolution } from '../settings';
+import { PHONE_DYNAMIC, PHONE_RESOLUTION, SETTINGS, WIND, type Effects, type Resolution, type WindChoice } from '../settings';
 import type { HealthMessage } from '../types';
 
 /** Qualidade que a pagina troca com o jogo aberto, e os numeros que o painel mostra. */
@@ -19,6 +19,7 @@ export class DevicePlugin implements EnginePlugin {
     }
     ctx.onMessage<Resolution>('tiny:resolution', resolution);
     ctx.onMessage<Effects>('tiny:effects', effects);
+    ctx.onMessage<WindChoice>('tiny:wind', (choice) => { if (WIND[choice]) ctx.world.wind.set(WIND[choice]); });
 
     const frames: number[] = [];
     let elapsed = 0, glErrors = 0;
