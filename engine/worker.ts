@@ -100,6 +100,14 @@ export {
   type Vec3Like
 } from './effects/VoxelParticles';
 export { BlockParticles, type BlockParticleRule, type BlockParticlesOptions } from './effects/BlockParticles';
+export {
+  SoundStage,
+  type PlayOptions as SoundPlayOptions,
+  type SoundBed,
+  type SoundEmitter
+} from './audio/SoundStage';
+export { FallingWater, type FallingWaterOptions, type WaterSource } from './audio/FallingWater';
+export { occlusion, openness } from './audio/acoustics';
 export { default as PlayerInteraction } from './player/PlayerInteraction';
 
 export { default as RNG } from './utils/rng';

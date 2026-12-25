@@ -114,11 +114,15 @@ test('menus: o foco vai para o vizinho da mesma linha antes do mais perto em dia
 });
 
 test('escolhas: o celular nasce com voxel de 8 cm, e lixo guardado nao quebra nada', async (t) => {
-  const [{ parseSettings }] = await loadEngine(t, '/examples/tiny-voxels/src/settings.ts');
+  const [{ parseSettings, voxelsFromAddress, DESKTOP_VOXELS }] = await loadEngine(t, '/examples/tiny-voxels/src/settings.ts');
   assert.equal(parseSettings(null, true).voxels, 12);
   assert.equal(parseSettings('{"voxels":25}', true).voxels, 25);
   assert.equal(parseSettings('{"voxels":0}', true).voxels, 12);
-  assert.equal(parseSettings('{"voxels":12}', false).voxels, 0);
+  assert.equal(parseSettings(null, false).voxels, DESKTOP_VOXELS);
+  assert.equal(parseSettings('{"voxels":25}', false).voxels, 25);
+  assert.equal(voxelsFromAddress('?voxel=4'), 25);
+  assert.equal(voxelsFromAddress('?voxel=8'), 12);
+  for (const none of ['', '?voxel=', '?voxel=5']) assert.equal(voxelsFromAddress(none), null);
   for (const bad of ['', '{', 'null', '[]', '{"sensitivity":99,"distance":"lua"}']) {
     const s = parseSettings(bad, false);
     assert.equal(s.sensitivity, 3);

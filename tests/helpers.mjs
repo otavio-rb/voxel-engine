@@ -9,7 +9,8 @@ export async function loadEngine(t, ...paths) {
   const server = await createServer({
     root, configFile: false,
     resolve: { alias: [
-      { find: /^@voxel\/engine\/(chunk-)?worker$/, replacement: `${root.replace(/\\/g, '/')}/engine/$1worker.ts` }
+      { find: /^@voxel\/engine\/(chunk-)?worker$/, replacement: `${root.replace(/\\/g, '/')}/engine/$1worker.ts` },
+      { find: /^@voxel\/engine$/, replacement: `${root.replace(/\\/g, '/')}/engine/index.ts` }
     ] }, appType: 'custom', logLevel: 'error',
     server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true }
   });

@@ -35,6 +35,8 @@ export interface EntitySpawnerOptions {
  */
 export class EntitySpawner {
   public enabled = true;
+  /** Fracao da populacao de cada regra a manter; ao menos um de cada. */
+  public share = 1;
   private readonly rules: Array<{ rule: SpawnRule; alive: Set<Entity> }> = [];
   private readonly near: number;
   private readonly far: number;
@@ -101,10 +103,14 @@ export class EntitySpawner {
     // Uma regra por vez, em rodizio: a procura de lugar e o que custa.
     for (let i = 0; i < this.rules.length; i++) {
       const slot = this.rules[this.turn++ % this.rules.length];
-      if (slot.alive.size >= slot.rule.max) continue;
+      if (slot.alive.size >= this.most(slot.rule)) continue;
       this.trySpawn(slot, view, m);
       return;
     }
+  }
+
+  private most(rule: SpawnRule): number {
+    return Math.max(1, Math.round(rule.max * this.share));
   }
 
   private trySpawn({ rule, alive }: { rule: SpawnRule; alive: Set<Entity> }, view: Vector3, m: number): void {
@@ -118,7 +124,7 @@ export class EntitySpawner {
       const spot = rule.habitat(this.world, view.x + dx * r * m, view.y, view.z + dz * r * m);
       if (!spot) continue;
 
-      const [least, most] = rule.group ?? [1, 1], count = Math.min(rule.max - alive.size, least + Math.floor(Math.random() * (most - least + 1)));
+      const [least, most] = rule.group ?? [1, 1], count = Math.min(this.most(rule) - alive.size, least + Math.floor(Math.random() * (most - least + 1)));
       const group: VoxelEntity[] = [];
       for (let k = 0; k < count; k++) {
         const at = k === 0 ? spot : rule.habitat(this.world, spot.x + (Math.random() - 0.5) * 3 * m, spot.y, spot.z + (Math.random() - 0.5) * 3 * m);

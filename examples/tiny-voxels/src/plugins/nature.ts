@@ -1,8 +1,25 @@
-import { BlockParticles, EntitySpawner, entityRegistry, raycastVoxel, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
+import { BlockParticles, EntitySpawner, VoxelEntity, entityRegistry, raycastVoxel, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
 import { Vector3 } from 'three';
+import { breeze } from './ambience';
+import { SPECIES, songOf, type Species } from '../species';
 import { CREATURE_NAMES, registerCreatures, wildlife } from '../content/creatures';
 import { leafRules } from '../content/leaves';
-import { SETTINGS } from '../settings';
+import { SETTINGS, type Animals } from '../settings';
+
+/** O canto de cada passarinho, pelo modelo dele. Os que nao estao aqui ficam calados. */
+const SONGS: Record<string, Species> = { sabia: 'thrush', canario: 'warbler', sanhaco: 'chickadee', 'tie-sangue': 'chickadee' };
+const singing = new Map<unknown, Species>();
+let birds: () => VoxelEntity[] = () => [];
+
+/** Um passarinho de verdade para cantar: a propria posicao dele, que anda com ele. `null` se nao ha nenhum. */
+export function songPerch(): Vector3 | null {
+  const near = birds(), bird = near[Math.floor(Math.random() * near.length)];
+  if (!bird) return null;
+  singing.clear();
+  for (const b of near) singing.set(b.position, SONGS[b.visual.model.id]);
+  return bird.position;
+}
+export const songOfBird = (at: unknown): string => songOf(singing.get(at) ?? SPECIES[0]);
 
 /** Os bichos em volta do jogador e as folhas que caem das copas. */
 export class NaturePlugin implements EnginePlugin {
@@ -11,12 +28,27 @@ export class NaturePlugin implements EnginePlugin {
   public setup(ctx: EngineContext): void {
     const { world, particles } = ctx, m = ctx.voxelsPerBlock, phone = SETTINGS.phone;
     registerCreatures();
-    const spawner = new EntitySpawner(world, entityRegistry, ctx.camera, { distance: [5, phone ? 20 : 26] }).add(...wildlife(phone ? 0.5 : 1));
+    const spawner = new EntitySpawner(world, entityRegistry, ctx.camera, { distance: [5, phone ? 20 : 26] }).add(...wildlife());
+    // No celular, metade: cada bicho pensa e e iluminado na CPU.
+    const animals = (choice: Animals) => {
+      const share = (choice === 'few' ? 0.4 : 1) * (phone ? 0.5 : 1);
+      if (choice === 'off' || share < spawner.share) spawner.clear();
+      spawner.share = share;
+      spawner.enabled = choice !== 'off';
+    };
+    animals(SETTINGS.animals);
+    ctx.onMessage<Animals>('tiny:animals', animals);
+    birds = () => world.getEntityManager().getEntities().filter((e): e is VoxelEntity => e instanceof VoxelEntity && !e.expired && e.visual.model.id in SONGS);
 
     const leaves = new BlockParticles(world, particles, { radius: 13, height: [-1, 11], samplesPerSecond: (phone ? 700 : 2000) * m });
     for (const rule of leafRules(m)) leaves.add(rule);
-    // Brisa constante, em metros por segundo. Quem tiver um vento de verdade troca so esta funcao.
-    particles.wind = (_x, _z, _time, out) => { out.x = 0.45; out.z = 0.2; };
+    leaves.enabled = SETTINGS.leaves;
+    ctx.onMessage<boolean>('tiny:leaves', (on) => { leaves.enabled = on === true; });
+    // A brisa que se ouve e a que leva as folhas; elas pegam so uma parte dela.
+    particles.wind = (x, z, time, out) => {
+      const w = breeze(x / m, z / m, time);
+      out.x = w.x * 0.25; out.z = w.z * 0.25;
+    };
 
     ctx.on<{ deltaMs: number }>('fixedUpdate', ({ deltaMs }) => {
       spawner.update(deltaMs);

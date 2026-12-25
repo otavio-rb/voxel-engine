@@ -1,23 +1,24 @@
 # Tiny Voxels
 
-Mundo procedural infinito em voxels de **4 cm** (25 por metro) — mais fino que os 10 cm do
-Teardown. Todo o relevo e feito desses voxels, nao uma casca fina sobre blocos grandes.
+Mundo procedural infinito em voxels de **8 cm** (12 por metro) ou de **4 cm** (25 por metro), mais
+finos que os 10 cm do Teardown. Todo o relevo e feito desses voxels, nao uma casca fina sobre blocos grandes.
 
 O mundo e desenhado por **raymarch sobre um brickmap global**: zero malhas, um draw call para
 tudo o que se ve. Ver `engine/render/brickmap/`.
 
 ## A convencao de escala
 
-**1 metro = 1 bloco = 25 voxels.** O personagem tem 1,8 m, e portas, escadas e tuneis sao feitos
+**1 metro = 1 bloco = 12 ou 25 voxels.** O personagem tem 1,10 m, e portas, escadas e tuneis sao feitos
 para ele. Arvores vao de 4 a 12 m; o chao ondula entre 55 e 80 m de altitude.
 
-**A distancia de visao custa VOXELS, nao metros.** `VOXELS_PER_BLOCK` em `src/config.ts` e o unico
-lugar a mexer, e a variavel `VITE_VOXELS_PER_METER` troca o valor sem editar nada:
+**A distancia de visao custa VOXELS, nao metros.** Quem joga troca o tamanho na pausa, ou no endereco
+com `?voxel=4` e `?voxel=8`. O padrao de quem nunca escolheu e `DESKTOP_VOXELS`, em `src/settings.ts`;
+a variavel `VITE_VOXELS_PER_METER` o troca sem editar nada:
 
 | resolucao | alcance |
 | --- | --- |
-| **25 voxels/m (4 cm)** | **30 m** |
-| 12 voxels/m (8,3 cm) | 62 m |
+| **12 voxels/m (8,3 cm)** | **62 m** |
+| 25 voxels/m (4 cm) | 30 m |
 
 **O voxel nao e unidade de interacao.** Nenhuma ferramenta remove um voxel so: tudo opera em
 esfera, via `editSphere` da engine.
@@ -136,6 +137,23 @@ ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 
 `tests/tiny-world.test.mjs` cobra as tres, e tambem que se possa entrar andando nas cavernas.
 
+## Som
+
+Vento, folhas, agua e passaros, gerados por codigo em `src/sounds.ts`: nao ha arquivo de audio nem
+licenca envolvida. O recurso e da engine (`engine/audio/`) e serve para qualquer jogo:
+
+| parte | onde roda | o que faz |
+| --- | --- | --- |
+| `ctx.sound` (`SoundStage`) | engine worker | `play`, `set`, `stop` e `setBed`; mede a parede entre a fonte e o ouvido |
+| `FallingWater` | engine worker | acha a agua que cai: a que tem ar do lado. Serve para a gerada e para a derramada |
+| `SpatialAudio` | pagina | toca em volta do jogador: distancia, direcao, abafamento e eco de caverna |
+| `synth` | qualquer uma | ruido, filtros e notas para criar sons |
+
+`src/plugins/ambience.ts` decide o que soa: a agua mais perto, o vento em rajadas e os passaros, que
+cantam das copas de dia. O plugin aceita outro vento (`wind`) e outros poleiros (`perch`), e um
+passaro de verdade pode cantar com `ctx.sound.play(songOf('thrush'), posicao)`. O volume fica na
+pausa. O navegador so libera som depois do primeiro toque, clique ou tecla.
+
 ## Rodando
 
 ```bash
@@ -166,7 +184,8 @@ e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 ```
 src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
-  plugins/      escultor (pincel de cavar e construir), jogador e fluidos
+  plugins/      escultor (pincel de cavar e construir), jogador, fluidos e som ambiente
+  sounds.ts     os sons, gerados por codigo
   main.ts       menu, atalhos e a interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele)
   workers/      entradas do engine worker, do chunk worker e do worker de fluido
 ```

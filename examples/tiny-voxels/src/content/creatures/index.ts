@@ -113,17 +113,16 @@ export function registerCreatures(): void {
   }
 }
 
-/** Quem vive em volta do jogador. `share` encolhe a populacao no celular. */
-export function wildlife(share = 1): SpawnRule[] {
-  const n = (count: number) => Math.max(1, Math.round(count * share));
+/** Quem vive em volta do jogador. Ver `EntitySpawner.share` para ter menos. */
+export function wildlife(): SpawnRule[] {
   return [
-    { type: 'passaro', max: n(14), group: [2, 5], habitat: inAir(2, 5) },
-    { type: 'borboleta', max: n(12), group: [2, 3], habitat: onGround(MEADOW) },
-    { type: 'coelho', max: n(6), group: [1, 3], habitat: onGround(MEADOW) },
-    { type: 'cervo', max: n(4), group: [2, 3], habitat: onGround(MEADOW, 10, 1.6) },
-    { type: 'pato', max: n(4), group: [2, 3], habitat: inWater(0.2, true) },
-    { type: 'peixe', max: n(8), group: [3, 5], habitat: inWater(0.35) },
-    { type: 'arara', max: n(3), group: [2, 2], habitat: inAir(5, 9) },
-    { type: 'raposa', max: n(1), habitat: onGround(MEADOW) }
+    { type: 'passaro', max: 14, group: [2, 5], habitat: inAir(2, 5) },
+    { type: 'borboleta', max: 12, group: [2, 3], habitat: onGround(MEADOW) },
+    { type: 'coelho', max: 6, group: [1, 3], habitat: onGround(MEADOW) },
+    { type: 'cervo', max: 4, group: [2, 3], habitat: onGround(MEADOW, 10, 1.6) },
+    { type: 'pato', max: 4, group: [2, 3], habitat: inWater(0.2, true) },
+    { type: 'peixe', max: 8, group: [3, 5], habitat: inWater(0.35) },
+    { type: 'arara', max: 3, group: [2, 2], habitat: inAir(5, 9) },
+    { type: 'raposa', max: 1, habitat: onGround(MEADOW) }
   ];
 }
