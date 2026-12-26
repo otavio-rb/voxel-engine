@@ -153,3 +153,16 @@ test('SoundStage: junta o estado, mede a parede e fica mudo sem uso', async (t) 
   stage.update(100);
   assert.deepEqual(sent.pop()[1].emitters.map((e) => e.id), ['b']);
 });
+
+test('volume da agua: dividir a queda em pedacos nao a deixa mais alta, e uma sozinha nao muda', async (t) => {
+  const [{ balanceWater }] = await loadEngine(t, '/examples/tiny-voxels/src/plugins/ambience.ts');
+  const loud = (voices) => Math.hypot(...balanceWater(voices).map((w) => w.gain));
+  const part = (sound, gain, distance = 1) => ({ sound, gain, distance });
+  assert.equal(balanceWater([part('waterfall', 0.7)])[0].gain, 0.7);
+  for (const [sound, cap] of [['waterfall', 1], ['brook', 0.75]]) {
+    for (const n of [3, 7]) assert.ok(Math.abs(loud(Array(n).fill(part(sound, 1))) - cap) < 1e-9, `${sound} ${n}`);
+  }
+  // A queda distante quase nao gasta o teto da que esta perto.
+  assert.ok(balanceWater([part('waterfall', 0.9), part('waterfall', 0.9, 30)])[0].gain > 0.89);
+  assert.deepEqual(balanceWater([]), []);
+});
