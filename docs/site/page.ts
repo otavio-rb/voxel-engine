@@ -10,11 +10,15 @@ const filter = document.getElementById('menu-filter') as HTMLInputElement;
 const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 if (en) filter.placeholder = filter.ariaLabel = filter.dataset.en!;
+const chapters = [...menu.querySelectorAll<HTMLDetailsElement>('nav details')];
+/** Os capitulos abertos antes da busca, que abre todos os que tem resultado. */
+let openBefore: boolean[] | null = null;
 filter.addEventListener('input', () => {
   const words = fold(filter.value).split(/\s+/).filter(Boolean);
+  if (words.length && !openBefore) openBefore = chapters.map((chapter) => chapter.open);
   let shown = 0;
-  for (const section of menu.querySelectorAll<HTMLElement>('nav section')) {
-    const chapter = fold(section.querySelector('h2')!.textContent!);
+  for (const section of chapters) {
+    const chapter = fold(section.querySelector('summary')!.textContent!);
     let visible = 0;
     for (const item of section.querySelectorAll('li')) {
       const text = `${chapter} ${fold(item.textContent!)}`;
@@ -22,7 +26,12 @@ filter.addEventListener('input', () => {
       if (!item.hidden) visible++;
     }
     section.hidden = visible === 0;
+    if (words.length) section.open = visible > 0;
     shown += visible;
+  }
+  if (!words.length && openBefore) {
+    chapters.forEach((chapter, i) => (chapter.open = openBefore![i]));
+    openBefore = null;
   }
   document.getElementById('menu-empty')!.hidden = shown > 0;
 });
@@ -32,7 +41,7 @@ toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', Stri
 
 const body = document.getElementById('menu-body')!;
 const current = menu.querySelector<HTMLElement>('[aria-current]');
-if (current) body.scrollTop = current.offsetTop - body.clientHeight / 2;
+if (current && current.offsetTop + current.offsetHeight > body.clientHeight) body.scrollTop = current.offsetTop - body.clientHeight / 2;
 
 // ─── Demonstracao ───────────────────────────────────────────────────────────
 const data = JSON.parse(document.getElementById('demo-data')!.textContent!) as {
@@ -46,7 +55,7 @@ const demo = new Playground(
   { id: en ? `${data.id}:en` : data.id, code: en ? data.code.en : data.code.pt, visual: data.visual },
   root,
   {
-    background: 0x111111,
+    background: 0x241911,
     autoRunMs: 900,
     size: (width, aspect) => ({ width, height: Math.round(aspect ? width / aspect : Math.min(520, Math.max(300, width * 0.68))) }),
     labels: en

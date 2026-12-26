@@ -47,7 +47,7 @@ controls.autoRotate = false;
 world.getSky().visible = false;
 world.setTime('noon');
 world.toggleShaders(false);
-demo.scene.background = new THREE.Color(0x111111);
+demo.scene.background = new THREE.Color(0x241911);
 
 let carregados = 0;
 world.events.on('chunk:ready', () => carregados++);
@@ -99,7 +99,7 @@ controls.autoRotate = false;
 world.getSky().visible = false;
 world.setTime('noon');
 world.toggleShaders(false);
-demo.scene.background = new THREE.Color(0x111111);
+demo.scene.background = new THREE.Color(0x241911);
 
 let loaded = 0;
 world.events.on('chunk:ready', () => loaded++);

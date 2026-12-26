@@ -15,6 +15,8 @@ export interface MenuItem {
 }
 
 export interface Chapter {
+  /** O desenho do capitulo, em `icons.ts`. */
+  icon: string;
   title: Localized;
   items: MenuItem[];
 }
@@ -24,6 +26,7 @@ const mod = (id: string, name: string, legacy = `/docs/api/${id}/`): MenuItem =>
 
 export const CHAPTERS: Chapter[] = [
   {
+    icon: 'start',
     title: { pt: 'Começar', en: 'Start' },
     items: [
       item('what-is', 'O que é a engine', 'What the engine is', '/docs/'),
@@ -35,6 +38,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'page',
     title: { pt: 'A página', en: 'The page' },
     items: [
       mod('voxel-engine', 'VoxelEngine'),
@@ -43,6 +47,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'engine',
     title: { pt: 'Engine worker', en: 'Engine worker' },
     items: [
       mod('run-engine-worker', 'runEngineWorker'),
@@ -53,6 +58,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'blocks',
     title: { pt: 'Blocos', en: 'Blocks' },
     items: [
       mod('block-registry', 'blockRegistry'),
@@ -61,6 +67,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'chunks',
     title: { pt: 'Chunks e geração', en: 'Chunks and generation' },
     items: [
       mod('run-chunk-worker', 'runChunkWorker'),
@@ -79,6 +86,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'world',
     title: { pt: 'Mundo', en: 'World' },
     items: [
       mod('procedural-world', 'ProceduralWorld'),
@@ -92,6 +100,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'player',
     title: { pt: 'Física, jogador e entidades', en: 'Physics, player and entities' },
     items: [
       mod('kinematic-body', 'KinematicBody'),
@@ -103,6 +112,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'fluids',
     title: { pt: 'Fluidos', en: 'Fluids' },
     items: [
       item('choose-fluid', 'Escolher o simulador', 'Choosing a simulator', '/docs/fluids/'),
@@ -113,6 +123,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'rendering',
     title: { pt: 'Imagem', en: 'Rendering' },
     items: [
       item('mesh-or-raymarch', 'Malha ou raymarch', 'Mesh or raymarch', '/docs/api/brickmap/'),
@@ -129,6 +140,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'performance',
     title: { pt: 'Desempenho', en: 'Performance' },
     items: [
       item('measure', 'Medir', 'Measuring', '/docs/api/frame-profiler/'),
@@ -136,6 +148,7 @@ export const CHAPTERS: Chapter[] = [
     ]
   },
   {
+    icon: 'applications',
     title: { pt: 'Aplicações', en: 'Applications' },
     items: [
       item('lidar', 'Lidar de drone', 'Drone lidar', '/docs/practical/#lidar-de-drone'),

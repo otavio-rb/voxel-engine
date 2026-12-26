@@ -17,6 +17,7 @@ async function compile(entryPoint) {
 }
 
 const { CHAPTERS, ITEMS } = await compile(join(docsDir, 'site', 'menu.ts'));
+const { chapterIcon } = await compile(join(docsDir, 'site', 'icons.ts'));
 const { PAGES } = await compile(join(docsDir, 'site', 'pages', 'index.ts'));
 const { highlight, escapeHtml } = await compile(join(docsDir, 'api', 'highlight.ts'));
 
@@ -52,8 +53,8 @@ const t = (pt, en) => both('span', { pt, en });
 const slug = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 
 const menu = (current) => CHAPTERS.map((chapter) => `
-      <section>
-        <h2>${both('span', chapter.title)}</h2>
+      <details${chapter.items.some((item) => item.id === current) ? ' open' : ''}>
+        <summary>${chapterIcon(chapter.icon)}${both('span', chapter.title)}</summary>
         <ul>${chapter.items.map((item) => {
           const href = hrefOf(item.id), label = both('span', item.title);
           const at = item.id === current ? ' aria-current="page"' : '';
@@ -61,7 +62,7 @@ const menu = (current) => CHAPTERS.map((chapter) => `
           <li>${href ? `<a href="${href}"${at}>${label}</a>` : `<span class="soon" title="Em breve / Coming soon">${label}</span>`}</li>`;
         }).join('')}
         </ul>
-      </section>`).join('');
+      </details>`).join('');
 
 const entry = (e) => `
         <div class="entry">
@@ -93,6 +94,7 @@ function pager(id) {
 
 function render(page) {
   const { title } = items.get(page.id);
+  const chapter = CHAPTERS.find((c) => c.items.some((item) => item.id === page.id));
   const plain = (text) => escapeHtml(text.replace(/[`*]|\]\([^)]*\)|\[/g, '')).replace(/"/g, '&quot;');
   const demo = JSON.stringify({ id: page.id, code: page.demo.code, visual: page.demo.visual }).replace(/</g, '\\u003c');
   return `<!DOCTYPE html>
@@ -104,18 +106,18 @@ function render(page) {
   <meta name="description" content="${plain(page.lead.pt)}"/>
   <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
   <link rel="stylesheet" href="/docs/site/page.css"/>
 </head>
 <body>
   <aside id="menu">
     <div class="brand">
-      <a href="/docs/">voxel</a>
+      <a href="/docs/"><img src="/docs/src/favicon.svg" alt="" width="34" height="34"/>voxel</a>
       <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
       <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
     </div>
     <div id="menu-body">
-      <input id="menu-filter" type="search" placeholder="Filtrar" aria-label="Filtrar o menu" data-en="Filter"/>
+      <input id="menu-filter" type="search" placeholder="Buscar página" aria-label="Buscar no menu" data-en="Find a page"/>
       <nav aria-label="Documentação">${menu(page.id)}
       </nav>
       <p id="menu-empty" hidden>${t('Nada com esse nome.', 'Nothing by that name.')}</p>
@@ -123,8 +125,11 @@ function render(page) {
   </aside>
   <main>
     <header class="intro">
-      <h1>${both('span', title)}</h1>
-      ${both('p', page.lead)}
+      ${chapterIcon(chapter.icon)}
+      <div>
+        <h1>${both('span', title)}</h1>
+        ${both('p', page.lead)}
+      </div>
     </header>
 
     <section id="demo" aria-label="Demonstração">
