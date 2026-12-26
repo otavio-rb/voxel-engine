@@ -130,8 +130,8 @@ runEngineWorker({
 
     initialDimension: 'micro_world'
   },
-  // So age em GPU que nao sustenta 7 ms por quadro; `/resolution off` desliga.
-  dynamicResolution: { targetMs: 7, minScale: 0.6 },
+  // Sem `dynamicResolution`: no PC a imagem sai sempre na resolucao da tela. Outro programa usando a
+  // placa bastava para ela cair a 60%. O celular liga a dele no `DevicePlugin`; `/resolution auto` liga aqui.
   // Logo acima da planicie, nao 30 m acima dela: com 20 m de visao, cair de alto e
   // atravessar nevoa sem ver nada ate aterrissar. `settleSpawn` ajusta o resto.
   spawnPoint: { x: 0, y: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK, z: 0 },
