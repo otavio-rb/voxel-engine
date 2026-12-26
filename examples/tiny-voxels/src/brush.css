@@ -1,0 +1,47 @@
+/* Tamanho do pincel, no estilo da barra de blocos do jogo (../../game/style.css). */
+.brush {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 6px;
+  background: rgba(0, 0, 0, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: #e5e5e5;
+  font: 11px 'Consolas', 'Courier New', monospace;
+  pointer-events: auto;
+}
+#interface > .brush {
+  position: absolute;
+  left: calc(50% + 250px);
+  bottom: 12px;
+  height: 60px;
+  box-sizing: border-box;
+  z-index: 30;
+}
+.brush-row { display: flex; align-items: center; gap: 4px; }
+.brush-name { width: 56px; text-align: left; color: #a3a3a3; }
+.brush-size { width: 48px; text-align: center; }
+.brush-key { width: 26px; color: #8c8c8c; font-size: 9px; text-align: right; }
+.brush button {
+  width: 24px;
+  height: 22px;
+  padding: 0;
+  background: rgba(0, 0, 0, 0.36);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #e5e5e5;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+.brush button:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.36); }
+.brush button:disabled { opacity: 0.35; cursor: default; }
+.inventory-footer .brush, .mc-section .brush { flex-direction: row; gap: 18px; background: none; border: none; }
+
+/* Sem lugar ao lado da barra: vai para cima dela. */
+@media (max-width: 960px) {
+  #interface > .brush { left: 50%; bottom: 78px; transform: translateX(-50%); }
+}
+
+/* Botao de jogar, enquanto o codigo carrega. */
+.mc-btn:disabled { opacity: 0.6; cursor: default; }

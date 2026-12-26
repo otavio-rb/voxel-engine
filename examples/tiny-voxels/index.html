@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <!-- A interface e a do jogo de blocos: mesmo CSS e mesma classe (examples/game/ui/UI.ts). -->
     <link rel="stylesheet" href="../game/style.css" />
+    <link rel="stylesheet" href="./src/brush.css" />
     <title>Tiny Voxels</title>
   </head>
   <body>
@@ -15,6 +16,7 @@
 
     <div id="interface">
       <div id="hotbar"></div>
+      <div class="brush"></div>
       <div id="crosshair"></div>
       <div class="chat-wrapper">
         <div class="chat">
@@ -60,6 +62,7 @@
             <div class="inv-footer-hint">
               <span>Clique em um bloco para equipar no slot ativo, ou pressione <strong>1-9</strong> com o cursor sobre o bloco</span>
             </div>
+            <div class="brush"></div>
             <div class="inventory-hotbar-preview-wrapper">
               <span class="inv-hotbar-title">Barra Rápida (1-9)</span>
               <div id="inventory-hotbar-preview" class="inventory-hotbar-preview">
@@ -78,10 +81,9 @@
 
         <div class="mc-section">
           <div class="mc-section-header">
-            <span class="mc-label">Tamanho do Pincel (B)</span>
+            <span class="mc-label">Tamanho do Pincel</span>
           </div>
-          <div id="brush-grid" class="mc-world-grid"></div>
-          <div id="brush-desc" class="mc-desc-box"></div>
+          <div class="mc-desc-box"><div class="brush"></div></div>
         </div>
 
         <div class="mc-options-grid">
@@ -101,18 +103,26 @@
         </div>
 
         <div class="mc-actions">
-          <button id="btn-resume" type="button" class="mc-btn mc-btn-action">Jogar</button>
+          <button id="btn-resume" type="button" class="mc-btn mc-btn-action" disabled>Carregando...</button>
           <button id="btn-spawn" type="button" class="mc-btn mc-btn-action" style="display: none;">Voltar ao Início</button>
         </div>
 
         <div class="mc-footer-tips">
           WASD: Mover | Espaço: Pular | Shift: Agachar | Ctrl: Correr | Clique: Cavar e Construir<br />
-          E: Inventário | ; ou /: Chat | F: Voo | B: Pincel | V: Balanço | F3: Painel | Esc: Pausa
+          E: Inventário | ; ou /: Chat | F: Voo | V: Balanço | F3: Painel | Esc: Pausa<br />
+          Z e X: Raio de Quebrar | R e T: Raio de Construir | B: Muda os Dois
         </div>
 
       </div>
     </div>
 
+    <!-- O botao so liga quando o codigo chega (main.ts); se ele falhar, a tela diz o que fazer. -->
+    <script>
+      window.addEventListener('error', () => {
+        const button = document.getElementById('btn-resume');
+        if (button.disabled) button.innerText = 'Não carregou: aperte F5';
+      }, true);
+    </script>
     <script type="module" src="./src/main.ts"></script>
   </body>
 </html>

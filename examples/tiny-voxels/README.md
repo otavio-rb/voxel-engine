@@ -120,7 +120,9 @@ e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 | `;` ou `/` | chat |
 | F3 | painel de desempenho |
 | Esc | pausa |
-| B | tamanho do pincel |
+| Z e X | diminui e aumenta o raio de quebrar |
+| R e T | diminui e aumenta o raio de construir |
+| B | proximo tamanho, nos dois |
 | F | voo |
 | V | balanco de passo |
 | G | passos do raio |
