@@ -42,6 +42,8 @@ export interface ParticleOptions {
   collide?: boolean;
   /** Proporcao em cada eixo, multiplicada por `size`: `[1, 0.2, 1]` e uma folha. Default: um cubo. */
   shape?: readonly [number, number, number];
+  /** Nasce alinhada a grade do mundo, em vez de numa rotacao sorteada. Sem `spin`, fica assim. Default false. */
+  upright?: boolean;
   /** Radianos por tick. Para ao pousar, e a particula deita. Default 0. */
   spin?: number;
   /** Balanco de folha caindo, em blocos por tick. Default 0. */
@@ -133,7 +135,7 @@ export class VoxelParticles {
       velocity: options.velocity
         ? new Vector3(options.velocity.x, options.velocity.y, options.velocity.z)
         : new Vector3(),
-      rotation: new Quaternion().setFromEuler(
+      rotation: options.upright ? new Quaternion() : new Quaternion().setFromEuler(
         this.euler.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI)
       ),
       size: options.size ?? 0.15,

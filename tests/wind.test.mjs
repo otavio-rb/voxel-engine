@@ -131,3 +131,28 @@ test('grama nova: o pe fica preso e nenhum degrau parte a haste', async (t) => {
     assert.ok(step > 0 && step < 0.5, `de ${a} para ${b} anda ${step} voxel`);
   }
 });
+
+test('folhas que caem: cubos retos do comeco ao fim, e o vento as leva', async (t) => {
+  const [{ registerWorldPalette }, { leafRules }, { VoxelParticles }, { Object3D, Matrix4, Vector3, Quaternion }] = await loadEngine(t,
+    '/examples/tiny-voxels/src/content/world/palette.ts', '/examples/tiny-voxels/src/content/leaves.ts', '/engine/effects/VoxelParticles.ts', 'three');
+  registerWorldPalette();
+  const matrix = new Matrix4(), at = new Vector3(), turn = new Quaternion(), scale = new Vector3();
+  for (const m of [12, 25]) for (const rule of leafRules(m)) {
+    const world = { voxelsPerBlock: m, isBlockSolid: (x, y) => y < 0 };
+    const particles = new VoxelParticles(new Object3D(), world);
+    particles.wind = (x, z, time, out) => { out.x = 1; out.z = 0; };
+    const leaf = rule.emit(0, m * 2, 0, rule.blocks[0]);
+    particles.emit(leaf);
+    for (let i = 0; i < 480; i++) {
+      particles.mesh.getMatrixAt(0, matrix);
+      matrix.decompose(at, turn, scale);
+      near(Math.abs(turn.w), 1, 1e-6, 'a folha girou');
+      near(scale.x, scale.y, 1e-6, 'altura'); near(scale.x, scale.z, 1e-6, 'fundo');
+      particles.update(1000 / 60);
+    }
+    assert.ok(at.x > m * 0.2, `o vento nao levou: ${at.x}`);
+    near(at.y, leaf.size / 2, 1e-5, 'nao pousou rente ao chao');
+    assert.ok(leaf.size * 2 % 0.5 === 0, 'fora da grade de meio voxel');
+    particles.dispose();
+  }
+});
