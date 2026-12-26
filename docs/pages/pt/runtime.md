@@ -12,6 +12,7 @@
 | `spawnPoint` | `0, 40, 0` | Onde o jogador nasce. A engine procura o chão seco mais próximo |
 | `hotbar` | nenhum | Blocos das teclas 1 a 9 |
 | `targetTps` | 60 | Passos fixos de simulação por segundo |
+| `maxFps` | sem limite | Máximo de quadros por segundo: a taxa da tela dividida por um inteiro que não passe dele. Muda em jogo por `ctx.maxFps` |
 | `initialPlayerMode` | `'debug'` | `'debug'` voa sem colisão e `'normal'` anda |
 | `player` | jogador padrão | Dimensões e velocidades. `false` cria um mundo sem jogador |
 | `playerScale` | 1 | Tamanho do jogador em relação ao normal |

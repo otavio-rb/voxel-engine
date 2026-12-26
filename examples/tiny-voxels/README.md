@@ -163,6 +163,10 @@ npm run typecheck
 npm run build
 ```
 
+No PC o jogo desenha no maximo 90 quadros por segundo: sem limite, numa tela de 180 Hz, a placa nao
+acompanha e os quadros saem em rajadas. O real e a taxa da tela dividida por um inteiro (90 a 180 Hz,
+72 a 144 Hz, 60 a 120 e a 60 Hz). "Limite de FPS", na pausa, tira o limite na hora.
+
 O chat (`;` ou `/`) aceita os comandos da engine e os daqui: `/help` lista todos, `/water`, `/lava`
 e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 

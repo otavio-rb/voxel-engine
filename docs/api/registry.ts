@@ -290,6 +290,7 @@ print('verde nasce a cada emit; dourado só nos pares (o listener filtra).');`
           { kind: 'property', signature: 'hotbar?: number[]', desc: 'Blocos nas teclas numéricas e onde o jogador nasce.' },
           { kind: 'property', signature: 'spawnPoint?: BlockPosition', desc: 'Blocos nas teclas numéricas e onde o jogador nasce.' },
           { kind: 'property', signature: 'targetTps?: number', desc: 'Taxa do tick fixo e escala relativa do jogador (0.35 ≈ miniatura, para micro-voxel).' },
+          { kind: 'property', signature: 'maxFps?: number | null', desc: 'Máximo de quadros por segundo; <code>null</code> (padrão) não limita. O real é a taxa da tela dividida por um inteiro: 90 vira 90 a 180 Hz, 72 a 144 Hz e 60 a 120 Hz.' },
           { kind: 'property', signature: 'playerScale?: number', desc: 'Taxa do tick fixo e escala relativa do jogador (0.35 ≈ miniatura, para micro-voxel).' }
         ],
         example: {
@@ -487,9 +488,10 @@ print('/torre 16 executado.');`
           'Loop de passo fixo com acumulador: a simulação roda em Hz constante e o render recebe o <code>alpha</code> de interpolação do quadro. É o que mantém a física igual em 30 e em 240 fps.',
         summaryPlain: 'Passo fixo com acumulador e alpha de interpolação por quadro.',
         members: [
-          { kind: 'constructor', signature: 'new GameLoop({ targetTps?, onFixedUpdate, onRender })', desc: '<code>onFixedUpdate(fixedDeltaMs, dtScale)</code> e <code>onRender(alpha, frameDeltaMs)</code>.' },
+          { kind: 'constructor', signature: 'new GameLoop({ targetTps?, maxFps?, onFixedUpdate, onRender })', desc: '<code>onFixedUpdate(fixedDeltaMs, dtScale)</code> e <code>onRender(alpha, frameDeltaMs)</code>.' },
           { kind: 'method', signature: 'start()', desc: 'Liga e desliga o <code>requestAnimationFrame</code>.' },
           { kind: 'method', signature: 'stop()', desc: 'Liga e desliga o <code>requestAnimationFrame</code>.' },
+          { kind: 'property', signature: 'maxFps: number | null', desc: 'Máximo de quadros por segundo; <code>null</code> (padrão) não limita. O real é a taxa da tela dividida por um inteiro: 90 vira 90 a 180 Hz, 72 a 144 Hz e 60 a 120 Hz.' },
           { kind: 'method', signature: 'getFixedStepMs()', desc: '<code>1000 / targetTps</code>.' }
         ],
         example: {

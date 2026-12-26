@@ -19,6 +19,7 @@ export class DevicePlugin implements EnginePlugin {
     }
     ctx.onMessage<Resolution>('tiny:resolution', resolution);
     ctx.onMessage<Effects>('tiny:effects', effects);
+    ctx.onMessage<number | null>('tiny:max_fps', (fps) => { ctx.maxFps = fps; });
     ctx.onMessage<WindChoice>('tiny:wind', (choice) => { if (WIND[choice]) ctx.world.wind.set(WIND[choice]); });
 
     const frames: number[] = [];

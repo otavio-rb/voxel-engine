@@ -18,6 +18,7 @@ export { PostProcessor, type ScreenPass } from './render/PostProcessor';
 
 export { EventEmitter, type EventCallback } from './core/EventEmitter';
 export { GameLoop, type GameLoopOptions } from './core/GameLoop';
+export { FrameLimiter } from './core/FrameLimiter';
 export { FrameProfiler, type ProfilerSnapshot, type PhaseStats } from './core/FrameProfiler';
 
 export {

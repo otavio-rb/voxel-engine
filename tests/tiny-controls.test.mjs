@@ -130,6 +130,14 @@ test('escolhas: o celular nasce com voxel de 8 cm, e lixo guardado nao quebra na
   }
 });
 
+test('limite de FPS: 90 no PC, some com "Sem limite", e o celular nunca tem', async (t) => {
+  const [{ parseSettings, maxFpsOf }] = await loadEngine(t, '/examples/tiny-voxels/src/settings.ts');
+  assert.equal(maxFpsOf(parseSettings(null, false)), 90);
+  assert.equal(maxFpsOf(parseSettings('{"fpsLimit":0}', false)), null);
+  assert.equal(maxFpsOf(parseSettings('{"fpsLimit":7}', false)), 90);
+  assert.equal(maxFpsOf(parseSettings('{"fpsLimit":90}', true)), null);
+});
+
 test('resolucao pelo intervalo: desce no engasgo, sobe com calma e desiste de subir se nao der', async (t) => {
   const [{ DynamicResolution }] = await loadEngine(t, '/engine/render/DynamicResolution.ts');
   const d = new DynamicResolution({ minScale: 0.5, frameMs: 24 });

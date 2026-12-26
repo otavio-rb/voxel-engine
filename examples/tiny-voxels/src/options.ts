@@ -1,9 +1,9 @@
 import { SETTINGS, choicesOf, reloadWithSettings, saveSettings, type Settings } from './settings';
 
-type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone' | 'playerHeight' | 'sound' | 'animals' | 'leaves' | 'wind' | 'grass';
+type Choice = 'voxels' | 'distance' | 'resolution' | 'effects' | 'controls' | 'sensitivity' | 'invertY' | 'gestures' | 'deadzone' | 'playerHeight' | 'sound' | 'animals' | 'leaves' | 'wind' | 'grass' | 'fpsLimit';
 
-/** `for`: em que aparelho a opcao aparece. `reload`: so vale depois de recarregar o mundo. */
-const ROWS: Array<{ key: Choice; name: string; text: Record<string, string> | ((value: unknown) => string); for: string; reload?: boolean }> = [
+/** `for`: em que aparelho a opcao aparece; `pc`: nunca no celular. `reload`: so vale depois de recarregar o mundo. */
+const ROWS: Array<{ key: Choice; name: string; text: Record<string, string> | ((value: unknown) => string); for: string; pc?: boolean; reload?: boolean }> = [
   { key: 'controls', name: 'Controles', for: 'keyboard touch pad', text: { auto: 'Automático', touch: 'Toque', keyboard: 'Teclado' } },
   { key: 'playerHeight', name: 'Altura do Personagem', for: 'keyboard touch pad', text: (m) => `${Number(m).toFixed(2).replace('.', ',')} m` },
   { key: 'sound', name: 'Som', for: 'keyboard touch pad', text: { off: 'Desligado', low: 'Baixo', medium: 'Médio', high: 'Alto' } },
@@ -15,6 +15,7 @@ const ROWS: Array<{ key: Choice; name: string; text: Record<string, string> | ((
   { key: 'gestures', name: 'Tocar na Tela', for: 'touch', text: { true: 'Constrói e Quebra', false: 'Só Olha' } },
   { key: 'invertY', name: 'Eixo Y', for: 'touch pad', text: { false: 'Normal', true: 'Invertido' } },
   { key: 'deadzone', name: 'Zona Morta', for: 'pad', text: { 0.08: 'Pequena', 0.15: 'Média', 0.25: 'Grande' } },
+  { key: 'fpsLimit', name: 'Limite de FPS', for: 'keyboard touch pad', pc: true, text: { 90: '90', 0: 'Sem limite' } },
   { key: 'resolution', name: 'Resolução', for: 'phone', text: { auto: 'Automática', low: 'Baixa', medium: 'Média', high: 'Alta' } },
   { key: 'effects', name: 'Efeitos', for: 'phone', text: { low: 'Leves', medium: 'Médios', high: 'Completos' } },
   { key: 'distance', name: 'Distância', for: 'phone', text: { near: 'Perto', medium: 'Média', far: 'Longe' }, reload: true },
@@ -35,7 +36,7 @@ export function buildOptions(box: HTMLElement, changed: (key: keyof Settings) =>
   reload.addEventListener('click', reloadWithSettings);
 
   for (const row of ROWS) {
-    if (row.for === 'phone' && !SETTINGS.phone) continue;
+    if (SETTINGS.phone ? row.pc : row.for === 'phone') continue;
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'mc-btn';

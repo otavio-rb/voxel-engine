@@ -48,6 +48,8 @@ export interface EngineWorkerOptions {
   hotbar?: number[];
   spawnPoint?: BlockPosition;
   targetTps?: number;
+  /** Maximo de quadros por segundo. Sem limite por padrao; muda em jogo por `ctx.maxFps`. */
+  maxFps?: number | null;
   /** Escala relativa do jogador (1.0 = normal, 0.35 = miniatura para micro-voxels). */
   playerScale?: number;
   /** Initial player movement mode. Defaults to `'debug'` (flying, no collisions). */
@@ -102,6 +104,8 @@ export class EngineContext extends EventEmitter {
   public readonly cinematicPass: CinematicPass;
   /** Graphics shaders on/off (`/shaders`). Effects should fall back to simple materials when off. */
   public shadersEnabled = true;
+  /** Maximo de quadros por segundo; `null` tira o limite. Vale a partir do proximo quadro. */
+  public maxFps: number | null = null;
   /** O que soa no mundo, e onde. Quem toca e o `SpatialAudio`, na pagina. */
   public readonly sound: SoundStage;
   /** Voxels por bloco deste mundo. Multiplique por ele qualquer valor escrito em blocos. */
@@ -501,6 +505,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
     };
   }
 
+  ctx.maxFps = options.maxFps ?? null;
   registerCoreCommands(ctx);
   for (const plugin of options.plugins ?? []) {
     plugin.setup(ctx);
@@ -545,6 +550,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   const targetTps = options.targetTps ?? 60;
   const loop = new GameLoop({
     targetTps,
+    maxFps: ctx.maxFps,
     onFixedUpdate: (deltaMs, dtScale) => {
       if (!ctx.started) return;
       if (player) profiler.measure('jogador', () => player.update(deltaMs));
@@ -555,6 +561,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       profiler.measure('som', () => ctx.sound.update(deltaMs));
     },
     onRender: (alpha, frameDeltaMs) => {
+      if (loop.maxFps !== ctx.maxFps) loop.maxFps = ctx.maxFps;
       if (ctx.started) {
         player?.render(alpha * (1000 / targetTps), frameDeltaMs);
         interaction?.update(frameDeltaMs);

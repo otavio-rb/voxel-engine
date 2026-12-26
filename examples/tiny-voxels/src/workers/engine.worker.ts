@@ -2,7 +2,7 @@ import { runEngineWorker } from '@voxel/engine/worker';
 import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
 import { CHUNK_RENDERER, DEFAULT_HOTBAR, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
-import { FOLIAGE, PHONE_WORLD, SETTINGS, WIND, workerName } from '../settings';
+import { FOLIAGE, PHONE_WORLD, SETTINGS, WIND, maxFpsOf, workerName } from '../settings';
 
 /** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
 const CHUNK = 32;
@@ -132,6 +132,7 @@ runEngineWorker({
   },
   // Sem `dynamicResolution`: no PC a imagem sai sempre na resolucao da tela. Outro programa usando a
   // placa bastava para ela cair a 60%. O celular liga a dele no `DevicePlugin`; `/resolution auto` liga aqui.
+  maxFps: maxFpsOf(SETTINGS),
   // Logo acima da planicie, nao 30 m acima dela: com 20 m de visao, cair de alto e
   // atravessar nevoa sem ver nada ate aterrissar. `settleSpawn` ajusta o resto.
   spawnPoint: { x: 0, y: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK, z: 0 },

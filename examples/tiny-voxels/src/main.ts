@@ -9,7 +9,7 @@ import { MenuFocus } from './input/menuFocus';
 import { PadControls } from './input/pad';
 import { TouchControls, tapToClick } from './input/touch';
 import { buildOptions } from './options';
-import { PHONE_RESOLUTION, SETTINGS, SOUND_VOLUME, isPhone, workerName } from './settings';
+import { PHONE_RESOLUTION, SETTINGS, SOUND_VOLUME, isPhone, maxFpsOf, workerName } from './settings';
 import { SOUNDS } from './sounds';
 import type { HealthMessage } from './types';
 
@@ -328,6 +328,7 @@ class TinyGame implements ActionTarget {
       if (key === 'leaves') this.engine.send('tiny:leaves', SETTINGS.leaves);
       if (key === 'sound') this.audio.setVolume(SOUND_VOLUME[SETTINGS.sound]);
       if (key === 'wind') this.engine.send('tiny:wind', SETTINGS.wind);
+      if (key === 'fpsLimit') this.engine.send('tiny:max_fps', maxFpsOf(SETTINGS));
       if (key === 'effects') this.engine.send('tiny:effects', SETTINGS.effects);
     });
 

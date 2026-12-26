@@ -38,6 +38,8 @@ export interface Settings {
   leaves: boolean;
   wind: WindChoice;
   grass: Grass;
+  /** Maximo de quadros por segundo no PC; 0 e sem limite. */
+  fpsLimit: number;
 }
 
 export const DEFAULT_PLAYER_HEIGHT = 1.1;
@@ -59,7 +61,7 @@ function fromBuild(): number | null {
 const DEFAULTS: Settings = {
   phone: false, voxels: DESKTOP_VOXELS, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
   sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
-  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze', grass: 'voxels'
+  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze', grass: 'voxels', fpsLimit: 90
 };
 
 const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
@@ -77,7 +79,8 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   animals: ['many', 'few', 'off'],
   leaves: [true, false],
   wind: ['breeze', 'strong', 'off'],
-  grass: ['voxels', 'simple']
+  grass: ['voxels', 'simple'],
+  fpsLimit: [90, 0]
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
@@ -151,6 +154,12 @@ export const WIND: Record<WindChoice, { direction: number; strength: number; gus
   breeze: { direction: 0.6, strength: 3, gusts: 0.7 },
   strong: { direction: 0.6, strength: 6.5, gusts: 0.8 }
 };
+/**
+ * O limite que vai para a engine. A 1920x1080 a placa leva ~8 ms por quadro: numa tela de 180 Hz,
+ * sem limite, eles saem em rajadas com buracos de 22 a 45 ms. O celular segue o ritmo da tela dele.
+ */
+export const maxFpsOf = (settings: Pick<Settings, 'phone' | 'fpsLimit'>): number | null =>
+  settings.phone ? null : settings.fpsLimit || null;
 /** O que se mexe com o vento. No celular as plantas vergam e a copa, que e a parte cara, fica parada. */
 export const FOLIAGE = { leafSway: !SETTINGS.phone };
 

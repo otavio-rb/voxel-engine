@@ -12,6 +12,7 @@
 | `spawnPoint` | `0, 40, 0` | Where the player appears. The engine looks for the nearest dry ground |
 | `hotbar` | none | Blocks on keys 1 to 9 |
 | `targetTps` | 60 | Fixed simulation steps per second |
+| `maxFps` | no limit | Maximum frames per second: the screen refresh divided by an integer that keeps it under the limit. Changes in game through `ctx.maxFps` |
 | `initialPlayerMode` | `'debug'` | `'debug'` flies without collision and `'normal'` walks |
 | `player` | default player | Dimensions and speeds. `false` creates a world with no player |
 | `playerScale` | 1 | Player size relative to normal |

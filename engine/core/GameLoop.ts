@@ -1,8 +1,12 @@
+import { FrameLimiter } from './FrameLimiter';
+
 export interface GameLoopOptions {
   /** Taxa de atualização física em Hertz (padrão: 60 ticks por segundo) */
   targetTps?: number;
   /** Limite máximo de tempo acumulado para evitar "spiral of death" (padrão: 250ms) */
   maxAccumulatedTime?: number;
+  /** Máximo de quadros desenhados por segundo (padrão: sem limite). Muda depois em `maxFps`. */
+  maxFps?: number | null;
   /** Callback executado em cada passo de física fixa (com delta fixo em ms e dtScale normalizado) */
   onFixedUpdate: (fixedDeltaMs: number, dtScale: number) => void;
   /** Callbac k executado em cada quadro de renderização (com interpolação alpha e delta do frame) */
@@ -20,6 +24,8 @@ export class GameLoop {
   private readonly onFixedUpdate: (fixedDeltaMs: number, dtScale: number) => void;
   private readonly onRender: (alpha: number, frameDeltaMs: number) => void;
 
+  private readonly limiter: FrameLimiter;
+
   private accumulator = 0;
   private lastTime = 0;
   private isRunning = false;
@@ -31,6 +37,7 @@ export class GameLoop {
     this.maxAccumulatedTime = options.maxAccumulatedTime ?? 250;
     this.onFixedUpdate = options.onFixedUpdate;
     this.onRender = options.onRender;
+    this.limiter = new FrameLimiter(options.maxFps);
   }
 
   public start(): void {
@@ -49,6 +56,18 @@ export class GameLoop {
     }
   }
 
+  /**
+   * Máximo de quadros por segundo; `null` tira o limite. O real é a taxa da tela dividida por um
+   * inteiro, para o ritmo ser regular. A física não muda: segue em `targetTps`.
+   */
+  public get maxFps(): number | null {
+    return this.limiter.maxFps;
+  }
+
+  public set maxFps(fps: number | null) {
+    this.limiter.maxFps = fps;
+  }
+
   public getFixedStepMs(): number {
     return this.fixedStepMs;
   }
@@ -59,6 +78,12 @@ export class GameLoop {
 
   private tick(currentTime: number): void {
     if (!this.isRunning) return;
+
+    // Pulado inteiro: `lastTime` fica, e o próximo quadro conta o tempo desde o último desenhado.
+    if (!this.limiter.accept(currentTime)) {
+      this.scheduleFrame();
+      return;
+    }
 
     let frameTime = currentTime - this.lastTime;
     this.lastTime = currentTime;

@@ -367,6 +367,7 @@ const DESC_MAP_EN: Record<string, string> = {
   'Da main thread e de dentro do worker, respectivamente.': 'From the main thread and from inside the worker, respectively.',
   '<code>onFixedUpdate(fixedDeltaMs, dtScale)</code> e <code>onRender(alpha, frameDeltaMs)</code>.': '<code>onFixedUpdate(fixedDeltaMs, dtScale)</code> and <code>onRender(alpha, frameDeltaMs)</code>.',
   'Liga e desliga o <code>requestAnimationFrame</code>.': 'Starts and stops the <code>requestAnimationFrame</code> loop.',
+  'Máximo de quadros por segundo; <code>null</code> (padrão) não limita. O real é a taxa da tela dividida por um inteiro: 90 vira 90 a 180 Hz, 72 a 144 Hz e 60 a 120 Hz.': 'Maximum frames per second; <code>null</code> (default) means no limit. The actual rate is the screen refresh divided by an integer: 90 gives 90 at 180 Hz, 72 at 144 Hz and 60 at 120 Hz.',
   '<code>1000 / targetTps</code>.': '<code>1000 / targetTps</code>.',
   'Tamanho da janela de agregação.': 'The size of the aggregation window.',
   'Mede uma fase e devolve o retorno dela.': 'Measures a phase and returns its result.',
