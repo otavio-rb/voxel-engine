@@ -116,10 +116,11 @@ ${mobileMenuScript}
 }
 
 // Capitulo que saiu do sumario nao deixa pagina para tras. So apaga pasta que este script gerou.
-const ids = new Set(PAGES.map((page) => page.id));
+const { PAGES: SITE_PAGES } = await compile(join(docsDir, 'site', 'pages', 'index.ts'));
+const ids = new Set([...PAGES, ...SITE_PAGES].map((page) => page.id));
 for (const name of readdirSync(docsDir)) {
   const dir = join(docsDir, name);
-  if (ids.has(name) || ['api', 'src', 'pages'].includes(name) || !statSync(dir).isDirectory()) continue;
+  if (ids.has(name) || ['api', 'src', 'pages', 'site'].includes(name) || !statSync(dir).isDirectory()) continue;
   if (readdirSync(dir).join() === 'index.html') rmSync(dir, { recursive: true });
 }
 

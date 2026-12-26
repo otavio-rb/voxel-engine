@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>blockRegistry · voxel</title>
+  <meta name="description" content="A tabela que diz o que cada voxel é. O mundo guarda só um número por posição, e o registro liga esse número a cor, colisão e luz."/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
+</head>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/">voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
+    </div>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Filtrar" aria-label="Filtrar o menu" data-en="Filter"/>
+      <nav aria-label="Documentação">
+      <section>
+        <h2><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></h2>
+        <ul>
+          <li><a href="/docs/"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/getting-started/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/architecture/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/architecture/#coordenadas"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></span></li>
+          <li><a href="/docs/limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></h2>
+        <ul>
+          <li><a href="/docs/api/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/api/event-emitter/"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/api/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span>Engine worker</span></h2>
+        <ul>
+          <li><a href="/docs/api/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/api/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/api/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/api/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></h2>
+        <ul>
+          <li><a href="/docs/block-registry/" aria-current="page"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/blocks/#propriedades"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/blocks/#formas-proprias"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></h2>
+        <ul>
+          <li><a href="/docs/api/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/api/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/api/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/api/generator-types/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/api/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/api/terrain-generator/"><span>createWorld</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></span></li>
+          <li><a href="/docs/api/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/api/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></h2>
+        <ul>
+          <li><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/chunk-worker/#opcoes-do-mundo"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/editing/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-loading/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></span></li>
+          <li><a href="/docs/api/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/api/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/api/types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></h2>
+        <ul>
+          <li><a href="/docs/api/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/api/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/api/player/"><span>Player</span></a></li>
+          <li><a href="/docs/api/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/api/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/api/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></h2>
+        <ul>
+          <li><a href="/docs/fluids/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/fluids/#registrar-fluidos"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/api/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/api/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/api/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></h2>
+        <ul>
+          <li><a href="/docs/api/brickmap/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/api/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/api/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/api/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/api/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/api/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/rendering/#objetos-three-js"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></h2>
+        <ul>
+          <li><a href="/docs/api/frame-profiler/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/performance/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></h2>
+        <ul>
+          <li><a href="/docs/practical/#lidar-de-drone"><span data-lang="pt">Lidar de drone</span><span data-lang="en" lang="en" hidden>Drone lidar</span></a></li>
+          <li><a href="/docs/practical/#tomografia"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/practical/#relevo-e-agua-reais"><span data-lang="pt">Relevo e lugares reais</span><span data-lang="en" lang="en" hidden>Real terrain and places</span></a></li>
+          <li><a href="/docs/practical/#gemeo-digital"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-simulation/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </section>
+      </nav>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
+    </div>
+  </aside>
+  <main>
+    <header class="intro">
+      <h1><span>blockRegistry</span></h1>
+      <p data-lang="pt">A tabela que diz o que cada voxel é. O mundo guarda só um número por posição, e o registro liga esse número a cor, colisão e luz.</p><p data-lang="en" lang="en" hidden>The table that says what each voxel is. The world stores one number per position, and the registry ties that number to colour, collision and light.</p>
+    </header>
+
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">Mude a cor e a luz do bloco. Arraste para girar.</p><p data-lang="en" lang="en" hidden>Change the colour and the light of the block. Drag to rotate.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"block-registry","code":{"pt":"blockRegistry.register({\n  id: 40,\n  name: 'ametista',\n  color: 0x9b6cf6,\n  solid: true,\n  opaque: true,\n  luminance: 9   // de 0 a 15\n});\n\n// Um voxel do bloco 40, com a cor que está no registro.\nconst cubo = voxelObject(8, (ctx) => {\n  ctx.setBlock(4, 4, 4, 40);\n});\ncubo.position.set(-0.5, 0, -0.5);\n\n// Um piso de pedra, para mostrar a luz que o bloco emite.\nconst piso = voxelObject(16, (ctx) => {\n  for (let x = 5; x \u003c 10; x++)\n    for (let z = 5; z \u003c 10; z++)\n      ctx.setBlock(x, 7, z, BLOCKS.stone);\n});\npiso.position.set(0.5, 0, 0.5);\n\nconst luz = new THREE.PointLight(\n  blockRegistry.getColor(40),\n  blockRegistry.getLightEmission(40)\n);\nluz.position.y = 1.8;\n\nconst cena = view3D({ target: [0, 0, 0], distance: 7.5 });\ncena.add(piso);\ncena.add(cubo);\ncena.add(luz);\n\nprint('sólido:', blockRegistry.isSolid(40));\nprint('opaco:', blockRegistry.isOpaque(40));\nprint('luz emitida:', blockRegistry.getLightEmission(40));\nprint('luz perdida ao atravessar:', blockRegistry.getLightOpacity(40));\nprint('atrito do chão:', blockRegistry.getSlipperiness(40));","en":"blockRegistry.register({\n  id: 40,\n  name: 'amethyst',\n  color: 0x9b6cf6,\n  solid: true,\n  opaque: true,\n  luminance: 9   // from 0 to 15\n});\n\n// One voxel of block 40, in the colour held in the registry.\nconst cube = voxelObject(8, (ctx) => {\n  ctx.setBlock(4, 4, 4, 40);\n});\ncube.position.set(-0.5, 0, -0.5);\n\n// A stone floor, to show the light the block emits.\nconst floor = voxelObject(16, (ctx) => {\n  for (let x = 5; x \u003c 10; x++)\n    for (let z = 5; z \u003c 10; z++)\n      ctx.setBlock(x, 7, z, BLOCKS.stone);\n});\nfloor.position.set(0.5, 0, 0.5);\n\nconst light = new THREE.PointLight(\n  blockRegistry.getColor(40),\n  blockRegistry.getLightEmission(40)\n);\nlight.position.y = 1.8;\n\nconst scene = view3D({ target: [0, 0, 0], distance: 7.5 });\nscene.add(floor);\nscene.add(cube);\nscene.add(light);\n\nprint('solid:', blockRegistry.isSolid(40));\nprint('opaque:', blockRegistry.isOpaque(40));\nprint('light emitted:', blockRegistry.getLightEmission(40));\nprint('light lost when crossed:', blockRegistry.getLightOpacity(40));\nprint('ground friction:', blockRegistry.getSlipperiness(40));"}}</script>
+
+    <article>
+      <section>
+        <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
+        <p data-lang="pt">Sempre. Todo tipo de voxel precisa ser registrado antes de o mundo ser criado, na função <code>setup</code> de cada worker. Para blocos que não são cubos, como uma flor, veja <a href="/docs/blocks/#formas-proprias">Formas próprias</a>. Para água e lava, veja <a href="/docs/fluids/#registrar-fluidos">Registrar um fluido</a>.</p><p data-lang="en" lang="en" hidden>Always. Every kind of voxel has to be registered before the world is created, in the <code>setup</code> function of each worker. For blocks that are not cubes, such as a flower, see <a href="/docs/blocks/#formas-proprias">Custom shapes</a>. For water and lava, see <a href="/docs/fluids/#registrar-fluidos">Registering a fluid</a>.</p>
+      </section>
+      <section>
+        <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
+        <p data-lang="pt">Página, engine worker e chunk workers. Cada um tem o seu próprio registro.</p><p data-lang="en" lang="en" hidden>Page, engine worker and chunk workers. Each one has its own registry.</p>
+        <pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="campos-do-bloco"><span data-lang="pt">Campos do bloco</span><span data-lang="en" lang="en" hidden>Block fields</span></h2>
+        <p data-lang="pt">O objeto que <code>register</code> recebe.</p><p data-lang="en" lang="en" hidden>The object <code>register</code> takes.</p>
+        <div class="entry">
+          <h3><code>id</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">De 0 a 1023. O vazio é -1, e está na constante <code>AIR</code>.</p><p data-lang="en" lang="en" hidden>From 0 to 1023. Empty space is -1, held in the <code>AIR</code> constant.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>name</code><span class="type">string</span></h3>
+          <div><p data-lang="pt">Nome usado por <code>getByName</code>, sem diferenciar maiúsculas.</p><p data-lang="en" lang="en" hidden>Name used by <code>getByName</code>, case-insensitive.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>color</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Cor em hexadecimal, como <code>0x9b6cf6</code>. A engine não usa texturas.</p><p data-lang="en" lang="en" hidden>Hexadecimal colour, such as <code>0x9b6cf6</code>. The engine does not use textures.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>solid</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Barra o jogador, as entidades e o raio da mira.</p><p data-lang="en" lang="en" hidden>Stops the player, entities and the aiming ray.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>true</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>opaque</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Barra a luz por completo, a não ser que <code>lightOpacity</code> diga outra coisa.</p><p data-lang="en" lang="en" hidden>Blocks light entirely, unless <code>lightOpacity</code> says otherwise.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>true</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>transparent</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">As faces dos blocos vizinhos continuam sendo desenhadas atrás dele, como em folhas e formas vazadas. O bloco em si sai com a cor cheia: só os fluidos são translúcidos.</p><p data-lang="en" lang="en" hidden>The faces of neighbouring blocks are still drawn behind it, as with leaves and open shapes. The block itself is painted in full colour: only fluids are see-through.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>false</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>luminance</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Luz emitida, de 0 a 15. Valores até 1 contam como fração: 0,6 vira 9.</p><p data-lang="en" lang="en" hidden>Light emitted, from 0 to 15. Values up to 1 count as a fraction: 0.6 becomes 9.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>0</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>lightOpacity</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Luz perdida ao atravessar, além de 1 por passo. O padrão é 15 em bloco opaco, 2 em fluido e 1 nos outros.</p><p data-lang="en" lang="en" hidden>Light lost when crossed, on top of 1 per step. The default is 15 for opaque blocks, 2 for fluids and 1 for the rest.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>15 / 2 / 1</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>slipperiness</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Quanto do movimento se conserva no chão. O gelo usa 0,98.</p><p data-lang="en" lang="en" hidden>How much movement is kept on the ground. Ice uses 0.98.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>0.6</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>surfaceType</code><span class="type">string</span></h3>
+          <div><p data-lang="pt">O material usado no brilho: <code>stone</code>, <code>foliage</code>, <code>magma</code>, <code>water</code> ou <code>lava</code>. Ver <a href="/docs/blocks/#propriedades">Cor, superfície e luz</a>.</p><p data-lang="en" lang="en" hidden>The material used for the shine: <code>stone</code>, <code>foliage</code>, <code>magma</code>, <code>water</code> or <code>lava</code>. See <a href="/docs/blocks/#propriedades">Colour, surface and light</a>.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>'default'</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>meshType, meshBuilder</code></h3>
+          <div><p data-lang="pt">Troca o cubo por outra forma. Ver <a href="/docs/blocks/#formas-proprias">Formas próprias</a>.</p><p data-lang="en" lang="en" hidden>Swaps the cube for another shape. See <a href="/docs/blocks/#formas-proprias">Custom shapes</a>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>fluid, flows, swimmable, fluidConfig</code></h3>
+          <div><p data-lang="pt">Fazem do bloco um líquido. Ver <a href="/docs/fluids/#registrar-fluidos">Registrar um fluido</a>.</p><p data-lang="en" lang="en" hidden>Turn the block into a liquid. See <a href="/docs/fluids/#registrar-fluidos">Registering a fluid</a>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>air</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Trata o bloco como vazio: sem desenho e sem colisão.</p><p data-lang="en" lang="en" hidden>Treats the block as empty: not drawn and no collision.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>false</code></p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="metodos"><span data-lang="pt">Métodos</span><span data-lang="en" lang="en" hidden>Methods</span></h2>
+        <div class="entry">
+          <h3><code>register(config)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Registra um bloco. Repetir um <code>id</code> substitui o anterior.</p><p data-lang="en" lang="en" hidden>Registers a block. Reusing an <code>id</code> replaces the previous one.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>get(id)</code><span class="type">BlockConfig | undefined</span></h3>
+          <div><p data-lang="pt">A configuração completa, com os padrões preenchidos.</p><p data-lang="en" lang="en" hidden>The full configuration, with defaults filled in.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getByName(name)</code><span class="type">BlockConfig | undefined</span></h3>
+          <div><p data-lang="pt">A mesma busca, pelo nome.</p><p data-lang="en" lang="en" hidden>The same lookup, by name.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getAll()</code><span class="type">BlockConfig[]</span></h3>
+          <div><p data-lang="pt">Todos os blocos registrados nesta thread.</p><p data-lang="en" lang="en" hidden>Every block registered on this thread.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="consultas-rapidas"><span data-lang="pt">Consultas rápidas</span><span data-lang="en" lang="en" hidden>Fast queries</span></h2>
+        <p data-lang="pt">Leem tabelas prontas, sem buscar o objeto do bloco. Podem ser chamadas para cada voxel de um chunk.</p><p data-lang="en" lang="en" hidden>They read ready-made tables instead of looking up the block object. They can be called for every voxel of a chunk.</p>
+        <div class="entry">
+          <h3><code>isSolid(id), isOpaque(id), isTransparent(id)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Colisão, bloqueio de luz e transparência. Um id sem registro conta como transparente.</p><p data-lang="en" lang="en" hidden>Collision, light blocking and transparency. An unregistered id counts as transparent.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isAir(id)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Verdadeiro para ids negativos e para blocos com <code>air: true</code>.</p><p data-lang="en" lang="en" hidden>True for negative ids and for blocks with <code>air: true</code>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isFluid(id), flows(id), isSwimmable(id)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Se é líquido, se escorre e se dá para nadar nele.</p><p data-lang="en" lang="en" hidden>Whether it is a liquid, whether it spreads and whether it can be swum in.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isInteractable(id)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Verdadeiro para o que não é ar nem fluido.</p><p data-lang="en" lang="en" hidden>True for anything that is neither air nor fluid.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getColor(id)</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">A cor. Um id sem registro devolve branco.</p><p data-lang="en" lang="en" hidden>The colour. An unregistered id returns white.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getLightEmission(id), getLightOpacity(id)</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Luz emitida e luz perdida, de 0 a 15.</p><p data-lang="en" lang="en" hidden>Light emitted and light lost, from 0 to 15.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getSlipperiness(id)</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">O atrito usado pelo jogador.</p><p data-lang="en" lang="en" hidden>The friction used by the player.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
+        <ul class="cautions">
+          <li><span data-lang="pt"><strong>Registre em todos os workers.</strong> Um bloco registrado só no engine worker sai branco e sem colisão nos chunks gerados.</span><span data-lang="en" lang="en" hidden><strong>Register in every worker.</strong> A block registered only in the engine worker comes out white and without collision in generated chunks.</span></li>
+          <li><span data-lang="pt"><strong>Um fluido precisa de <code>solid: false</code> e <code>opaque: false</code>.</strong> Os dois começam em <code>true</code>, e sem isso o jogador anda sobre a água.</span><span data-lang="en" lang="en" hidden><strong>A fluid needs <code>solid: false</code> and <code>opaque: false</code>.</strong> Both start as <code>true</code>, and without that the player walks on water.</span></li>
+          <li><span data-lang="pt"><strong>A luz só funciona em ids até 127.</strong> Acima disso, o bloco não emite luz e a luz passa por ele. Deixe os primeiros ids para blocos que brilham ou fazem sombra.</span><span data-lang="en" lang="en" hidden><strong>Light only works for ids up to 127.</strong> Above that, the block emits no light and light passes through it. Keep the first ids for blocks that glow or cast shade.</span></li>
+          <li><span data-lang="pt"><strong>No raymarch, o maior id é 254.</strong> Ficar até 127 gasta metade da memória. Ver <a href="/docs/api/brickmap/">Malha ou raymarch</a>.</span><span data-lang="en" lang="en" hidden><strong>In raymarch, the highest id is 254.</strong> Staying within 127 uses half the memory. See <a href="/docs/api/brickmap/">Mesh or raymarch</a>.</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/blocks/#propriedades"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a><a href="/docs/blocks/#formas-proprias"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a><a href="/docs/fluids/#registrar-fluidos"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a><a href="/docs/api/run-chunk-worker/"><span>runChunkWorker</span></a></p>
+        <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/blocks/BlockRegistry.ts" target="_blank" rel="noreferrer">engine/blocks/BlockRegistry.ts</a></p>
+      </section>
+      <nav class="pager">
+        <a rel="prev" href="/docs/api/game-loop/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span>GameLoop</span></a>
+        <a rel="next" href="/docs/blocks/#propriedades"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

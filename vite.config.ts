@@ -32,7 +32,7 @@ const apiPages = (): Record<string, string> => {
  */
 const docsPages = (): Record<string, string> => {
   const dir = fileURLToPath(new URL('./docs', import.meta.url));
-  const skip = new Set(['api', 'en', 'src', 'pages']);
+  const skip = new Set(['api', 'en', 'src', 'pages', 'site']);
   const inputs: Record<string, string> = {};
   for (const name of readdirSync(dir)) {
     if (skip.has(name)) continue;

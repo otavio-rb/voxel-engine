@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>CaveCarver · voxel</title>
+  <meta name="description" content="Escava cavernas em um chunk já preenchido com rocha: túneis, câmaras, ravinas, poços e geodos. Você descreve cada tipo de caverna, e ele faz os buracos."/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
+</head>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/">voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
+    </div>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Filtrar" aria-label="Filtrar o menu" data-en="Filter"/>
+      <nav aria-label="Documentação">
+      <section>
+        <h2><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></h2>
+        <ul>
+          <li><a href="/docs/"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/getting-started/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/architecture/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/architecture/#coordenadas"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></span></li>
+          <li><a href="/docs/limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></h2>
+        <ul>
+          <li><a href="/docs/api/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/api/event-emitter/"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/api/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span>Engine worker</span></h2>
+        <ul>
+          <li><a href="/docs/api/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/api/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/api/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/api/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></h2>
+        <ul>
+          <li><a href="/docs/block-registry/"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/blocks/#propriedades"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/blocks/#formas-proprias"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></h2>
+        <ul>
+          <li><a href="/docs/api/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/api/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/api/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/api/generator-types/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/api/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/api/terrain-generator/"><span>createWorld</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></span></li>
+          <li><a href="/docs/api/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/" aria-current="page"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/api/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></h2>
+        <ul>
+          <li><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/chunk-worker/#opcoes-do-mundo"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/editing/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-loading/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></span></li>
+          <li><a href="/docs/api/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/api/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/api/types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></h2>
+        <ul>
+          <li><a href="/docs/api/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/api/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/api/player/"><span>Player</span></a></li>
+          <li><a href="/docs/api/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/api/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/api/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></h2>
+        <ul>
+          <li><a href="/docs/fluids/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/fluids/#registrar-fluidos"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/api/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/api/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/api/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></h2>
+        <ul>
+          <li><a href="/docs/api/brickmap/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/api/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/api/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/api/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/api/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/api/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/rendering/#objetos-three-js"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></h2>
+        <ul>
+          <li><a href="/docs/api/frame-profiler/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/performance/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></h2>
+        <ul>
+          <li><a href="/docs/practical/#lidar-de-drone"><span data-lang="pt">Lidar de drone</span><span data-lang="en" lang="en" hidden>Drone lidar</span></a></li>
+          <li><a href="/docs/practical/#tomografia"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/practical/#relevo-e-agua-reais"><span data-lang="pt">Relevo e lugares reais</span><span data-lang="en" lang="en" hidden>Real terrain and places</span></a></li>
+          <li><a href="/docs/practical/#gemeo-digital"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-simulation/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </section>
+      </nav>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
+    </div>
+  </aside>
+  <main>
+    <header class="intro">
+      <h1><span>CaveCarver</span></h1>
+      <p data-lang="pt">Escava cavernas em um chunk já preenchido com rocha: túneis, câmaras, ravinas, poços e geodos. Você descreve cada tipo de caverna, e ele faz os buracos.</p><p data-lang="en" lang="en" hidden>Digs caves into a chunk already filled with rock: tunnels, chambers, ravines, shafts and geodes. You describe each kind of cave, and it makes the holes.</p>
+    </header>
+
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">Um bloco de pedra com um canto removido. Mude os números do começo e veja as galerias mudarem.</p><p data-lang="en" lang="en" hidden>A block of stone with one corner removed. Change the numbers at the top and watch the galleries change.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"cave-carver","code":{"pt":"const LADO = 64;\nconst tunelLargura = 0.26;  // maior, túneis mais largos\nconst tunelEscala = 30;     // maior, curvas mais longas\nconst camaraLimiar = 0.4;   // menor, mais câmaras\nconst seed = 3;\n\nconst pedra = voxelVolume(LADO, (ctx) => {\n  // 1. Preencher com rocha.\n  for (let x = 0; x \u003c LADO; x++)\n    for (let z = 0; z \u003c LADO; z++)\n      for (let y = 0; y \u003c LADO; y++)\n        ctx.setBlock(x, y, z, BLOCKS.stone);\n\n  // 2. Escavar.\n  new CaveCarver(ctx, {\n    seaLevel: 0,\n    waterBlockId: BLOCKS.water,\n    lavaBlockId: BLOCKS.lava,\n    rockBlockIds: [BLOCKS.stone],\n    sampleSurfaceHeight: () => 90,  // acima deste recorte\n    biomes: [{\n      id: 'comum',\n      test: () => true,\n      profile: {\n        tunnelScale: tunelEscala,\n        tunnelWidth: tunelLargura,\n        tunnelSquash: 0.8,\n        chamberScale: 34,\n        chamberThreshold: camaraLimiar,\n        wall: BLOCKS.dirt,\n        floor: BLOCKS.sand,\n        lined: true\n      }\n    }]\n  }).apply();\n\n  // 3. Tirar um canto, só para enxergar por dentro.\n  for (let x = LADO / 2; x \u003c LADO; x++)\n    for (let z = LADO / 2; z \u003c LADO; z++)\n      for (let y = 0; y \u003c LADO; y++) ctx.clearBlock(x, y, z);\n}, seed);\n\nconst malha = new ChunkGeometry(pedra.getData()).getData();\nconst cena = view3D({ target: [32, 28, 32], distance: 92, autoRotate: false });\ncena.add(voxelMesh(malha.opaque));\ncena.add(voxelMesh(malha.water, { transparent: true, opacity: 0.6 }));\n\nconst vazios = pedra.blocks.filter((id) => id === AIR).length - LADO * LADO * LADO / 4;\nprint('escavado:', (vazios / (LADO ** 3 * 0.75) * 100).toFixed(1) + '% do que está à vista');","en":"const SIDE = 64;\nconst tunnelWidth = 0.26;     // higher, wider tunnels\nconst tunnelScale = 30;       // higher, longer curves\nconst chamberThreshold = 0.4; // lower, more chambers\nconst seed = 3;\n\nconst rock = voxelVolume(SIDE, (ctx) => {\n  // 1. Fill with rock.\n  for (let x = 0; x \u003c SIDE; x++)\n    for (let z = 0; z \u003c SIDE; z++)\n      for (let y = 0; y \u003c SIDE; y++)\n        ctx.setBlock(x, y, z, BLOCKS.stone);\n\n  // 2. Dig.\n  new CaveCarver(ctx, {\n    seaLevel: 0,\n    waterBlockId: BLOCKS.water,\n    lavaBlockId: BLOCKS.lava,\n    rockBlockIds: [BLOCKS.stone],\n    sampleSurfaceHeight: () => 90,  // above this cutout\n    biomes: [{\n      id: 'plain',\n      test: () => true,\n      profile: {\n        tunnelScale,\n        tunnelWidth,\n        tunnelSquash: 0.8,\n        chamberScale: 34,\n        chamberThreshold,\n        wall: BLOCKS.dirt,\n        floor: BLOCKS.sand,\n        lined: true\n      }\n    }]\n  }).apply();\n\n  // 3. Remove one corner, only to see inside.\n  for (let x = SIDE / 2; x \u003c SIDE; x++)\n    for (let z = SIDE / 2; z \u003c SIDE; z++)\n      for (let y = 0; y \u003c SIDE; y++) ctx.clearBlock(x, y, z);\n}, seed);\n\nconst mesh = new ChunkGeometry(rock.getData()).getData();\nconst scene = view3D({ target: [32, 28, 32], distance: 92, autoRotate: false });\nscene.add(voxelMesh(mesh.opaque));\nscene.add(voxelMesh(mesh.water, { transparent: true, opacity: 0.6 }));\n\nconst empty = rock.blocks.filter((id) => id === AIR).length - SIDE * SIDE * SIDE / 4;\nprint('dug out:', (empty / (SIDE ** 3 * 0.75) * 100).toFixed(1) + '% of what is in view');"}}</script>
+
+    <article>
+      <section>
+        <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
+        <p data-lang="pt">Dentro de um gerador próprio, depois de preencher a rocha. Quem usa <a href="/docs/api/terrain-generator/">createWorld</a> não precisa chamar esta classe: basta passar a opção <code>caves</code>. Para formas que não são cavernas, como ilhas flutuantes, use <a href="/docs/api/custom-generator/">customGenerator</a>.</p><p data-lang="en" lang="en" hidden>Inside a generator of your own, after filling in the rock. With <a href="/docs/api/terrain-generator/">createWorld</a> there is no need to call this class: pass the <code>caves</code> option instead. For shapes that are not caves, such as floating islands, use <a href="/docs/api/custom-generator/">customGenerator</a>.</p>
+      </section>
+      <section>
+        <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
+        <p data-lang="pt">Chunk worker, dentro de <code>generate</code>.</p><p data-lang="en" lang="en" hidden>Chunk worker, inside <code>generate</code>.</p>
+        <pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">CaveCarver</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="construtor-e-metodos"><span data-lang="pt">Construtor e métodos</span><span data-lang="en" lang="en" hidden>Constructor and methods</span></h2>
+        <div class="entry">
+          <h3><code>new CaveCarver(ctx, options)</code></h3>
+          <div><p data-lang="pt"><code>ctx</code> é o contexto que o gerador recebe. Crie um por chunk.</p><p data-lang="en" lang="en" hidden><code>ctx</code> is the context the generator receives. Create one per chunk.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>apply()</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Escava, reveste as paredes, coloca os geodos e decora. Chame uma vez por chunk.</p><p data-lang="en" lang="en" hidden>Digs, lines the walls, places geodes and decorates. Call it once per chunk.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>biomeAt(x, y, z)</code><span class="type">string</span></h3>
+          <div><p data-lang="pt">O <code>id</code> do tipo de caverna naquele ponto.</p><p data-lang="en" lang="en" hidden>The <code>id</code> of the kind of cave at that point.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="opcoes"><span data-lang="pt">Opções</span><span data-lang="en" lang="en" hidden>Options</span></h2>
+        <div class="entry">
+          <h3><code>biomes</code><span class="type">CaveBiomeConfig[]</span></h3>
+          <div><p data-lang="pt">Os tipos de caverna, cada um com <code>id</code>, <code>test</code> e <code>profile</code>. Vale o primeiro em que <code>test</code> for verdadeiro, então deixe o mais geral por último.</p><p data-lang="en" lang="en" hidden>The kinds of cave, each with <code>id</code>, <code>test</code> and <code>profile</code>. The first whose <code>test</code> is true wins, so keep the most general one last.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>rockBlockIds</code><span class="type">number[]</span></h3>
+          <div><p data-lang="pt">Os blocos que podem ser revestidos. Minérios fora da lista não são trocados por parede. A escavação remove qualquer bloco.</p><p data-lang="en" lang="en" hidden>The blocks that can be lined. Ores left out of the list are not replaced by wall. Digging removes any block.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>sampleSurfaceHeight(ctx, x, z)</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">A altura do terreno. Precisa ser a mesma conta que criou o relevo.</p><p data-lang="en" lang="en" hidden>The terrain height. It has to be the same formula that made the terrain.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>seaLevel</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Nível do mar. Embaixo d’água, a caverna começa mais fundo, para o mar não vazar.</p><p data-lang="en" lang="en" hidden>Sea level. Under water, caves start deeper, so the sea does not leak in.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>waterBlockId, lavaBlockId</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Os blocos dos lagos e da lava.</p><p data-lang="en" lang="en" hidden>The blocks used for lakes and lava.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>entrance</code><span class="type">CaveEntranceOptions</span></h3>
+          <div><p data-lang="pt">Onde a caverna se abre para a superfície. Um <code>threshold</code> menor cria mais entradas.</p><p data-lang="en" lang="en" hidden>Where caves open to the surface. A lower <code>threshold</code> makes more entrances.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>{ threshold: 0.52 }</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>geodes</code><span class="type">CaveGeodeOptions</span></h3>
+          <div><p data-lang="pt">Esferas ocas de cristal, com casca, faixa e núcleo. Sem esta opção, não há geodos.</p><p data-lang="en" lang="en" hidden>Hollow crystal spheres, with shell, band and core. Without this option there are no geodes.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>lavaSeaY(ctx, x, z, climate)</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Controla a altura da lava nos tipos com <code>floodsWithLava</code>. A lava começa 28 voxels abaixo do valor devolvido.</p><p data-lang="en" lang="en" hidden>Controls the lava height in kinds with <code>floodsWithLava</code>. Lava starts 28 voxels below the returned value.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isUnderSurfaceFeature(x, z)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Marca colunas que nunca se abrem para o céu, como as de um vulcão.</p><p data-lang="en" lang="en" hidden>Marks columns that never open to the sky, such as those of a volcano.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>chamberSize(ctx, x, z, base)</code><span class="type">{ rx, ry, rz }</span></h3>
+          <div><p data-lang="pt">Muda o tamanho de cada câmara grande.</p><p data-lang="en" lang="en" hidden>Changes the size of each large chamber.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>chamberLakeThreshold</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Quanto menor, mais câmaras têm um lago no fundo.</p><p data-lang="en" lang="en" hidden>The lower it is, the more chambers have a lake at the bottom.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>0.42</code></p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="perfil-de-um-tipo-de-caverna"><span data-lang="pt">Perfil de um tipo de caverna</span><span data-lang="en" lang="en" hidden>Profile of a kind of cave</span></h2>
+        <p data-lang="pt">O campo <code>profile</code> de cada item de <code>biomes</code>.</p><p data-lang="en" lang="en" hidden>The <code>profile</code> field of each item in <code>biomes</code>.</p>
+        <div class="entry">
+          <h3><code>tunnelScale, tunnelWidth</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">O comprimento das curvas, em voxels, e a largura dos túneis, em geral de 0,15 a 0,35.</p><p data-lang="en" lang="en" hidden>The length of the curves, in voxels, and the width of the tunnels, usually from 0.15 to 0.35.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>tunnelSquash</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Proporção vertical. Abaixo de 1 os túneis ficam achatados, e acima ficam altos.</p><p data-lang="en" lang="en" hidden>Vertical proportion. Below 1 tunnels are flat, above it they are tall.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>chamberScale, chamberThreshold</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">O tamanho das câmaras arredondadas e o limiar delas. Um limiar menor cria mais câmaras.</p><p data-lang="en" lang="en" hidden>The size of the rounded chambers and their threshold. A lower threshold makes more chambers.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>lined, wall, floor</code></h3>
+          <div><p data-lang="pt">Com <code>lined: true</code>, as paredes e o chão recebem esses blocos. Com <code>false</code>, a rocha fica à mostra.</p><p data-lang="en" lang="en" hidden>With <code>lined: true</code>, walls and floor take these blocks. With <code>false</code>, the rock stays exposed.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>blotchWallBlock, blotchFloorBlock</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Um segundo bloco, em manchas.</p><p data-lang="en" lang="en" hidden>A second block, in patches.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>veinBlock, veinThreshold</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Veios na parede e no chão. O padrão é o do limiar: quanto menor, mais raros.</p><p data-lang="en" lang="en" hidden>Veins in walls and floor. The default is the threshold: the lower it is, the rarer they are.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>-0.6</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>looseFloorBlock, looseFloorThreshold</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Entulho no chão, só quando <code>lined</code> é <code>false</code>. O padrão é o do limiar.</p><p data-lang="en" lang="en" hidden>Rubble on the floor, only when <code>lined</code> is <code>false</code>. The default is the threshold.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>0.7</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>floodsWithLava, allowsGeodes</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Permitem lava e geodos neste tipo de caverna.</p><p data-lang="en" lang="en" hidden>Allow lava and geodes in this kind of cave.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>false</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>decorate(h, x, y, z, info)</code></h3>
+          <div><p data-lang="pt">Chamada em cada vazio encostado no chão, no teto ou na água. <code>info.roll</code> é um sorteio de 0 a 1 que não muda para o mesmo lugar.</p><p data-lang="en" lang="en" hidden>Called for each empty cell touching floor, ceiling or water. <code>info.roll</code> is a 0 to 1 draw that never changes for the same place.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>decorateStructure(h, x, y, z, roll)</code></h3>
+          <div><p data-lang="pt">Para peças grandes e raras, que podem cruzar a borda do chunk.</p><p data-lang="en" lang="en" hidden>For large, rare pieces that may cross the chunk border.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
+        <ul class="cautions">
+          <li><span data-lang="pt"><strong>Ravinas, câmaras grandes e poços têm altura fixa no código.</strong> As ravinas têm o topo entre 54 e 83, e o centro das câmaras fica de -113 a 36. Em um mundo com outra faixa vertical, eles podem não aparecer.</span><span data-lang="en" lang="en" hidden><strong>Ravines, large chambers and shafts have heights fixed in the code.</strong> Ravine tops lie between 54 and 83, and chamber centres from -113 to 36. In a world with another vertical range, they may not show up.</span></li>
+          <li><span data-lang="pt"><strong>As medidas são em voxels, não em blocos.</strong> Com <code>voxelsPerBlock</code> maior que 1, aumente as escalas na mesma proporção.</span><span data-lang="en" lang="en" hidden><strong>Measures are in voxels, not blocks.</strong> With <code>voxelsPerBlock</code> above 1, raise the scales in the same proportion.</span></li>
+          <li><span data-lang="pt"><strong>Use só coordenadas para decidir algo.</strong> <code>Math.random</code> em <code>decorate</code> faz a decoração mudar toda vez que o chunk é gerado de novo.</span><span data-lang="en" lang="en" hidden><strong>Decide things from coordinates only.</strong> <code>Math.random</code> inside <code>decorate</code> makes decoration change every time the chunk is generated again.</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/api/terrain-generator/"><span>createWorld</span></a><a href="/docs/api/world-generator/"><span>WorldGenerator</span></a><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span><a href="/docs/api/custom-generator/"><span>customGenerator</span></a></p>
+        <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/world/generation/caves.ts" target="_blank" rel="noreferrer">engine/world/generation/caves.ts</a></p>
+      </section>
+      <nav class="pager">
+        <a rel="prev" href="/docs/api/custom-generator/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span>customGenerator</span></a>
+        <a rel="next" href="/docs/api/rng/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

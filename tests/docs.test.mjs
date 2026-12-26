@@ -7,7 +7,7 @@ import { loadEngine } from './helpers.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const docs = join(root, 'docs');
-const manual = ['', ...readdirSync(docs).filter((name) => !['api', 'src', 'pages'].includes(name) && statSync(join(docs, name)).isDirectory())];
+const manual = ['', ...readdirSync(docs).filter((name) => !['api', 'src', 'pages', 'site'].includes(name) && statSync(join(docs, name)).isDirectory())];
 const read = (page) => readFileSync(join(docs, page, 'index.html'), 'utf8');
 
 test('manual: todo link interno leva a uma pagina e a uma ancora que existem', () => {

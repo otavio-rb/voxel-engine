@@ -1,0 +1,71 @@
+/** O lado do navegador de uma pagina de `docs/site/`: o filtro do menu e o codigo editavel. */
+import { isEn } from '../api/i18n';
+import { Playground } from '../api/playground';
+
+const en = isEn();
+
+// ─── Menu ───────────────────────────────────────────────────────────────────
+const menu = document.getElementById('menu')!;
+const filter = document.getElementById('menu-filter') as HTMLInputElement;
+const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+if (en) filter.placeholder = filter.ariaLabel = filter.dataset.en!;
+filter.addEventListener('input', () => {
+  const words = fold(filter.value).split(/\s+/).filter(Boolean);
+  let shown = 0;
+  for (const section of menu.querySelectorAll<HTMLElement>('nav section')) {
+    const chapter = fold(section.querySelector('h2')!.textContent!);
+    let visible = 0;
+    for (const item of section.querySelectorAll('li')) {
+      const text = `${chapter} ${fold(item.textContent!)}`;
+      item.hidden = !words.every((word) => text.includes(word));
+      if (!item.hidden) visible++;
+    }
+    section.hidden = visible === 0;
+    shown += visible;
+  }
+  document.getElementById('menu-empty')!.hidden = shown > 0;
+});
+
+const toggle = document.getElementById('menu-toggle')!;
+toggle.addEventListener('click', () => toggle.setAttribute('aria-expanded', String(menu.classList.toggle('open'))));
+
+const body = document.getElementById('menu-body')!;
+const current = menu.querySelector<HTMLElement>('[aria-current]');
+if (current) body.scrollTop = current.offsetTop - body.clientHeight / 2;
+
+// ─── Demonstracao ───────────────────────────────────────────────────────────
+const data = JSON.parse(document.getElementById('demo-data')!.textContent!) as {
+  id: string;
+  code: { pt: string; en: string };
+  visual?: '2d' | 'webgl';
+};
+const root = document.getElementById('demo')!;
+
+const demo = new Playground(
+  { id: en ? `${data.id}:en` : data.id, code: en ? data.code.en : data.code.pt, visual: data.visual },
+  root,
+  {
+    background: 0x111111,
+    autoRunMs: 900,
+    size: (width, aspect) => ({ width, height: Math.round(aspect ? width / aspect : Math.min(520, Math.max(300, width * 0.68))) }),
+    labels: en
+      ? {
+          copy: 'Copy', copied: 'Copied', running: 'running…', stopped: 'stopped', demoStopped: '', error: 'error',
+          frozen: 'The last edit froze the page, so it did not run by itself. Fix the code and run it, or reset it.'
+        }
+      : { copy: 'Copiar', copied: 'Copiado', demoStopped: '' }
+  }
+);
+demo.start();
+
+// O palco e medido ao executar; se a coluna mudar de largura, a cena precisa ser montada de novo.
+const result = root.querySelector('.result')!;
+let width = result.clientWidth;
+let timer = 0;
+new ResizeObserver(() => {
+  if (Math.abs(result.clientWidth - width) < 2) return;
+  width = result.clientWidth;
+  clearTimeout(timer);
+  timer = window.setTimeout(() => void demo.run(), 250);
+}).observe(result);

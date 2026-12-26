@@ -200,7 +200,7 @@ The [API reference](https://voxel-engine-js.vercel.app/docs/api/?lang=en) has an
 | `npm test` | Tests |
 | `npm run server` | Multiplayer server for the game |
 | `npm run gen:api` | Generates the API reference pages |
-| `node scripts/gen-docs-pages.mjs` | Generates the manual pages |
+| `npm run gen:docs` | Generates the manual pages and the new documentation |
 
 The manual text lives in `docs/pages/pt` and `docs/pages/en`, and its code in `docs/pages/snippets`. The `docs/*/index.html` pages are generated: edit the Markdown and run the command.
 

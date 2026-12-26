@@ -14,6 +14,7 @@
     "check": "npm run typecheck && npm run check:boundary && npm run check:shared",
     "server": "node examples/game/server/index.js",
     "gen:api": "node scripts/gen-api-pages.mjs",
+    "gen:docs": "node scripts/gen-docs-pages.mjs && node scripts/gen-site-pages.mjs",
     "gen:palette": "node scripts/build-geo-palette.mjs",
     "prebuild": "npm run gen:api"
   },

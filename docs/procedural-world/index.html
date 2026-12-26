@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>ProceduralWorld · voxel</title>
+  <meta name="description" content="O mundo carregado em volta da câmera. Ele pede os chunks que faltam, descarrega os que ficaram longe e permite ler e editar voxels."/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Roboto+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
+</head>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/">voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
+    </div>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Filtrar" aria-label="Filtrar o menu" data-en="Filter"/>
+      <nav aria-label="Documentação">
+      <section>
+        <h2><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></h2>
+        <ul>
+          <li><a href="/docs/"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/getting-started/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/architecture/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/architecture/#coordenadas"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></span></li>
+          <li><a href="/docs/limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></h2>
+        <ul>
+          <li><a href="/docs/api/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/api/event-emitter/"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/api/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span>Engine worker</span></h2>
+        <ul>
+          <li><a href="/docs/api/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/api/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/api/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/api/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></h2>
+        <ul>
+          <li><a href="/docs/block-registry/"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/blocks/#propriedades"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/blocks/#formas-proprias"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></h2>
+        <ul>
+          <li><a href="/docs/api/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/api/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/api/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/api/generator-types/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/api/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/api/terrain-generator/"><span>createWorld</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></span></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></span></li>
+          <li><a href="/docs/api/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/api/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></h2>
+        <ul>
+          <li><a href="/docs/procedural-world/" aria-current="page"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/chunk-worker/#opcoes-do-mundo"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/editing/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-loading/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></span></li>
+          <li><a href="/docs/api/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/api/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/api/types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></h2>
+        <ul>
+          <li><a href="/docs/api/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/api/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/api/player/"><span>Player</span></a></li>
+          <li><a href="/docs/api/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/api/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/api/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></h2>
+        <ul>
+          <li><a href="/docs/fluids/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/fluids/#registrar-fluidos"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/api/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/api/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/api/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></h2>
+        <ul>
+          <li><a href="/docs/api/brickmap/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/api/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/api/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/api/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/api/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/api/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/rendering/#objetos-three-js"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></h2>
+        <ul>
+          <li><a href="/docs/api/frame-profiler/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/performance/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </section>
+      <section>
+        <h2><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></h2>
+        <ul>
+          <li><a href="/docs/practical/#lidar-de-drone"><span data-lang="pt">Lidar de drone</span><span data-lang="en" lang="en" hidden>Drone lidar</span></a></li>
+          <li><a href="/docs/practical/#tomografia"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/practical/#relevo-e-agua-reais"><span data-lang="pt">Relevo e lugares reais</span><span data-lang="en" lang="en" hidden>Real terrain and places</span></a></li>
+          <li><a href="/docs/practical/#gemeo-digital"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-simulation/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </section>
+      </nav>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
+    </div>
+  </aside>
+  <main>
+    <header class="intro">
+      <h1><span>ProceduralWorld</span></h1>
+      <p data-lang="pt">O mundo carregado em volta da câmera. Ele pede os chunks que faltam, descarrega os que ficaram longe e permite ler e editar voxels.</p><p data-lang="en" lang="en" hidden>The world loaded around the camera. It requests the chunks that are missing, unloads those left behind and lets you read and edit voxels.</p>
+    </header>
+
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">Cada quadrado é um chunk. A câmera anda, chunks novos sobem na frente e os de trás somem.</p><p data-lang="en" lang="en" hidden>Each square is a chunk. The camera moves, new chunks rise ahead and those behind disappear.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"procedural-world","code":{"pt":"const velocidade = 14;   // voxels por segundo\nconst alcance = 4;       // renderDistance, em chunks\n\nconst demo = worldSandbox({\n  generator: {\n    id: 'piso',\n    // Um piso liso, com uma cor por chunk.\n    generate(ctx) {\n      if (ctx.startY !== 0) return;\n      const n = (ctx.startX + ctx.startZ) / ctx.size;\n      const cor = n % 2 ? BLOCKS.snow : BLOCKS.stone;\n      for (let x = ctx.startX; x \u003c ctx.endX; x++)\n        for (let z = ctx.startZ; z \u003c ctx.endZ; z++)\n          ctx.setBlock(x, 0, z, cor);\n    }\n  },\n  world: {\n    chunkSize: 16,\n    renderDistance: alcance,\n    verticalRenderDistance: 0,\n    chunkYRange: [0, 0],   // uma camada só\n    surfacePinRange: [0, 0],\n    fluidSimulation: 'none'\n  },\n  shadows: false,\n  shaders: false\n});\nconst { world, camera, controls } = demo;\n\n// A câmera olha de cima; o mundo carrega em volta dela.\ncamera.position.set(0, 115, 0);\ncontrols.target.set(-8, 0, 0);\ncontrols.autoRotate = false;\n\n// Sem céu e sem efeitos: só os chunks.\nworld.getSky().visible = false;\nworld.setTime('noon');\nworld.toggleShaders(false);\ndemo.scene.background = new THREE.Color(0x111111);\n\nlet carregados = 0;\nworld.events.on('chunk:ready', () => carregados++);\n\ndemo.onFrame((ms) => {\n  const passo = velocidade * ms / 1000;\n  camera.position.x -= passo;\n  controls.target.x -= passo;\n  demo.hud(\n    world.getLoadedChunkCount() + ' chunks agora, ' +\n    carregados + ' desde o início'\n  );\n});","en":"const speed = 14;        // voxels per second\nconst range = 4;         // renderDistance, in chunks\n\nconst demo = worldSandbox({\n  generator: {\n    id: 'floor',\n    // A flat floor, one colour per chunk.\n    generate(ctx) {\n      if (ctx.startY !== 0) return;\n      const n = (ctx.startX + ctx.startZ) / ctx.size;\n      const colour = n % 2 ? BLOCKS.snow : BLOCKS.stone;\n      for (let x = ctx.startX; x \u003c ctx.endX; x++)\n        for (let z = ctx.startZ; z \u003c ctx.endZ; z++)\n          ctx.setBlock(x, 0, z, colour);\n    }\n  },\n  world: {\n    chunkSize: 16,\n    renderDistance: range,\n    verticalRenderDistance: 0,\n    chunkYRange: [0, 0],   // a single layer\n    surfacePinRange: [0, 0],\n    fluidSimulation: 'none'\n  },\n  shadows: false,\n  shaders: false\n});\nconst { world, camera, controls } = demo;\n\n// The camera looks down; the world loads around it.\ncamera.position.set(0, 115, 0);\ncontrols.target.set(-8, 0, 0);\ncontrols.autoRotate = false;\n\n// No sky and no effects: only the chunks.\nworld.getSky().visible = false;\nworld.setTime('noon');\nworld.toggleShaders(false);\ndemo.scene.background = new THREE.Color(0x111111);\n\nlet loaded = 0;\nworld.events.on('chunk:ready', () => loaded++);\n\ndemo.onFrame((ms) => {\n  const step = speed * ms / 1000;\n  camera.position.x -= step;\n  controls.target.x -= step;\n  demo.hud(\n    world.getLoadedChunkCount() + ' chunks now, ' +\n    loaded + ' since the start'\n  );\n});"}}</script>
+
+    <article>
+      <section>
+        <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
+        <p data-lang="pt">A engine cria o mundo para você, e um plugin o recebe em <code>ctx.world</code>. Crie um à mão só se não for usar <a href="/docs/api/run-engine-worker/">runEngineWorker</a>. Para um único volume pequeno e parado, <a href="/docs/api/chunk-data/">ChunkData</a> e <a href="/docs/api/chunk-geometry/">ChunkGeometry</a> bastam.</p><p data-lang="en" lang="en" hidden>The engine creates the world for you, and a plugin gets it as <code>ctx.world</code>. Create one by hand only when not using <a href="/docs/api/run-engine-worker/">runEngineWorker</a>. For a single small, still volume, <a href="/docs/api/chunk-data/">ChunkData</a> and <a href="/docs/api/chunk-geometry/">ChunkGeometry</a> are enough.</p>
+      </section>
+      <section>
+        <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
+        <p data-lang="pt">Engine worker. A geração acontece nos chunk workers.</p><p data-lang="en" lang="en" hidden>Engine worker. Generation happens in the chunk workers.</p>
+        <pre class="import" tabindex="0"><code><span class="tok-com">// em um plugin</span>
+<span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span> ctx<span class="tok-pun">.</span>world <span class="tok-pun">}</span>
+
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">ProceduralWorld</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="carregamento"><span data-lang="pt">Carregamento</span><span data-lang="en" lang="en" hidden>Loading</span></h2>
+        <p data-lang="pt">O alcance é um círculo em volta da câmera, do chunk mais perto para o mais longe. O tamanho, o alcance e a memória são configurados em <a href="/docs/chunk-worker/#opcoes-do-mundo">Opções do mundo</a>.</p><p data-lang="en" lang="en" hidden>The range is a circle around the camera, from the nearest chunk to the farthest. Size, range and memory are set in <a href="/docs/chunk-worker/#opcoes-do-mundo">World options</a>.</p>
+        <div class="entry">
+          <h3><code>setRenderDistance(distance)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Muda o alcance horizontal, em chunks.</p><p data-lang="en" lang="en" hidden>Changes the horizontal range, in chunks.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>reset(params?)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Apaga tudo e gera de novo. Aceita <code>seed</code>, <code>worldType</code> e <code>terrain</code>.</p><p data-lang="en" lang="en" hidden>Clears everything and generates again. Accepts <code>seed</code>, <code>worldType</code> and <code>terrain</code>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>switchDimension(dimension, position?)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Troca gerador, céu e neblina, e recarrega. Ver <a href="/docs/api/dimension-registry/">dimensionRegistry</a>.</p><p data-lang="en" lang="en" hidden>Swaps generator, sky and fog, and reloads. See <a href="/docs/api/dimension-registry/">dimensionRegistry</a>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isColumnLoaded(x, y, z)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Se o chunk daquele voxel já chegou.</p><p data-lang="en" lang="en" hidden>Whether the chunk holding that voxel has arrived.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>tick(deltaMs)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Um passo do mundo. A engine já chama. Chame você só em um mundo criado à mão.</p><p data-lang="en" lang="en" hidden>One step of the world. The engine already calls it. Call it yourself only in a world created by hand.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="ler-e-editar"><span data-lang="pt">Ler e editar</span><span data-lang="en" lang="en" hidden>Reading and editing</span></h2>
+        <p data-lang="pt">As coordenadas são inteiras, em voxels do mundo. Os detalhes estão em <a href="/docs/editing/">Leitura e edição</a>.</p><p data-lang="en" lang="en" hidden>Coordinates are integers, in world voxels. Details are in <a href="/docs/editing/">Reading and editing</a>.</p>
+        <div class="entry">
+          <h3><code>getBlock(x, y, z)</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">O id do bloco. Devolve -1 no vazio e também onde o chunk não está carregado.</p><p data-lang="en" lang="en" hidden>The block id. Returns -1 for empty space and also where the chunk is not loaded.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isBlockSolid(x, y, z)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">A consulta que a colisão usa.</p><p data-lang="en" lang="en" hidden>The query collision uses.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setBlockAt(x, y, z, id)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Troca um voxel e refaz o chunk. Não faz nada onde o chunk não está carregado.</p><p data-lang="en" lang="en" hidden>Changes one voxel and rebuilds the chunk. Does nothing where the chunk is not loaded.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setBlockFast(x, y, z, id, dirty?, borders?)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Troca um voxel sem refazer a malha. Para muitos de uma vez, seguido de <code>flushDirtyChunks</code>.</p><p data-lang="en" lang="en" hidden>Changes one voxel without rebuilding the mesh. For many at once, followed by <code>flushDirtyChunks</code>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>flushDirtyChunks(dirty, borders?)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Refaz de uma vez os chunks anotados por <code>setBlockFast</code>.</p><p data-lang="en" lang="en" hidden>Rebuilds in one go the chunks recorded by <code>setBlockFast</code>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>editSphere(center, radius, mode?, id?)</code><span class="type">{ pos, blockType }[]</span></h3>
+          <div><p data-lang="pt"><code>'destroy'</code> apaga os sólidos, <code>'fill'</code> ocupa só o vazio e <code>'paint'</code> troca só o que existe. Devolve o que mudou, com o bloco anterior.</p><p data-lang="en" lang="en" hidden><code>'destroy'</code> removes solids, <code>'fill'</code> takes only empty space and <code>'paint'</code> changes only what exists. Returns what changed, with the previous block.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>'destroy'</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>drySurfaceAt(x, z, topY, bottomY)</code><span class="type">number | null</span></h3>
+          <div><p data-lang="pt">A altura do chão seco naquela coluna. Devolve <code>null</code> se ainda não carregou ou se está debaixo d’água.</p><p data-lang="en" lang="en" hidden>The height of dry ground in that column. Returns <code>null</code> if it has not loaded yet or is under water.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="ambiente"><span data-lang="pt">Ambiente</span><span data-lang="en" lang="en" hidden>Environment</span></h2>
+        <div class="entry">
+          <h3><code>setTime(phase)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Muda a hora do dia. <code>'stop'</code> pausa o mundo todo, com fluidos e entidades, e <code>'start'</code> retoma.</p><p data-lang="en" lang="en" hidden>Changes the time of day. <code>'stop'</code> pauses the whole world, fluids and entities included, and <code>'start'</code> resumes.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getSky()</code><span class="type">Sky</span></h3>
+          <div><p data-lang="pt">O céu em uso. Ver <a href="/docs/api/sky/">Sky</a>.</p><p data-lang="en" lang="en" hidden>The sky in use. See <a href="/docs/api/sky/">Sky</a>.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setWeatherFog(near, far, color)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Começo e fim da neblina, em blocos, e a cor. Com <code>null</code> na cor, vale a do céu.</p><p data-lang="en" lang="en" hidden>Start and end of the fog, in blocks, and its colour. With <code>null</code> as the colour, the sky colour is used.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setWetness(amount)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">De 0, seco, a 1, encharcado. Escurece o chão e dá brilho.</p><p data-lang="en" lang="en" hidden>From 0, dry, to 1, soaked. Darkens the ground and makes it shine.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setShadows(enabled, options?)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Liga a sombra do sol. Ver <a href="/docs/api/shadow-map/">ShadowMap</a>.</p><p data-lang="en" lang="en" hidden>Turns on sun shadows. See <a href="/docs/api/shadow-map/">ShadowMap</a>.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="medir"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></h2>
+        <div class="entry">
+          <h3><code>getLoadedChunkCount()</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Quantos chunks estão carregados.</p><p data-lang="en" lang="en" hidden>How many chunks are loaded.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getWorkerStats()</code><span class="type">{ total, idle, busy, queued }</span></h3>
+          <div><p data-lang="pt">Os chunk workers e a fila de pedidos.</p><p data-lang="en" lang="en" hidden>The chunk workers and the request queue.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>getVoxelRamBytes(), getEstimatedGpuMemoryBytes()</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Memória dos voxels e uma estimativa da memória de vídeo.</p><p data-lang="en" lang="en" hidden>Memory taken by voxels and an estimate of video memory.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="eventos"><span data-lang="pt">Eventos</span><span data-lang="en" lang="en" hidden>Events</span></h2>
+        <div class="entry">
+          <h3><code>events.on('chunk:ready', callback)</code></h3>
+          <div><p data-lang="pt">Um chunk chegou e pode ser lido. O evento traz <code>key</code>, <code>data</code> e <code>chunkSize</code>. É a hora de reaplicar edições guardadas.</p><p data-lang="en" lang="en" hidden>A chunk has arrived and can be read. The event carries <code>key</code>, <code>data</code> and <code>chunkSize</code>. This is the time to reapply saved edits.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
+        <ul class="cautions">
+          <li><span data-lang="pt"><strong>As edições se perdem quando o chunk descarrega.</strong> Guarde o que mudou e reaplique em <code>chunk:ready</code>.</span><span data-lang="en" lang="en" hidden><strong>Edits are lost when the chunk unloads.</strong> Store what changed and reapply it on <code>chunk:ready</code>.</span></li>
+          <li><span data-lang="pt"><strong>Não use <code>setBlockAt</code> em um laço grande.</strong> Cada chamada refaz a malha do chunk. Use <code>setBlockFast</code> ou <code>editSphere</code>.</span><span data-lang="en" lang="en" hidden><strong>Do not use <code>setBlockAt</code> in a large loop.</strong> Each call rebuilds the chunk mesh. Use <code>setBlockFast</code> or <code>editSphere</code>.</span></li>
+          <li><span data-lang="pt"><strong>-1 pode significar “ainda não carregou”.</strong> Se a diferença importa, confira com <code>isColumnLoaded</code>.</span><span data-lang="en" lang="en" hidden><strong>-1 may mean “not loaded yet”.</strong> When the difference matters, check with <code>isColumnLoaded</code>.</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/chunk-worker/#opcoes-do-mundo"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a><a href="/docs/editing/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a><a href="/docs/async-loading/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a><a href="/docs/api/dimension-registry/"><span>dimensionRegistry</span></a></p>
+        <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/world/ProceduralWorld.ts" target="_blank" rel="noreferrer">engine/world/ProceduralWorld.ts</a></p>
+      </section>
+      <nav class="pager">
+        <a rel="prev" href="/docs/api/rng/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a>
+        <a rel="next" href="/docs/chunk-worker/#opcoes-do-mundo"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

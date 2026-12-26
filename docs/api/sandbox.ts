@@ -42,6 +42,8 @@ export interface Stage {
   element: HTMLElement;
   canvas: HTMLCanvasElement;
   hud: HTMLElement;
+  /** Fundo das cenas sem ceu. */
+  background?: number;
   show(): void;
   /** Largura/altura em CSS px já aplicadas ao canvas. */
   resize(aspect?: number): { width: number; height: number };
@@ -129,7 +131,7 @@ export function createViewer(
   renderer.setSize(width, height, false);
 
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(options.background ?? 0x0b1220);
+  scene.background = new THREE.Color(options.background ?? stage.background ?? 0x0b1220);
 
   const camera = new THREE.PerspectiveCamera(55, width / height, 0.1, 4000);
   const [tx, ty, tz] = options.target ?? [0, 0, 0];
@@ -362,7 +364,7 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
     sky.setDimension(dimensionRegistry.get(options.dimension ?? 'docs-overworld') ?? DEFAULT_DIMENSION);
     scene.add(sky);
   } else {
-    scene.background = new THREE.Color(0x0b1220);
+    scene.background = new THREE.Color(stage.background ?? 0x0b1220);
     scene.add(new THREE.HemisphereLight(0xcfe8ff, 0x1b222c, 1.2));
     const sol = new THREE.DirectionalLight(0xfff2d8, 1.4);
     sol.position.set(1, 1.5, 0.7);
