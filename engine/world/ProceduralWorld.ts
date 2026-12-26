@@ -364,7 +364,6 @@ export default class ProceduralWorld extends Group {
         }
       );
       this.add(this.raymarch.pass.mesh);
-      if (this.raymarch.blades) this.add(this.raymarch.blades.mesh);
       this.renderer = this.raymarch;
     } else {
       // Um passo de LOD so e valido se dividir o chunk: senao a reamostragem nao fecha.

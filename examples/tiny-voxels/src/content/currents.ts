@@ -7,7 +7,7 @@ import { blockRegistry, type FluidCurrent } from '@voxel/engine/chunk-worker';
  * Ficam depois da paleta do mundo. Os que passam de 127 fazem o chunk ocupar 16 bits por voxel: sao
  * so os da bacia de uma cachoeira, e os que aparecem quando alguem mexe num riacho.
  */
-const WATER = 30, FIRST = 114;
+const WATER = 30, FIRST = 117;
 
 /** Corrente nas oito direcoes: `RUN + k`, com k em oitavos de volta de +X para +Z. */
 export const RUN = FIRST;

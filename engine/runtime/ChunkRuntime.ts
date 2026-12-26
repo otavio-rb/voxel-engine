@@ -5,7 +5,7 @@ import { ChunkDataResult, ChunkJobData, WorkerResponse, ChunkBorders, ChunkLight
 import { blockRegistry } from '../blocks/BlockRegistry';
 import RNG from '../utils/rng';
 import { LightEngine } from '../world/LightEngine';
-import { LIGHT_RADIUS_BLOCKS, clusterLights, compactBlocks, findBlades, findSprings, packBricks } from '../render/brickmap/brickFormat';
+import { LIGHT_RADIUS_BLOCKS, clusterLights, compactBlocks, findSprings, packBricks } from '../render/brickmap/brickFormat';
 
 let lightEngine: LightEngine | null = null;
 
@@ -109,7 +109,6 @@ function handleJob(job: ChunkJobData): void {
         chunkDataResult.blocks, job.size, job.startX, job.startY, job.startZ,
         LIGHT_RADIUS_BLOCKS * (job.voxelsPerBlock ?? 1))
     : null;
-  const blades = scan ? findBlades(chunkDataResult.blocks, job.size) : null;
   const compact = scan ? compactBlocks(chunkDataResult.blocks) : null;
   if (compact) chunkDataResult.blocks = new Int16Array(0);
   const dry = job.voxelsOnly === true && uniformValue(chunkDataResult.waterLevels) === 0;
@@ -128,7 +127,6 @@ function handleJob(job: ChunkJobData): void {
     compactBlocks: compact ?? undefined,
     bricks,
     lights:  lights ?? undefined,
-    blades:  blades ?? undefined,
     springs: springs ?? undefined,
   };
 
@@ -141,7 +139,6 @@ function handleJob(job: ChunkJobData): void {
 
   if (compact) transferables.push(compact.buffer as ArrayBuffer);
   if (bricks) transferables.push(bricks.tags.buffer as ArrayBuffer, bricks.texels.buffer as ArrayBuffer, bricks.masks.buffer as ArrayBuffer);
-  if (blades) transferables.push(blades.buffer as ArrayBuffer);
   if (light) transferables.push(light.buffer as ArrayBuffer);
 
   if (geometry) {

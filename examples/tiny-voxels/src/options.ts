@@ -10,7 +10,7 @@ const ROWS: Array<{ key: Choice; name: string; text: Record<string, string> | ((
   { key: 'animals', name: 'Animais', for: 'keyboard touch pad', text: { off: 'Nenhum', few: 'Poucos', many: 'Muitos' } },
   { key: 'leaves', name: 'Folhas Caindo', for: 'keyboard touch pad', text: { true: 'Sim', false: 'Não' } },
   { key: 'wind', name: 'Vento', for: 'keyboard touch pad', text: { off: 'Desligado', breeze: 'Brisa', strong: 'Forte' } },
-  { key: 'grass', name: 'Grama', for: 'keyboard touch pad', text: { blades: 'Nova', simple: 'Simples (mais FPS)' }, reload: true },
+  { key: 'grass', name: 'Grama', for: 'keyboard touch pad', text: { voxels: 'Nova', simple: 'Simples (mais FPS)' }, reload: true },
   { key: 'sensitivity', name: 'Sensibilidade', for: 'touch pad', text: { 1: 'Mínima', 2: 'Baixa', 3: 'Média', 4: 'Alta', 5: 'Máxima' } },
   { key: 'gestures', name: 'Tocar na Tela', for: 'touch', text: { true: 'Constrói e Quebra', false: 'Só Olha' } },
   { key: 'invertY', name: 'Eixo Y', for: 'touch pad', text: { false: 'Normal', true: 'Invertido' } },

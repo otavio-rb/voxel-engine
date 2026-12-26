@@ -127,20 +127,24 @@ export interface BlockConfig {
    * voxel guardado, a colisao e a mira ficam onde estao.
    *
    *  'leaves'  folha de copa: os bricks que so tem folha balancam, e os que tem tronco ficam.
-   *  'blades'  capim: o voxel nao aparece como cubo. Uma coluna deles vira um feixe de laminas
-   *            finas com a altura dela, e o de baixo precisa de `bladeRoot`.
-   *  'plant'   planta pequena, desenhada como cubo; sai junto com o chao que a segura.
+   *  'grass'   capim: sai junto com o chao que o segura, e construir em cima dele o substitui.
+   *  'plant'   planta pequena: tambem sai junto com o chao.
    */
   sway?: BlockSway;
-  /** Com `sway: 'blades'`: e o voxel de onde o feixe nasce. */
-  bladeRoot?: boolean;
+  /**
+   * Quanto o vento desloca este voxel no desenho, de 0 (preso) a 1 (quase um voxel numa rajada).
+   * O cubo continua reto: a planta verga porque o de cima cede mais que o de baixo.
+   */
+  bend?: number;
+  /** So no raymarch: ocupa meio voxel de largura, como dois cubos menores empilhados. Para hastes finas. */
+  stalk?: boolean;
 }
 
-export type BlockSway = 'leaves' | 'blades' | 'plant';
+export type BlockSway = 'leaves' | 'grass' | 'plant';
 export const SWAY_LEAVES = 1;
-export const SWAY_BLADES = 2;
+export const SWAY_GRASS = 2;
 export const SWAY_PLANT = 3;
-const SWAY_ID: Record<BlockSway, number> = { leaves: SWAY_LEAVES, blades: SWAY_BLADES, plant: SWAY_PLANT };
+const SWAY_ID: Record<BlockSway, number> = { leaves: SWAY_LEAVES, grass: SWAY_GRASS, plant: SWAY_PLANT };
 
 /** Capacidade da tabela indexada de propriedades de blocos (0..1023 cabem em Int16Array). */
 const BLOCK_TABLE_SIZE = 1024;
@@ -383,9 +387,15 @@ export class BlockRegistry {
     return block ? !block.air && !block.fluid : false;
   }
 
-  /** 0, ou `SWAY_LEAVES`, `SWAY_BLADES` e `SWAY_PLANT`. */
+  /** 0, ou `SWAY_LEAVES`, `SWAY_GRASS` e `SWAY_PLANT`. */
   public getSway(id: number): number {
     return id < 0 ? 0 : this.swayTable[id];
+  }
+
+  /** Se o desenho deste voxel sai do lugar ou nao enche a celula: ver `bend` e `stalk`. */
+  public isLoose(id: number): boolean {
+    const block = id < 0 ? undefined : this.blocks.get(id);
+    return block !== undefined && ((block.bend ?? 0) > 0 || block.stalk === true);
   }
 
   public getColor(id: number): number {

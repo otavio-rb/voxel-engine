@@ -43,6 +43,9 @@ export function createPaletteTexture(): DataTexture {
     data[o + 1] = Math.round(color.g * 255);
     data[o + 2] = Math.round(color.b * 255);
     data[o + 3] = Math.round((blockRegistry.getLightEmission(block.id) / 15) * 255);
+    // A segunda linha e da agua corrente ou, em quem nao e agua, de como o vento o pega.
+    data[o + 1024] = Math.round(Math.min(1, Math.max(0, block.bend ?? 0)) * 255);
+    data[o + 1025] = block.stalk ? 255 : 0;
     const current = blockRegistry.getFluidCurrent(block.id);
     if (!current || current.role === 'still') continue;
     const turn = ((current.heading ?? 0) * Math.PI) / 4, runs = current.role === 'run' ? 1 : 0, f = o + 1024;
@@ -124,6 +127,11 @@ const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
 
     ${sways ? `vec3 o = ro;
     bool swaying = false;
+    bool loose = false;
+    uvec2 upwind = uvec2(0u);
+    uint cellUp = 0u;
+    float windHere = 0.0, windUp = 0.0;
+    gStalk = vec3(-1.0);
     float tLeave = 0.0;
     ivec3 vLeave = ivec3(0);
     int axisLeave = 0;
@@ -152,7 +160,8 @@ const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
           if (c != corner) {
             corner = c;
             cell = brickCell(b);
-            ${sways ? `if (swaying) {
+            ${sways ? `loose = false;
+            if (swaying) {
               voxels = (cell & TAG_SWAY) != 0u ? cellMask(cell, v) : uvec2(0u);
             } else if ((cell & TAG_SWAY) != 0u && uSway.x > 0.0) {
               ivec3 lo = b << 3;
@@ -172,11 +181,60 @@ const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
               voxels = (cell & TAG_SWAY) != 0u ? cellMask(cell, v) : uvec2(0u);
             } else {
               voxels = cellMask(cell, v);
+              loose = (cell & TAG_LOOSE_ANY) != 0u && uLoose.z != 0;
+              if (loose) {
+                // Da coluna de tras tambem pode ter chegado planta: a fileira dela que encosta aqui.
+                ivec3 up = c - ivec3(uLoose.x, 0, uLoose.y);
+                cellUp = (up >> 1) == b ? cell : brickCell(up >> 1);
+                upwind = (cellUp & TAG_SWAY) != 0u ? uvec2(0u) : cellMask(cellUp, up << 2) & upwindFace();
+                // O vento e tres sorteios: so se conta quando o raio chega a uma planta.
+                windHere = windUp = -1.0;
+              }
             }` : 'voxels = cellMask(cell, v);'}
           }
           size = 2;
+          ${sways ? `if (loose) {
+            if ((voxels.x | voxels.y | upwind.x | upwind.y) != 0u) {
+              size = 0;
+              bool own = bitAt(voxels, v & 3);
+              ivec3 from = v - ivec3(uLoose.x, 0, uLoose.y);
+              bool inside = (from >> 2) == c;
+              bool came = bitAt(inside ? voxels : upwind, from & 3);
+              if (own || came) {
+                float tOut = min(min((float(v.x + ahead.x) - ro.x) * inv.x, (float(v.y + ahead.y) - ro.y) * inv.y), (float(v.z + ahead.z) - ro.z) * inv.z);
+                float best = tOut + 1e-3, tBox; int axisBox, axisBest = -1; vec3 pushed, thin; vec3 pushedBest, thinBest; bool second = false;
+                if (own) {
+                  vec4 kind = texelFetch(uPalette, ivec2(int(idAt(cell, v)), 1), 0);
+                  // Chao e pedra enchem a celula: o raio bate na entrada dela, como em qualquer brick.
+                  if (kind.r <= 0.0 && kind.g <= 0.0) { if (wet) gWetEnd = t; return true; }
+                  if (windHere < 0.0) windHere = looseWind(c.xz);
+                  if (looseBox(ro, inv, v, kind.rg, windHere, tBox, axisBox, pushed, thin) && tBox < best) {
+                    best = tBox; axisBest = axisBox; pushedBest = pushed; thinBest = thin;
+                  }
+                }
+                if (came) {
+                  uint source = inside ? cell : cellUp;
+                  vec4 kind = texelFetch(uPalette, ivec2(int(idAt(source, from)), 1), 0);
+                  if (kind.r > 0.0 || kind.g > 0.0) {
+                    float wind;
+                    if (inside) { if (windHere < 0.0) windHere = looseWind(c.xz); wind = windHere; }
+                    else { if (windUp < 0.0) windUp = looseWind(from.xz >> 2); wind = windUp; }
+                    if (looseBox(ro, inv, from, kind.rg, wind, tBox, axisBox, pushed, thin) && tBox < best) {
+                      best = tBox; axisBest = axisBox; pushedBest = pushed; thinBest = thin; second = true;
+                    }
+                  }
+                }
+                if (axisBest >= 0 && best <= tMax) {
+                  t = best; axis = axisBest; gSwayed = pushedBest; gStalk = thinBest;
+                  if (second) { v = from; if (!inside) cell = cellUp; }
+                  if (wet) gWetEnd = t;
+                  return true;
+                }
+              }
+            }
+          } else` : ''}
           if ((voxels.x | voxels.y) != 0u) {
-            if (bitAt(voxels, v & 3)) { if (wet) gWetEnd = t; return true; }
+            if (bitAt(voxels, v & 3)${sways ? '' : ' && fills(ro, inv, v, cell)'}) { if (wet) gWetEnd = t; return true; }
             size = 0;
           }
         }
@@ -282,6 +340,11 @@ export const WORLD_GLSL = /* glsl */ `
 
   /** Folhas ao vento, em voxels por m/s: o quanto vergam, e o quanto oscilam em volta disso. */
   uniform vec2 uSway;
+  /** Para que lado as plantas vergam, um eixo so da grade em xy (x e z do mundo), e em z se ha alguma. */
+  uniform ivec3 uLoose;
+  /** Deslocamento maximo de quem tem 'bend' 1, em voxels. */
+  uniform float uBend;
+  uniform bool uStalks;
 
   ${SKY_GRADIENT_GLSL}
   ${WIND_GLSL}
@@ -289,6 +352,8 @@ export const WORLD_GLSL = /* glsl */ `
   const uint TAG_UNIFORM = 0x80000000u;
   const uint TAG_WET = 0x20000000u;
   const uint TAG_SWAY = 0x08000000u;
+  /** Tem planta que verga, ou encosta num brick que tem. */
+  const uint TAG_LOOSE_ANY = 0x06000000u;
   /** Misto ou uniforme: ha voxels aqui. Sem nenhum dos dois, TAG_SWAY e so a margem de uma folha. */
   const uint TAG_FILLED = 0xC0000000u;
 
@@ -303,6 +368,8 @@ export const WORLD_GLSL = /* glsl */ `
   int gWetAxis;
   /** Quanto o vento deslocou o que o ultimo raio acertou. */
   vec3 gSwayed = vec3(0.0);
+  /** Numa haste, onde a caixa de meio voxel comeca dentro da celula. -1 em x: voxel inteiro. */
+  vec3 gStalk = vec3(-1.0);
 
   /** Endereco no toro. As coordenadas passam no maximo uma volta para cada lado: dispensa o '%'. */
   ivec3 wrap(ivec3 a, ivec3 n) {
@@ -324,9 +391,9 @@ export const WORLD_GLSL = /* glsl */ `
     return texelFetch(uIndirection, wrap(brick + uBrickOffset, uWindowSize), 0).r;
   }
 
-  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 10 bits em x e y, 7 em z. */
+  /** Canto do slot dentro do atlas, em bricks: vem pronto no texel, 8 bits em x e y, 7 em z. */
   ivec3 slotOf(uint cell) {
-    return ivec3(cell & 1023u, (cell >> 10) & 1023u, (cell >> 20) & 127u);
+    return ivec3(cell & 255u, (cell >> 8) & 255u, (cell >> 16) & 127u);
   }
 
   /** Um bit por voxel solido da celula de 4^3 que contem 'v'. Agua nao conta. */
@@ -378,9 +445,59 @@ export const WORLD_GLSL = /* glsl */ `
     vec3 c = vec3(brick * 8 + 4);
     vec2 w = windAt(c.xz);
     float speed = length(w), cells = uWindScale.y * 6.0;
-    float phase = (c.x * 0.8 + c.y + c.z * 0.6) * cells;
+    vec3 fixed_ = c + vec3(uBase);
+    float phase = (fixed_.x * 0.8 + fixed_.y + fixed_.z * 0.6) * cells;
     vec2 swing = vec2(sin(uWindTime * 1.9 + phase), sin(uWindTime * 1.37 + phase * 1.3 + 2.0));
     return vec3(w * uSway.x + swing * speed * uSway.y, 0.0).xzy;
+  }
+
+  /** Os bits da fileira de uma celula de 4^3 que encosta na celula seguinte, no sentido do vento. */
+  uvec2 upwindFace() {
+    return uLoose.x > 0 ? uvec2(0x88888888u) : uLoose.x < 0 ? uvec2(0x11111111u)
+      : uLoose.y > 0 ? uvec2(0u, 0xFFFF0000u) : uvec2(0x0000FFFFu, 0u);
+  }
+
+  /** Quanto o vento empurra as plantas de uma coluna de 4x4 voxels, de 0 a 1. */
+  float looseWind(ivec2 column) {
+    float speed = length(windAt(vec2(column * 4 + 2)));
+    return (1.0 - exp(-speed * 0.2)) * (0.8 + 0.2 * sin(uWindTime * 2.6 + float(column.x + (uBase.x >> 2)) * 0.9 + float(column.y + (uBase.z >> 2)) * 1.3));
+  }
+
+  /**
+   * O raio contra UM voxel de planta: um cubo reto, alinhado a grade, empurrado menos de um voxel
+   * inteiro. Cada altura cede o que o 'bend' dela manda, e por isso a de baixo fica presa.
+   */
+  bool looseBox(vec3 ro, vec3 inv, ivec3 at, vec2 kind, float wind, out float tHit, out int axis, out vec3 pushed, out vec3 thin) {
+    uint h = (uint(at.x + uBase.x) * 0x27d4eb2du) ^ (uint(at.z + uBase.z) * 0x165667b1u);
+    h = (h ^ (h >> 15)) * 0x85ebca6bu;
+    h ^= h >> 13;
+    vec3 along = vec3(float(uLoose.x), 0.0, float(uLoose.y));
+    float give = wind * (0.85 + 0.15 * sin(uWindTime * 4.1 + float(h & 63u) * 0.1));
+    pushed = along * min(kind.r * uBend * give, 0.98);
+    vec3 size = vec3(1.0);
+    thin = vec3(-1.0);
+    if (kind.g > 0.5) {
+      // Meia celula, no quarto que a coluna sorteou.
+      thin = vec3(float((h >> 7) & 1u), 0.0, float((h >> 8) & 1u)) * 0.5;
+      size = vec3(0.5, 1.0, 0.5);
+      // A ponta de algumas ja nasce um degrau adiante, mesmo sem vento. Some na rajada: somado a ela, a ponta se soltaria.
+      if (kind.r > 0.7 && (h & 512u) != 0u) pushed += along * 0.25 * (1.0 - wind);
+    }
+    vec3 low = vec3(at) + pushed + max(thin, vec3(0.0));
+    vec3 a = (low - ro) * inv, b = (low + size - ro) * inv, near = min(a, b), far = max(a, b);
+    tHit = max(near.x, max(near.y, near.z));
+    axis = near.x == tHit ? 0 : near.y == tHit ? 1 : 2;
+    // Com o olho dentro de uma folha ela nao aparece: tapava a tela inteira.
+    return tHit > 0.0 && tHit <= min(far.x, min(far.y, far.z));
+  }
+
+  /** Para luz e reflexo: o voxel solido em 'v' esta no caminho? So uma haste, que nao enche a celula, pode nao estar. */
+  bool fills(vec3 ro, vec3 inv, ivec3 v, uint cell) {
+    if (!uStalks || (cell & TAG_LOOSE_ANY) == 0u) return true;
+    vec4 kind = texelFetch(uPalette, ivec2(int(idAt(cell, v)), 1), 0);
+    if (kind.g < 0.5) return true;
+    float t; int axis; vec3 pushed, thin;
+    return looseBox(ro, inv, v, vec2(0.0, kind.g), 0.0, t, axis, pushed, thin);
   }
 
   ${traceGlsl('trace', false)}
@@ -593,19 +710,6 @@ export const WORLD_GLSL = /* glsl */ `
     return clamp(0.12 + foam * (0.25 + 0.75 * smoothstep(0.25, 0.72, fine * 0.45 + broad * 0.35 + slow * 0.2)), 0.0, 1.0);
   }
 
-  /** Quanto sol e quanto ceu chegam a um ponto aberto, de 0 a 1. Dois raios. */
-  vec2 openReach(vec3 at) {
-    float sun = uDaylight > 0.01 && !occluded(at, uSunDirection, uSunShadowLength, 96) ? 1.0 : 0.0;
-    return vec2(sun, skyReach(at, normalize(vec3(0.35, 1.0, 0.2)), uSkyProbeLength * 1.4));
-  }
-
-  /** A luz desse alcance numa superficie virada para cima, como o chao: quem nao e voxel usa isto. */
-  vec3 openLight(vec2 reach) {
-    float sun = reach.x, skyVis = reach.y;
-    return (uSunColor * (max(uSunDirection.y, 0.0) * sun + 0.16 * skyVis)
-      + uAmbientColor * mix(0.05, 1.1, skyVis)) * uDaylight;
-  }
-
   /** Agua por cima do que o raio viu atras dela: o fundo some com a profundidade (Beer-Lambert). */
   vec3 throughWater(vec3 behind, vec3 ro, vec3 rd, float tSurface, int face, float depth, uint id) {
     vec3 tint = texelFetch(uPalette, ivec2(int(id), 0), 0).rgb;
@@ -739,21 +843,19 @@ const FRAGMENT_SHADER = /* glsl */ `
     float emission = pal.a;
 
     // Grao por voxel: aqui sai de graca, o voxel exato ja e conhecido.
-    float grain = hash13(vec3(voxel + uBase) + 17.0);
+    // Numa haste cada metade da altura e um cubo.
+    float upper = gStalk.x >= 0.0 && fract(ro.y + rd.y * t) > 0.5 ? 0.37 : 0.0;
+    float grain = hash13(vec3(voxel + uBase) + 17.0 + upper);
     albedo *= 1.0 - uVoxelGrain * 0.5 + uVoxelGrain * grain;
 
     float ao = voxelAO(voxel, n);
 
-    if (n.y > 0.5) {
-      // Pe de capim: o feixe nao entra na mascara, mas escurece o chao de onde sai.
-      ivec3 up = voxel + ivec3(0, 1, 0);
-      uint over = outside(up >> 5) ? 0u : brickCell(up >> 3);
-      if ((over & 0xE0000000u) == 0x40000000u && idAt(over, up) != 255u && !bitAt(cellMask(over, up), up & 3)) ao *= 0.6;
-    }
-
     // Origem das secundarias, deslocada da face para nao bater no proprio voxel.
-    // No mundo parado: numa folha, de volta ao lugar dela.
+    // No mundo parado: numa folha ou numa haste, de volta ao lugar dela.
+    vec3 local = worldHit - swayed - vec3(voxel);
+    bool stalk = gStalk.x >= 0.0;
     vec3 shadowOrigin = worldHit - swayed + n * 0.03;
+    if (stalk) ao = mix(ao, 1.0, 0.5);
 
     vec3 lighting = vec3(0.0);
     // Pedra atras de agua que cai: os fios tapam quase tudo, e ela nao gasta raio de sol nem de ceu.
@@ -848,7 +950,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     // A posicao exata dentro do voxel e conhecida: nao precisa de fract do mundo nem de
     // heuristica de derivada como no caminho de malha.
     if (uVoxelEdge > 0.0) {
-      vec3 inVoxel = worldHit - swayed - vec3(voxel);
+      vec3 inVoxel = stalk ? fract(local * 2.0) : local;
       vec3 d = abs(inVoxel - 0.5);
       vec3 planeMask = 1.0 - abs(n);
       float edge = max(max(d.x * planeMask.x, d.y * planeMask.y), d.z * planeMask.z);
@@ -891,10 +993,8 @@ export interface RaymarchLook {
   lightGain?: number;
   /** As folhas (`sway: 'leaves'`) se mexem com o vento do mundo. Default true; sem vento nao custa nada. */
   leafSway?: boolean;
-  /** Laminas de capim em cada voxel de raiz (`sway: 'blades'`). Default 2; 0 nao desenha capim. */
-  bladesPerRoot?: number;
-  /** Largura de uma lamina, em blocos. Default 0,012. */
-  bladeWidth?: number;
+  /** Quem tem `bend` verga com o vento do mundo. Default true. */
+  plantSway?: boolean;
 }
 
 /**
@@ -918,6 +1018,8 @@ export class GlobalRaymarchPass {
   /** Vento do mundo; parado ate alguem dar forca a ele. */
   public readonly wind: Wind;
   public leafSway: boolean;
+  public plantSway: boolean;
+  private readonly hasStalks: boolean;
   private readonly voxelsPerBlock: number;
   private readonly palette: DataTexture;
   /** Canto da janela residente, em regioes do mundo. */
@@ -935,6 +1037,8 @@ export class GlobalRaymarchPass {
     const s = this.voxelsPerBlock = options.voxelsPerBlock;
     this.wind = options.wind ?? new Wind();
     this.leafSway = options.look?.leafSway ?? true;
+    this.plantSway = options.look?.plantSway ?? true;
+    this.hasStalks = blockRegistry.getAll().some((block) => block.stalk === true);
 
     this.material = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -998,6 +1102,9 @@ export class GlobalRaymarchPass {
         uLightGain: { value: options.look?.lightGain ?? 1 },
         uSoftSky: { value: options.look?.softSky ? 1 : 0 },
         uSway: { value: new Vector2() },
+        uLoose: { value: new Vector3() },
+        uBend: { value: 0 },
+        uStalks: { value: false },
         ...this.wind.uniforms,
         uReflectLength: { value: (options.look?.waterReflectionBlocks ?? 0) * s }
       }
@@ -1050,6 +1157,12 @@ export class GlobalRaymarchPass {
     // Com 3 m/s uma copa verga 2 cm e oscila 1 cm; numa rajada forte chega a 6 cm.
     const sway = this.leafSway && this.wind.strength > 0 ? this.voxelsPerBlock : 0;
     u.uSway.value.set(0.0065 * sway, 0.004 * sway);
+    // As plantas so andam num eixo da grade, o que o vento mais segue: assim o raio olha um vizinho, e nao tres.
+    const dx = Math.cos(this.wind.direction), dz = Math.sin(this.wind.direction), alongX = Math.abs(dx) >= Math.abs(dz);
+    const blows = this.plantSway && this.wind.strength > 0;
+    u.uLoose.value.set(alongX ? Math.sign(dx) : 0, alongX ? 0 : Math.sign(dz), blows || this.hasStalks ? 1 : 0);
+    u.uBend.value = blows ? 1.35 : 0;
+    u.uStalks.value = this.hasStalks;
 
     this.viewProjection.copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
     this.viewProjection.premultiply(camera.projectionMatrix);

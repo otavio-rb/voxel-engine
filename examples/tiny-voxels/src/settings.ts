@@ -12,8 +12,8 @@ export type Effects = 'low' | 'medium' | 'high';
 export type Animals = 'off' | 'few' | 'many';
 export type SoundVolume = 'off' | 'low' | 'medium' | 'high';
 export type WindChoice = 'off' | 'breeze' | 'strong';
-/** `blades`: laminas finas que o vento dobra. `simple`: capim de voxel, parado e mais leve. */
-export type Grass = 'blades' | 'simple';
+/** `voxels`: tufos de hastes que o vento verga. `simple`: o capim antigo, parado e mais leve. */
+export type Grass = 'voxels' | 'simple';
 
 export interface Settings {
   /** Perfil de celular: mundo menor, menos raios por pixel e menos workers. */
@@ -59,7 +59,7 @@ function fromBuild(): number | null {
 const DEFAULTS: Settings = {
   phone: false, voxels: DESKTOP_VOXELS, distance: 'medium', resolution: 'auto', effects: 'low', controls: 'auto',
   sensitivity: 3, invertY: false, gestures: true, deadzone: 0.15,
-  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze', grass: 'blades'
+  playerHeight: DEFAULT_PLAYER_HEIGHT, sound: 'medium', animals: 'many', leaves: true, wind: 'breeze', grass: 'voxels'
 };
 
 const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
@@ -77,7 +77,7 @@ const CHOICES: { [K in keyof Settings]?: ReadonlyArray<Settings[K]> } = {
   animals: ['many', 'few', 'off'],
   leaves: [true, false],
   wind: ['breeze', 'strong', 'off'],
-  grass: ['blades', 'simple']
+  grass: ['voxels', 'simple']
 };
 export const choicesOf = <K extends keyof Settings>(key: K): ReadonlyArray<Settings[K]> => CHOICES[key]! as ReadonlyArray<Settings[K]>;
 
@@ -151,13 +151,8 @@ export const WIND: Record<WindChoice, { direction: number; strength: number; gus
   breeze: { direction: 0.6, strength: 3, gusts: 0.7 },
   strong: { direction: 0.6, strength: 6.5, gusts: 0.8 }
 };
-/**
- * Laminas por voxel de capim. Com voxel de 8 cm cada um cobre quatro vezes mais chao. No celular a
- * grama se mexe e a copa fica parada, que e a parte cara.
- */
-export const FOLIAGE = SETTINGS.phone
-  ? { bladesPerRoot: 3, bladeWidth: 0.02, leafSway: false }
-  : { bladesPerRoot: SETTINGS.voxels === 12 ? 5 : 3, bladeWidth: 0.014, leafSway: true };
+/** O que se mexe com o vento. No celular as plantas vergam e a copa, que e a parte cara, fica parada. */
+export const FOLIAGE = { leafSway: !SETTINGS.phone };
 
 /** Pixels por ponto da tela, e se a resolucao desce sozinha quando a imagem engasga. */
 export const PHONE_RESOLUTION: Record<Resolution, { pixelRatio: number; dynamic: boolean }> = {

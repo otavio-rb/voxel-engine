@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { AIR, SWAY_BLADES, SWAY_PLANT, blockRegistry } from '../blocks/BlockRegistry';
+import { AIR, SWAY_GRASS, SWAY_PLANT, blockRegistry } from '../blocks/BlockRegistry';
 import type FluidCellularAutomata from '../physics/FluidCellularAutomata';
 import WaterSimulator, { type WorldWaterAccess } from '../physics/WaterSimulator';
 import type { ChunkDataResult } from '../types';
@@ -218,7 +218,7 @@ export class WorldEditor {
           // apaga o relevo quando a intencao era repintar.
           const applies =
             mode === 'destroy' ? blockRegistry.isSolid(currentType) || blockRegistry.getSway(currentType) !== 0
-            : mode === 'fill'  ? currentType < 0 || blockRegistry.getSway(currentType) === SWAY_BLADES
+            : mode === 'fill'  ? currentType < 0 || blockRegistry.getSway(currentType) === SWAY_GRASS
             : currentType >= 0 && currentType !== newType;
           if (!applies) continue;
 
@@ -272,7 +272,7 @@ export class WorldEditor {
     for (let i = 0; i < changed.length; i++) {
       const { x, y, z } = changed[i].pos, above = this.store.getBlock(x, y + 1, z);
       const sway = blockRegistry.getSway(above);
-      if (sway !== SWAY_BLADES && sway !== SWAY_PLANT) continue;
+      if (sway !== SWAY_GRASS && sway !== SWAY_PLANT) continue;
       const key = this.store.keyForBlock(x, y + 1, z), chunk = this.store.loaded.get(key);
       if (!chunk) continue;
       modified.set(key, chunk);

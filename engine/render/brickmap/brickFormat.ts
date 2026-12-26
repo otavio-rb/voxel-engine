@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { SWAY_BLADES, SWAY_LEAVES, blockRegistry } from '../../blocks/BlockRegistry';
+import { SWAY_LEAVES, blockRegistry } from '../../blocks/BlockRegistry';
 
 /**
  * Formato dos bricks e as varreduras por voxel de um chunk, sem nada de GPU.
@@ -33,8 +33,12 @@ export const TAG_NO_SOLID = 0x10000000;
  * a folha avanca.
  */
 export const TAG_SWAY = 0x08000000;
-/** Bits baixos de um texel misto. */
-export const SLOT_MASK = 0x07ffffff;
+/** Misto com planta que verga ou haste fina (`bend`, `stalk`): o raio da camera testa a caixa de cada voxel dela. */
+export const TAG_LOOSE = 0x04000000;
+/** Ha um `TAG_LOOSE` encostado num dos lados, e a planta dele pode avancar para dentro deste. */
+export const TAG_LOOSE_EDGE = 0x02000000;
+/** Bits baixos de um texel misto: 8 de x, 8 de y e 7 de z. */
+export const SLOT_MASK = 0x007fffff;
 
 /** Lado de uma regiao, em bricks: 4^3 bricks, 32 voxels de lado, um bit por brick. */
 export const REGION = 4;
@@ -71,8 +75,7 @@ export interface PackedBricks {
 
 /**
  * Mascara de ocupacao de um brick: um bit por voxel SOLIDO, em oito celulas de 4^3. Fluido
- * transparente fica de fora: sombra, AO e luz atravessam a agua sem saber dela. Capim tambem: quem
- * o desenha e o `BladeField`.
+ * transparente fica de fora: sombra, AO e luz atravessam a agua sem saber dela.
  *
  * E o que o raio consulta. Uma celula sao 64 bits num fetch so, e quando ela e zero o raio pula
  * 4 voxels de uma vez; o material so e lido no voxel que ele de fato acerta. A ordem e a que o
@@ -97,7 +100,8 @@ export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array,
 /**
  * Copia o brick `(lbx, lby, lbz)` do chunk para `out` a partir de `at`, na ordem do atlas.
  * Devolve o texel dele: vazio, uniforme, ou `TAG_MIXED` sem slot; com `TAG_WET` se tiver agua,
- * `TAG_NO_SOLID` se nao houver nada que o raio acerte, e `TAG_SWAY` se tudo que ha for folha.
+ * `TAG_NO_SOLID` se nao houver nada que o raio acerte, `TAG_SWAY` se tudo que ha for folha, e
+ * `TAG_LOOSE` se houver planta que verga.
  */
 export function readBrick(
   blocks: ArrayLike<number>, size: number,
@@ -109,6 +113,7 @@ export function readBrick(
   const first = blocks[base];
   let mixed = false;
   let seen = 0;
+  let loose = false;
   let w = at;
   for (let vz = 0; vz < BRICK; vz++) {
     for (let vy = 0; vy < BRICK; vy++) {
@@ -119,14 +124,17 @@ export function readBrick(
         const b = blocks[row + vx];
         if (b !== first) mixed = true;
         const id = b < 0 ? AIR_TEXEL : b > MAX_ATLAS_ID ? MAX_ATLAS_ID : b;
-        seen |= 1 << kinds[id];
+        const kind = kinds[id];
+        seen |= 1 << (kind & 3);
+        if (kind === KIND_LOOSE) loose = true;
         out[w++] = id;
       }
     }
   }
   if (mixed) {
     const leaf = (seen & (1 << KIND_LEAF)) !== 0, solid = (seen & (1 << KIND_SOLID)) !== 0;
-    return TAG_MIXED | ((seen & (1 << KIND_WET)) !== 0 ? TAG_WET : 0) | (solid ? 0 : leaf ? TAG_SWAY : TAG_NO_SOLID);
+    return TAG_MIXED | ((seen & (1 << KIND_WET)) !== 0 ? TAG_WET : 0) | (solid ? 0 : leaf ? TAG_SWAY : TAG_NO_SOLID) |
+      (loose ? TAG_LOOSE : 0);
   }
   return first < 0 ? TAG_EMPTY : uniformTag(Math.min(first, MAX_ATLAS_ID));
 }
@@ -134,7 +142,6 @@ export function readBrick(
 /** Texel de um brick inteiro do mesmo bloco. */
 export function uniformTag(id: number): number {
   const kind = kindTable()[id];
-  if (kind === KIND_NONE) return TAG_EMPTY;
   return (TAG_UNIFORM | (kind === KIND_WET ? TAG_WET | TAG_NO_SOLID : kind === KIND_LEAF ? TAG_SWAY : 0) | id) >>> 0;
 }
 
@@ -143,6 +150,8 @@ const KIND_NONE = 0;
 const KIND_WET = 1;
 const KIND_LEAF = 2;
 const KIND_SOLID = 3;
+/** Solido, e com `bend` ou `stalk`. Os dois bits baixos sao os de KIND_SOLID. */
+const KIND_LOOSE = 7;
 
 let kindIds: Uint8Array | null = null;
 /** Agua e o fluido que deixa a luz passar. Lava e fluido, mas opaca: continua solida ao raio. */
@@ -151,51 +160,11 @@ function kindTable(): Uint8Array {
     kindIds = new Uint8Array(256);
     for (let id = 0; id <= MAX_ATLAS_ID; id++) {
       const sway = blockRegistry.getSway(id);
-      kindIds[id] = sway === SWAY_BLADES ? KIND_NONE : sway === SWAY_LEAVES ? KIND_LEAF
+      kindIds[id] = sway === SWAY_LEAVES ? KIND_LEAF : blockRegistry.isLoose(id) ? KIND_LOOSE
         : blockRegistry.isFluid(id) && !blockRegistry.isOpaque(id) ? KIND_WET : KIND_SOLID;
     }
   }
   return kindIds;
-}
-
-/** Maior altura de um feixe de capim, em voxels: cabe em 4 bits. */
-export const MAX_BLADE = 15;
-/** Maior lado de chunk que cabe em `findBlades`. */
-export const MAX_BLADE_CHUNK = 32;
-
-let bladeIds: Uint8Array | null = null;
-/** 1 nos ids de capim, 2 nos que sao raiz. */
-function bladeTable(): Uint8Array {
-  if (!bladeIds) {
-    bladeIds = new Uint8Array(1024);
-    for (const block of blockRegistry.getAll()) {
-      if (block.id >= 0 && block.sway === 'blades') bladeIds[block.id] = block.bladeRoot ? 2 : 1;
-    }
-  }
-  return bladeIds;
-}
-
-/**
- * Os feixes de capim do chunk, ou `null`: um inteiro por coluna, com x, z e y do pe (5 bits cada),
- * a altura (4), o id da ponta (7) e quanto o da raiz fica abaixo dele (6, com sinal).
- *
- * Quem atravessa o teto do chunk e desenhado inteiro pelo de baixo, com a altura que os tons dele
- * prometem: aqui so se ve um chunk.
- */
-export function findBlades(blocks: ArrayLike<number>, size: number): Uint32Array | null {
-  const kinds = bladeTable(), area = size * size, found: number[] = [];
-  if (size > MAX_BLADE_CHUNK) return null;
-  for (let i = 0; i < blocks.length; i++) {
-    const id = blocks[i];
-    if (id < 0 || kinds[id] === 0) continue;
-    // No piso do chunk so a raiz comeca um feixe: o resto continua o do chunk de baixo.
-    if (i < area ? kinds[id] !== 2 : blocks[i - area] >= 0 && kinds[blocks[i - area]] !== 0) continue;
-    let height = 1, tip = id, at = i + area;
-    while (at < blocks.length && blocks[at] >= 0 && kinds[blocks[at]] === 1) { tip = blocks[at]; height++; at += area; }
-    const x = i % size, z = ((i / size) | 0) % size, y = (i / area) | 0;
-    found.push((x | (z << 5) | (y << 10) | (Math.min(MAX_BLADE, height) << 15) | ((tip & 127) << 19) | (((tip - id) & 63) << 26)) >>> 0);
-  }
-  return found.length > 0 ? Uint32Array.from(found) : null;
 }
 
 const packScratch = new Map<number, Uint8Array>();

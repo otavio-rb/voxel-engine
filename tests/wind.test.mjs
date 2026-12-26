@@ -1,4 +1,4 @@
-// Vento: a conta do shader, a folha que sai do brick, e o capim que e desenhado a parte.
+// Vento: a conta do shader, a folha e a planta que saem do brick, e a grama de cubos.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fakeRenderer, gpuReader, loadEngine, random } from './helpers.mjs';
@@ -68,11 +68,11 @@ test('vento: desligado por padrao, sem salto no espaco, no tempo e ao mudar a fo
   near(after.x * 2, before.x, 1e-6, 'x'); near(after.z * 2, before.z, 1e-6, 'z');
 });
 
-const LEAF = 40, BLADE = 41, TIP = 42;
+const LEAF = 40, GRASS = 41, STONE = 42;
 async function bricks(t) {
   const [{ blockRegistry }, { GlobalBrickMap }, format] = await loadEngine(t, '/engine/blocks/BlockRegistry.ts', '/engine/render/brickmap/GlobalBrickMap.ts', '/engine/render/brickmap/brickFormat.ts');
   const add = (id, more) => blockRegistry.register({ id, name: `v${id}`, color: 1, solid: false, opaque: false, transparent: true, lightOpacity: 0, ...more });
-  add(LEAF, { sway: 'leaves', solid: true }); add(BLADE, { sway: 'blades', bladeRoot: true }); add(TIP, { sway: 'blades' });
+  add(LEAF, { sway: 'leaves', solid: true }); add(GRASS, { sway: 'grass', bend: 0.5 }); add(STONE, { solid: true });
   const map = new GlobalBrickMap({ chunkSize: S, windowBricks: { x: 24, y: 24, z: 24 }, atlasSlots: 4096 }), renderer = fakeRenderer();
   map.attach(renderer);
   const cell = (bx, by, bz) => { const d = renderer.properties.get(map.indirection.texture).__webglTexture, m = (a, n) => ((a % n) + n) % n; return d.data[((m(bz, map.nz) * d.h + m(by, map.ny)) * d.w + m(bx, map.nx)) * d.n]; };
@@ -99,15 +99,35 @@ test('folha: o ar em volta dela tem margem, tambem no chunk vizinho, e a perde q
   for (let bx = -1; bx < 4; bx++) assert.equal(cell(bx, 0, 0), TAG_EMPTY);
 });
 
-test('capim: cada feixe uma vez, com altura e pe certos, e sem ocupar o raio', async (t) => {
-  const { map, format: { findBlades } } = await bricks(t);
-  const blocks = new Int8Array(S ** 3).fill(-1);
-  const plant = (x, z, y, h) => { for (let i = 0; i < h; i++) blocks[index(x, y + i, z)] = i === 0 ? BLADE : TIP; };
-  plant(3, 5, 10, 4); plant(31, 0, 0, 1); plant(7, 7, 30, 2);
-  // A ponta de um feixe que comecou no chunk de baixo nao e um feixe novo.
-  blocks[index(20, 0, 20)] = TIP;
-  const found = [...findBlades(blocks, S)].map((v) => ({ x: v & 31, z: (v >>> 5) & 31, y: (v >>> 10) & 31, h: (v >>> 15) & 15, tip: (v >>> 19) & 127 })).sort((a, b) => a.x - b.x);
-  assert.deepEqual(found, [{ x: 3, z: 5, y: 10, h: 4, tip: TIP }, { x: 7, z: 7, y: 30, h: 2, tip: TIP }, { x: 31, z: 0, y: 0, h: 1, tip: BLADE }]);
-  assert.equal(findBlades(new Int8Array(S ** 3).fill(-1), S), null);
+test('planta que verga: marca o brick dela e os quatro lados, ate os que tem chao', async (t) => {
+  const { map, cell, read, format: { TAG_LOOSE, TAG_LOOSE_EDGE, TAG_MIXED, TAG_EMPTY } } = await bricks(t);
+  const blocks = new Int8Array(S ** 3).fill(-1), side = new Int8Array(S ** 3).fill(-1);
+  blocks[index(0, 4, 4)] = GRASS;
+  blocks[index(9, 0, 4)] = STONE;
+  side[index(S - 1, 0, 4)] = STONE;
+  map.uploadChunk('viz', -S, 0, 0, side);
   map.uploadChunk('a', 0, 0, 0, blocks);
+  assert.equal(read(0, 4, 4), GRASS);
+  const has = (bx, bz, tag) => (cell(bx, 0, bz) & tag) !== 0;
+  assert.ok(has(0, 0, TAG_LOOSE) && has(0, 0, TAG_MIXED));
+  for (const [bx, bz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) assert.ok(has(bx, bz, TAG_LOOSE_EDGE), `sem margem em ${bx},${bz}`);
+  assert.ok(has(1, 0, TAG_MIXED) && has(-1, 0, TAG_MIXED), 'a margem apagou o chao do lado');
+  assert.equal(read(9, 0, 4), STONE); assert.equal(read(-1, 0, 4), STONE);
+  assert.equal(cell(0, 1, 0), TAG_EMPTY, 'o vento e horizontal');
+  blocks[index(0, 4, 4)] = -1;
+  map.uploadBrick('a', 0, 0, 0, blocks, 0);
+  for (const [bx, bz] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) assert.ok(!has(bx, bz, TAG_LOOSE | TAG_LOOSE_EDGE), `sobrou margem em ${bx},${bz}`);
+  assert.equal(read(9, 0, 4), STONE); assert.equal(read(-1, 0, 4), STONE);
+});
+
+test('grama nova: o pe fica preso e nenhum degrau parte a haste', async (t) => {
+  const [{ blockRegistry }, { registerWorldPalette, TONE }] = await loadEngine(t, '/engine/blocks/BlockRegistry.ts', '/examples/tiny-voxels/src/content/world/palette.ts');
+  registerWorldPalette();
+  const bend = (name) => blockRegistry.getAll().find((b) => b.id === TONE[name]).bend ?? 0;
+  assert.equal(bend('bladeDark'), 0, 'o pe se solta do chao');
+  // 1.35 e o deslocamento maximo do shader (`uBend`). Uma haste de 8 cm tem meio voxel de largura.
+  for (const [a, b] of [['bladeDark', 'bladeLow'], ['bladeLow', 'bladeMid'], ['bladeMid', 'bladeLight'], ['bladeLight', 'bladeTip'], ['bladeMid', 'bladeGold'], ['bladeGold', 'bladeStraw']]) {
+    const step = (bend(b) - bend(a)) * 1.35;
+    assert.ok(step > 0 && step < 0.5, `de ${a} para ${b} anda ${step} voxel`);
+  }
 });

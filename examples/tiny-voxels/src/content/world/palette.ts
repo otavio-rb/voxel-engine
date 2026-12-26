@@ -39,7 +39,7 @@ const SOLID = {
 
 /** Nao colidem: o jogador atravessa capim em vez de subir nele. */
 const SOFT = {
-  bladeDark: [0x4c8727], bladeMid: [0x76b030], bladeLight: [0xacd248], bladeGold: [0xdcb94b],
+  bladeDark: [0x3f7a24], bladeLow: [0x528f29], bladeMid: [0x69a52d], bladeLight: [0x84b935], bladeGold: [0xa9ad3c], bladeTip: [0x9bca42], bladeStraw: [0xc6b94c],
   flowerRed: [0xe2322f], flowerBlue: [0x5072ea], flowerYellow: [0xf8d53e], flowerWhite: [0xf7f4ec],
   flowerPink: [0xf190c1], flowerPurple: [0x9c60da], stem: [0x4f8f2c],
   fernDark: [0x3a8436], fernLight: [0x6fb24b], lilyDark: [0x4a953c], lilyLight: [0x7fbb50],
@@ -59,6 +59,17 @@ const LEAF = /^(leaf|pine|petal)/;
 const PLANT = /^(flower|stem|fern|reed|litter|cap)/;
 const EARTH = /^(soil|path|bark|plank|sand)/;
 
+/**
+ * Quanto cada tom de planta cede ao vento. O pe fica preso e a ponta anda quase um voxel; entre um
+ * degrau e o seguinte a diferenca e menor que um voxel, para a haste nunca se partir.
+ */
+const BEND: Partial<Record<Tone, number>> = {
+  bladeLow: 0.25, bladeMid: 0.5, bladeLight: 0.8, bladeGold: 0.8, bladeTip: 1, bladeStraw: 1,
+  stem: 0.25, flowerRed: 0.5, flowerBlue: 0.5, flowerYellow: 0.5, flowerWhite: 0.5, flowerPink: 0.5, flowerPurple: 0.5,
+  fernDark: 0.12, fernLight: 0.3, reed: 0.2, reedTip: 0.4
+};
+const MOVES = SETTINGS.grass === 'voxels';
+
 export function registerWorldPalette(): void {
   const add = (looks: Record<string, Look>, solid: boolean) => {
     for (const [name, [color, luminance = 0]] of Object.entries(looks)) {
@@ -66,9 +77,10 @@ export function registerWorldPalette(): void {
       if (id > 127) throw new Error(`paleta do mundo passou de 127 ids em ${name}`);
       blockRegistry.register({
         id, name: `world:${name}`, color, luminance, solid, opaque: solid,
-        // O vento mexe a copa; o capim deixa de ser cubo e vira lamina. Ver `sway` no registro.
-        sway: name.startsWith('blade') ? (SETTINGS.grass === 'blades' ? 'blades' : undefined) : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
-        bladeRoot: name === 'bladeDark',
+        sway: name.startsWith('blade') ? 'grass' : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
+        bend: MOVES ? BEND[name as Tone] : undefined,
+        // Um voxel de 8 cm e grosso demais para uma haste.
+        stalk: MOVES && SETTINGS.voxels < 20 && name.startsWith('blade'),
         surfaceType: FOLIAGE.test(name) ? 'foliage' : EARTH.test(name) ? 'default' : 'stone'
       });
     }

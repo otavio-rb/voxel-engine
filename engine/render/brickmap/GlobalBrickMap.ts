@@ -2,7 +2,7 @@ import type { WebGLRenderer } from 'three';
 import { GpuTexture3D } from './GpuTexture3D';
 import {
   AIR_TEXEL, BRICK, BRICK_VOXELS, MASK_WORDS, MAX_ATLAS_ID, REGION, SLOT_MASK, TAG_EMPTY, TAG_MIXED, TAG_NO_SOLID,
-  TAG_SWAY, TAG_UNIFORM, TAG_WET,
+  TAG_LOOSE, TAG_LOOSE_EDGE, TAG_SWAY, TAG_UNIFORM, TAG_WET,
   packBricks, readBrick, uniformTag, writeBrickMask, type PackedBricks
 } from './brickFormat';
 
@@ -131,7 +131,7 @@ export class GlobalBrickMap {
     this.ax = side;
     this.ay = side;
     const az = Math.ceil(options.atlasSlots / (side * side));
-    if (az > 128) throw new Error(`GlobalBrickMap: ${options.atlasSlots} bricks nao cabem no endereco de um slot`);
+    if (az > 128 || side > 256) throw new Error(`GlobalBrickMap: ${options.atlasSlots} bricks nao cabem no endereco de um slot`);
     this.atlas = new GpuTexture3D(side * BRICK, side * BRICK, az * BRICK, 'R8UI');
 
     this.masks = new GpuTexture3D(side * 2, side * 2, az, 'RGBA32UI');
@@ -212,14 +212,14 @@ export class GlobalBrickMap {
   }
 
   /**
-   * Posicao do slot no atlas, em bricks, 10 bits em x e y e 7 em z: e assim que ele vai na
+   * Posicao do slot no atlas, em bricks, 8 bits em x e y e 7 em z: e assim que ele vai na
    * indirecao, para o shader nao precisar de uma divisao inteira por fetch.
    */
   private slotCoords(slot: number): number {
     const x = slot % this.ax;
     const y = ((slot / this.ax) | 0) % this.ay;
     const z = (slot / (this.ax * this.ay)) | 0;
-    return (z << 20) | (y << 10) | x;
+    return (z << 16) | (y << 8) | x;
   }
 
   /** Grava um brick no espelho e nos dois bits da regiao dele: tem solido, tem agua. */
@@ -235,11 +235,27 @@ export class GlobalBrickMap {
 
   // --- Margem do vento ------------------------------------------------------
   // Uma folha que o vento empurra sai do brick dela, e o raio pularia o brick de ar ao lado. Por
-  // isso esse vizinho leva `TAG_SWAY`. So os quatro lados: o vento e horizontal.
+  // isso esse vizinho leva `TAG_SWAY`. Com a planta que verga o vizinho leva `TAG_LOOSE_EDGE`, e
+  // pode ser misto: ela avanca por cima do chao. So os quatro lados: o vento e horizontal.
 
   private leafAt(bx: number, by: number, bz: number): boolean {
     const value = this.grid[this.gridIndex(bx, by, bz)];
     return (value & TAG_SWAY) !== 0 && (value & (TAG_MIXED | TAG_UNIFORM)) !== 0;
+  }
+
+  private looseAt(bx: number, by: number, bz: number): boolean {
+    const value = this.grid[this.gridIndex(bx, by, bz)];
+    return (value & TAG_MIXED) !== 0 && (value & TAG_UNIFORM) === 0 && (value & TAG_LOOSE) !== 0;
+  }
+
+  /** O texel com a margem que os vizinhos pedem. So ar e misto com solido tem margem. */
+  private edged(bx: number, by: number, bz: number, value: number): number {
+    const mixed = (value & (TAG_UNIFORM | TAG_MIXED | TAG_NO_SOLID | TAG_SWAY)) === TAG_MIXED;
+    if (!mixed && value !== TAG_EMPTY && value !== TAG_SWAY && value !== TAG_LOOSE_EDGE) return value;
+    const base = mixed ? (value & ~TAG_LOOSE_EDGE) >>> 0 : this.airValue(bx, by, bz);
+    if (base === TAG_SWAY) return base;
+    return this.looseAt(bx - 1, by, bz) || this.looseAt(bx + 1, by, bz) ||
+      this.looseAt(bx, by, bz - 1) || this.looseAt(bx, by, bz + 1) ? (base | TAG_LOOSE_EDGE) >>> 0 : base;
   }
 
   /** Texel de um brick de ar: vazio, ou margem de folha. */
@@ -248,11 +264,10 @@ export class GlobalBrickMap {
       this.leafAt(bx, by, bz - 1) || this.leafAt(bx, by, bz + 1) ? TAG_SWAY : TAG_EMPTY;
   }
 
-  /** Refaz um brick de ar cujo vizinho mudou. */
-  private refreshAir(bx: number, by: number, bz: number): void {
+  /** Refaz a margem de um brick cujo vizinho mudou. */
+  private refreshEdge(bx: number, by: number, bz: number): void {
     const before = this.grid[this.gridIndex(bx, by, bz)];
-    if (before !== TAG_EMPTY && before !== TAG_SWAY) return;
-    const value = this.airValue(bx, by, bz);
+    const value = this.edged(bx, by, bz, before);
     if (value === before) return;
     this.setGrid(bx, by, bz, value);
     this.writeOne(bx, by, bz, value);
@@ -273,21 +288,20 @@ export class GlobalBrickMap {
   private refreshAround(b0x: number, b0y: number, b0z: number): void {
     const cb = this.chunkBricks;
     for (let y = b0y; y < b0y + cb; y++) for (let i = 0; i < cb; i++) {
-      this.refreshAir(b0x - 1, y, b0z + i);
-      this.refreshAir(b0x + cb, y, b0z + i);
-      this.refreshAir(b0x + i, y, b0z - 1);
-      this.refreshAir(b0x + i, y, b0z + cb);
+      this.refreshEdge(b0x - 1, y, b0z + i);
+      this.refreshEdge(b0x + cb, y, b0z + i);
+      this.refreshEdge(b0x + i, y, b0z - 1);
+      this.refreshEdge(b0x + i, y, b0z + cb);
     }
   }
 
-  /** Marca a margem nos bricks de ar do chunk, em `chunkIndirStaging` e no espelho. */
-  private markAir(b0x: number, b0y: number, b0z: number): void {
+  /** Marca a margem nos bricks do chunk, em `chunkIndirStaging` e no espelho. */
+  private markEdges(b0x: number, b0y: number, b0z: number): void {
     const cb = this.chunkBricks, indir = this.chunkIndirStaging;
     for (let i = 0; i < indir.length; i++) {
-      if (indir[i] !== TAG_EMPTY) continue;
       const bx = b0x + i % cb, by = b0y + ((i / cb) | 0) % cb, bz = b0z + ((i / (cb * cb)) | 0);
-      const value = this.airValue(bx, by, bz);
-      if (value === TAG_EMPTY) continue;
+      const value = this.edged(bx, by, bz, indir[i]);
+      if (value === indir[i]) continue;
       indir[i] = value;
       this.setGrid(bx, by, bz, value);
     }
@@ -359,7 +373,7 @@ export class GlobalBrickMap {
           if ((tag & TAG_MIXED) !== 0) {
             const i = tag & SLOT_MASK;
             value = this.storeMixed(
-              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local, tag & (TAG_WET | TAG_NO_SOLID | TAG_SWAY));
+              packed.texels.subarray(i * BRICK_VOXELS, (i + 1) * BRICK_VOXELS), slots, local, tag & (TAG_WET | TAG_NO_SOLID | TAG_SWAY | TAG_LOOSE));
           } else {
             this.releaseSlot(slots, local);
           }
@@ -371,7 +385,7 @@ export class GlobalBrickMap {
       }
     }
 
-    this.markAir(b0x, b0y, b0z);
+    this.markEdges(b0x, b0y, b0z);
 
     // A caixa e alinhada ao chunk, entao nunca cruza a emenda do toro: um upload so.
     this.indirection.writeBox(
@@ -427,7 +441,7 @@ export class GlobalBrickMap {
 
     const at = this.slotCoords(slot);
     this.atlas.put(
-      (at & 1023) * BRICK, ((at >> 10) & 1023) * BRICK, (at >> 20) * BRICK,
+      (at & 255) * BRICK, ((at >> 8) & 255) * BRICK, (at >> 16) * BRICK,
       BRICK, BRICK, BRICK,
       texels
     );
@@ -437,7 +451,7 @@ export class GlobalBrickMap {
   /** Quem chama ja ligou `masks`. */
   private putMask(slot: number, words: Uint32Array): void {
     const at = this.slotCoords(slot);
-    this.masks.put((at & 1023) * 2, ((at >> 10) & 1023) * 2, at >> 20, 2, 2, 1, words);
+    this.masks.put((at & 255) * 2, ((at >> 8) & 255) * 2, at >> 16, 2, 2, 1, words);
   }
 
   private acquireSlot(): number {
@@ -475,7 +489,7 @@ export class GlobalBrickMap {
         }
       }
     }
-    this.markAir(b0x, b0y, b0z);
+    this.markEdges(b0x, b0y, b0z);
 
     this.indirection.writeBox(
       ((b0x % this.nx) + this.nx) % this.nx,
@@ -527,7 +541,7 @@ export class GlobalBrickMap {
       }
       if (!bound) { this.atlas.bindForWrites(); bound = true; }
       const fresh = slots[local] < 0;
-      tags[k] = this.storeMixed(texels.subarray(at, at + BRICK_VOXELS), slots, local, tag & (TAG_WET | TAG_NO_SOLID | TAG_SWAY));
+      tags[k] = this.storeMixed(texels.subarray(at, at + BRICK_VOXELS), slots, local, tag & (TAG_WET | TAG_NO_SOLID | TAG_SWAY | TAG_LOOSE));
       if (slots[local] >= 0 && (fresh || solids?.has(local))) masks.push(k);
     }
     if (masks.length > 0) {
@@ -541,15 +555,15 @@ export class GlobalBrickMap {
 
     const bx0 = Math.floor(startX / BRICK), by0 = Math.floor(startY / BRICK), bz0 = Math.floor(startZ / BRICK);
     bound = false;
-    // Os bricks de folha que nasceram ou sumiram: a margem do vento em volta deles muda.
+    // Os bricks de folha ou de planta que nasceram ou sumiram: a margem do vento em volta deles muda.
     const leaves: number[] = [];
     for (let k = 0; k < n; k++) {
       const local = locals[k];
       const bx = bx0 + local % cb, by = by0 + ((local / cb) | 0) % cb, bz = bz0 + ((local / (cb * cb)) | 0);
-      if (tags[k] === TAG_EMPTY) tags[k] = this.airValue(bx, by, bz);
+      tags[k] = this.edged(bx, by, bz, tags[k]);
       const before = this.grid[this.gridIndex(bx, by, bz)];
       if (before === tags[k]) continue;
-      if (((before | tags[k]) & TAG_SWAY) !== 0) leaves.push(bx, by, bz);
+      if (((before ^ tags[k]) & (TAG_SWAY | TAG_LOOSE | TAG_MIXED | TAG_UNIFORM)) !== 0) leaves.push(bx, by, bz);
       this.setGrid(bx, by, bz, tags[k]);
       if (!bound) { this.indirection.bindForWrites(); bound = true; }
       this.oneTexel[0] = tags[k];
@@ -562,10 +576,10 @@ export class GlobalBrickMap {
     }
     for (let i = 0; i < leaves.length; i += 3) {
       const bx = leaves[i], by = leaves[i + 1], bz = leaves[i + 2];
-      this.refreshAir(bx - 1, by, bz);
-      this.refreshAir(bx + 1, by, bz);
-      this.refreshAir(bx, by, bz - 1);
-      this.refreshAir(bx, by, bz + 1);
+      this.refreshEdge(bx - 1, by, bz);
+      this.refreshEdge(bx + 1, by, bz);
+      this.refreshEdge(bx, by, bz - 1);
+      this.refreshEdge(bx, by, bz + 1);
     }
     this.flushRegions();
   }
