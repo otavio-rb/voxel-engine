@@ -55,7 +55,7 @@ const demo = new Playground(
   { id: en ? `${data.id}:en` : data.id, code: en ? data.code.en : data.code.pt, visual: data.visual },
   root,
   {
-    background: 0x241911,
+    background: 0x000000,
     autoRunMs: 900,
     size: (width, aspect) => ({ width, height: Math.round(aspect ? width / aspect : Math.min(520, Math.max(300, width * 0.68))) }),
     labels: en
