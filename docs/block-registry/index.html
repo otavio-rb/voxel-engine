@@ -112,17 +112,17 @@
       <details>
         <summary><svg viewBox="-8.66 -12.32 34.64 34.64" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#ff9d85" stroke="#ff9d85" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#54bd66" stroke="#54bd66" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3a934b" stroke="#3a934b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/></svg><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></summary>
         <ul>
-          <li><a href="/docs/api/brickmap/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
-          <li><a href="/docs/api/shader-pipeline/"><span>ShaderPipeline</span></a></li>
-          <li><a href="/docs/api/post-passes/"><span>SsaoPass</span></a></li>
-          <li><a href="/docs/api/post-passes/"><span>VolumetricPass</span></a></li>
-          <li><a href="/docs/api/post-passes/"><span>BloomPass</span></a></li>
-          <li><a href="/docs/api/cinematic-pass/"><span>CinematicPass</span></a></li>
-          <li><a href="/docs/api/post-passes/"><span>FxaaPass</span></a></li>
-          <li><a href="/docs/api/shadow-map/"><span>ShadowMap</span></a></li>
-          <li><a href="/docs/api/post-processor/"><span>PostProcessor</span></a></li>
-          <li><a href="/docs/api/dynamic-resolution/"><span>DynamicResolution</span></a></li>
-          <li><a href="/docs/rendering/#objetos-three-js"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/mesh-or-raymarch/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/ssao-pass/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/volumetric-pass/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/bloom-pass/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/fxaa-pass/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
         </ul>
       </details>
       <details>
@@ -303,7 +303,7 @@
           <li><span data-lang="pt"><strong>Registre em todos os workers.</strong> Um bloco registrado só no engine worker sai branco e sem colisão nos chunks gerados.</span><span data-lang="en" lang="en" hidden><strong>Register in every worker.</strong> A block registered only in the engine worker comes out white and without collision in generated chunks.</span></li>
           <li><span data-lang="pt"><strong>Um fluido precisa de <code>solid: false</code> e <code>opaque: false</code>.</strong> Os dois começam em <code>true</code>, e sem isso o jogador anda sobre a água.</span><span data-lang="en" lang="en" hidden><strong>A fluid needs <code>solid: false</code> and <code>opaque: false</code>.</strong> Both start as <code>true</code>, and without that the player walks on water.</span></li>
           <li><span data-lang="pt"><strong>A luz só funciona em ids até 127.</strong> Acima disso, o bloco não emite luz e a luz passa por ele. Deixe os primeiros ids para blocos que brilham ou fazem sombra.</span><span data-lang="en" lang="en" hidden><strong>Light only works for ids up to 127.</strong> Above that, the block emits no light and light passes through it. Keep the first ids for blocks that glow or cast shade.</span></li>
-          <li><span data-lang="pt"><strong>No raymarch, o maior id é 254.</strong> Ficar até 127 gasta metade da memória. Ver <a href="/docs/api/brickmap/">Malha ou raymarch</a>.</span><span data-lang="en" lang="en" hidden><strong>In raymarch, the highest id is 254.</strong> Staying within 127 uses half the memory. See <a href="/docs/api/brickmap/">Mesh or raymarch</a>.</span></li>
+          <li><span data-lang="pt"><strong>No raymarch, o maior id é 254.</strong> Ficar até 127 gasta metade da memória. Ver <a href="/docs/mesh-or-raymarch/">Malha ou raymarch</a>.</span><span data-lang="en" lang="en" hidden><strong>In raymarch, the highest id is 254.</strong> Staying within 127 uses half the memory. See <a href="/docs/mesh-or-raymarch/">Mesh or raymarch</a>.</span></li>
         </ul>
       </section>
       <section>
