@@ -175,7 +175,7 @@ function render(page) {
     <header class="intro">
       ${chapterIcon(chapter.icon)}
       <div>
-        <h1>${both('span', title)}</h1>
+        <h1>${both('span', title).replace(/(?<=[a-z])(?=[A-Z][a-z]+[^<>]*<)/g, '<wbr/>')}</h1>
         ${both('p', page.lead)}
       </div>
     </header>${page.demo ? `
