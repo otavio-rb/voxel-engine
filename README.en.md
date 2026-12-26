@@ -1,6 +1,6 @@
 # @voxel/engine
 
-[Português](README.md) | [English](README.en.md) | [Manual](https://voxel-engine-js.vercel.app/docs/?lang=en) | [API reference](https://voxel-engine-js.vercel.app/docs/api/?lang=en)
+[Português](README.md) | [English](README.en.md) | [Documentation](https://voxel-engine-js.vercel.app/docs/?lang=en)
 
 A voxel engine for the browser, written in TypeScript and Three.js. It generates, lights, draws and simulates voxel worlds on separate threads, so the page stays responsive.
 
@@ -39,7 +39,7 @@ npm install
 npm run dev
 ```
 
-The game opens at `http://localhost:5173/` and the manual at `http://localhost:5173/docs/?lang=en`.
+The game opens at `http://localhost:5173/` and the documentation at `http://localhost:5173/docs/?lang=en`.
 
 ## A minimal world
 
@@ -159,35 +159,27 @@ engine/
   physics/ player/ entities/           collision, fluids, player and entities
   runtime/ core/ utils/                workers, commands, events and fixed loop
 examples/           applications that use the engine through its API
-docs/               manual and API reference, in Portuguese and English
+docs/               documentation, in Portuguese and English
 tests/              tests, run with node --test
 ```
 
 `engine/` never imports from `examples/`. The `npm run check` command verifies it.
 
-## Manual
+## Documentation
 
-1. [Getting started](https://voxel-engine-js.vercel.app/docs/getting-started/?lang=en)
-2. [Architecture](https://voxel-engine-js.vercel.app/docs/architecture/?lang=en)
-3. [The page: VoxelEngine](https://voxel-engine-js.vercel.app/docs/core/?lang=en)
-4. [Engine worker and plugins](https://voxel-engine-js.vercel.app/docs/runtime/?lang=en)
-5. [Blocks](https://voxel-engine-js.vercel.app/docs/blocks/?lang=en)
-6. [Chunks and world options](https://voxel-engine-js.vercel.app/docs/chunk-worker/?lang=en)
-7. [Procedural generation](https://voxel-engine-js.vercel.app/docs/procedural-generation/?lang=en)
-8. [Asynchronous loading](https://voxel-engine-js.vercel.app/docs/async-loading/?lang=en)
-9. [Reading and editing](https://voxel-engine-js.vercel.app/docs/editing/?lang=en)
-10. [Dimensions](https://voxel-engine-js.vercel.app/docs/dimensions/?lang=en)
-11. [Rendering](https://voxel-engine-js.vercel.app/docs/rendering/?lang=en)
-12. [Physics, player and entities](https://voxel-engine-js.vercel.app/docs/physics/?lang=en)
-13. [Fluids](https://voxel-engine-js.vercel.app/docs/fluids/?lang=en)
-14. [Practical applications](https://voxel-engine-js.vercel.app/docs/practical/?lang=en)
-15. [Fluid simulation](https://voxel-engine-js.vercel.app/docs/fluid-simulation/?lang=en)
-16. [Repository examples](https://voxel-engine-js.vercel.app/docs/examples/?lang=en)
-17. [Commands](https://voxel-engine-js.vercel.app/docs/commands/?lang=en)
-18. [Performance](https://voxel-engine-js.vercel.app/docs/performance/?lang=en)
-19. [Current limits](https://voxel-engine-js.vercel.app/docs/limits/?lang=en)
+Each page covers one module. The ones with a demo show the result next to the code, which you can edit and run right there.
 
-The [API reference](https://voxel-engine-js.vercel.app/docs/api/?lang=en) has an editable example, running in the page, for every module.
+1. [Start](https://voxel-engine-js.vercel.app/docs/?lang=en): what it is, first world, how it works, units, glossary and limits
+2. [The page](https://voxel-engine-js.vercel.app/docs/voxel-engine/?lang=en): `VoxelEngine`, events and orbit camera
+3. [Engine worker](https://voxel-engine-js.vercel.app/docs/run-engine-worker/?lang=en): plugins, commands and fixed loop
+4. [Blocks](https://voxel-engine-js.vercel.app/docs/block-registry/?lang=en): registry, colour, surface, light and shapes
+5. [Chunks and generation](https://voxel-engine-js.vercel.app/docs/run-chunk-worker/?lang=en): generators, terrain, regions, biomes, caves and noise
+6. [World](https://voxel-engine-js.vercel.app/docs/procedural-world/?lang=en): options, editing, [asynchronous loading](https://voxel-engine-js.vercel.app/docs/async-voxels/?lang=en), light, dimensions and sky
+7. [Physics, player and entities](https://voxel-engine-js.vercel.app/docs/kinematic-body/?lang=en): collision, ray, player, entities and particles
+8. [Fluids](https://voxel-engine-js.vercel.app/docs/choose-fluid/?lang=en): cellular automaton and volume simulation
+9. [Rendering](https://voxel-engine-js.vercel.app/docs/mesh-or-raymarch/?lang=en): mesh, raymarch, shadows and effects
+10. [Performance](https://voxel-engine-js.vercel.app/docs/measure/?lang=en): measuring and tuning
+11. [Applications](https://voxel-engine-js.vercel.app/docs/lidar/?lang=en): lidar, tomography, real terrain, digital twin and [fluid simulation](https://voxel-engine-js.vercel.app/docs/fluid-lab/?lang=en)
 
 ## Repository commands
 
@@ -199,14 +191,13 @@ The [API reference](https://voxel-engine-js.vercel.app/docs/api/?lang=en) has an
 | `npm run check` | Types, engine boundary and shared chunk writes |
 | `npm test` | Tests |
 | `npm run server` | Multiplayer server for the game |
-| `npm run gen:api` | Generates the API reference pages |
-| `npm run gen:docs` | Generates the manual pages and the new documentation |
+| `npm run gen:docs` | Generates the documentation pages |
 
-The manual text lives in `docs/pages/pt` and `docs/pages/en`, and its code in `docs/pages/snippets`. The `docs/*/index.html` pages are generated: edit the Markdown and run the command.
+The documentation text lives in `docs/site/pages`, in both languages, and the longer code in `docs/site/snippets`. The `docs/*/index.html` pages are generated: edit the text and run `npm run gen:docs`.
 
 ## Current limits
 
-The version is 0.1.0 and the API may still change. The engine does not save the world, does not open file formats by itself and only uses WebGL 2. The full list is in [Limits](https://voxel-engine-js.vercel.app/docs/limits/?lang=en).
+The version is 0.1.0 and the API may still change. The engine does not save the world, does not open file formats by itself and only uses WebGL 2. The full list is in [Limits](https://voxel-engine-js.vercel.app/docs/current-limits/?lang=en).
 
 ## License
 

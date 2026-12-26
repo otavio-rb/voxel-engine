@@ -1,7 +1,8 @@
 /** O lado do navegador de uma pagina de `docs/site/`: o filtro do menu e o codigo editavel. */
-import { isEn } from '../api/i18n';
 
-const en = isEn();
+/** A mesma escolha de `docs/src/lang-switcher.js`: o endereco e depois a ultima visita. */
+const lang = new URLSearchParams(location.search).get('lang') ?? localStorage.getItem('voxel_docs_lang');
+const en = lang === 'en';
 
 // ─── Menu ───────────────────────────────────────────────────────────────────
 const menu = document.getElementById('menu')!;
