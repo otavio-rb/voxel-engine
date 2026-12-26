@@ -249,6 +249,13 @@ export function createChunkWorkerHandle(handle: RunHandle): Worker {
   return worker;
 }
 
+/** Um worker de fluido avulso, com os blocos da documentacao. */
+export function createFluidWorkerHandle(handle: RunHandle): Worker {
+  const worker = new Worker(new URL('./workers/fluid.worker.ts', import.meta.url), { type: 'module' });
+  handle.stops.push(() => worker.terminate());
+  return worker;
+}
+
 // ─── Cena de voxels: o volume da engine, sem streaming ──────────────────────
 export interface VoxelSceneOptions {
   /** Lado do volume, em voxels (padrão 48). */
@@ -508,13 +515,21 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
       sky?.tick(camera, frameDeltaMs);
       controls.update();
 
-      if (postProcessor.enabled && shaders) {
+      if (postProcessor.enabled) {
+        const { frame } = postProcessor;
+        frame.camera = camera;
+        frame.time += frameDeltaMs / 1000;
+        frame.deltaSeconds = frameDeltaMs / 1000;
         if (sky) {
           sunDirection.copy(sky.directional.position).normalize();
           sunColor.copy(sky.directional.color);
           skyColor.copy(sky.ambient.color);
+          frame.sunDirection.copy(sunDirection);
+          frame.sunColor.copy(sunColor);
+          frame.skyColor.copy(skyColor);
+          frame.daylight = sky.daylight;
         }
-        shaders.update({
+        shaders?.update({
           camera,
           sunDirection,
           sunColor,
