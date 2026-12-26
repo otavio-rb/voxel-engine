@@ -21,7 +21,7 @@ export const RENDERING: ModulePage[] = [
 const modo = 'mesh';
 
 const { world, renderer, onFrame } = worldSandbox({
-  world: { chunkRenderer: modo, chunkSize: 32, voxelsPerBlock: 8, renderDistance: 4, chunkYRange: [0, 1] },
+  world: { chunkRenderer: modo, chunkSize: 32, voxelsPerBlock: 8, renderDistance: 6, chunkYRange: [0, 1] },
   lookAt: [0, 12, 0], distance: 120,
   generator: {
     id: 'morro',

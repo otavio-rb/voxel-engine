@@ -36,7 +36,14 @@ const NAMES: Record<string, string> = {
   nascenteDeAcido: 'acidSpring', contar: 'countOf', soma: 'sum', gelo: 'ice', despejar: 'pour', ligados: 'active', passe: 'pass',
   pilar: 'pillar', janela: 'window', raios: 'shafts', cinema: 'grading', curva: 'curve', cru: 'raw', muro: 'fence',
   termico: 'thermal', resolucao: 'resolution', carga: 'load', historico: 'history', valorEm: 'valueOf', helices: 'rotors',
-  helice: 'rotor', feixe: 'beam', baixo: 'down'
+  helice: 'rotor', feixe: 'beam', baixo: 'down', medidor: 'profiler',
+  trabalhar: 'doWork', malha: 'mesh', resumo: 'summary', fase: 'phase', media: 'average', pontos: 'points', chaoEm: 'groundAt',
+  predio: 'building', arvore: 'tree', classe: 'kind', tamanho: 'voxelSize', porAltura: 'byHeight', agrupar: 'group',
+  exame: 'scan', olho: 'eye', corte: 'cut', limite: 'threshold', ossos: 'bones', osso: 'bone', visivel: 'visible',
+  metros: 'metres', vale: 'valley', morro: 'hill', cota: 'waterLevel', alagadas: 'flooded', CORES: 'COLOURS', salas: 'rooms',
+  sala: 'room', graus: 'degrees', ar: 'airOn', interna: 'inner', receber: 'receive', celula: 'cell', barragem: 'dam',
+  soloEm: 'soilAt', romper: 'breakDam', criar: 'create', solo: 'soil', dique: 'wallMesh', fundura: 'depth', lamina: 'column',
+  inteiro: 'intact', erro: 'error'
 };
 const NAME = new RegExp(`(?<![\\w$])(${Object.keys(NAMES).join('|')})(?![\\w$])`, 'g');
 
