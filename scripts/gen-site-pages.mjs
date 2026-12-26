@@ -25,15 +25,20 @@ const written = new Set(PAGES.map((page) => page.id));
 const items = new Map(ITEMS.map((item) => [item.id, item]));
 for (const page of PAGES) if (!items.has(page.id)) throw new Error(`${page.id}: página fora do menu`);
 
+/** A primeira pagina e a entrada da documentacao. */
+const pathOf = (id) => (id === ITEMS[0].id ? '/docs/' : `/docs/${id}/`);
+
 /** Endereco de um item do menu, ou `null` enquanto ninguem escreveu sobre ele. */
 const hrefOf = (id) => {
   const item = items.get(id);
   if (!item) throw new Error(`link para "${id}", que não está no menu`);
-  return written.has(id) ? `/docs/${id}/` : item.legacy ?? null;
+  return written.has(id) ? pathOf(id) : item.legacy ?? null;
 };
-const anchor = (id, label) => {
+const anchor = (target, label) => {
+  if (/^(https?:|\/)/.test(target)) return `<a href="${target}">${label}</a>`;
+  const [id, part] = target.split('#');
   const href = hrefOf(id);
-  return href ? `<a href="${href}">${label}</a>` : label;
+  return href ? `<a href="${href}${part ? `#${part}` : ''}">${label}</a>` : label;
 };
 
 /** `codigo`, **forte** e [texto](id). */
@@ -72,11 +77,63 @@ const entry = (e) => `
               : e.def ? `<p class="meta">${t('Padrão', 'Default')} <code>${escapeHtml(e.def)}</code></p>` : ''}</div>
         </div>`;
 
+const codeBlock = ({ label, file, text, plain }) => {
+  const source = (text ?? readFileSync(join(docsDir, 'site', 'snippets', file), 'utf8')).replaceAll('\r\n', '\n').trim();
+  return `
+        ${label ? `<p class="file"><code>${escapeHtml(label)}</code></p>` : ''}<pre class="import" tabindex="0"><code>${plain ? escapeHtml(source) : highlight(source)}</code></pre>`;
+};
+
+const table = ({ head, rows }) => `
+        <div class="table" tabindex="0"><table>
+          <thead><tr>${head.map((cell) => `<th>${both('span', cell)}</th>`).join('')}</tr></thead>
+          <tbody>${rows.map((row) => {
+            if (row.length !== head.length) throw new Error(`tabela torta em "${row[0].pt}"`);
+            return `
+            <tr>${row.map((cell) => `<td>${both('span', cell)}</td>`).join('')}</tr>`;
+          }).join('')}</tbody>
+        </table></div>`;
+
+const list = (tag, items) => `
+        <${tag} class="list">${items.map((text) => `
+          <li>${both('span', text)}</li>`).join('')}
+        </${tag}>`;
+
 const section = (s) => `
       <section>
         <h2 id="${slug(s.title.pt)}">${both('span', s.title)}</h2>${s.intro ? `
-        ${both('p', s.intro)}` : ''}${s.entries.map(entry).join('')}
+        ${both('p', s.intro)}` : ''}${s.steps ? list('ol', s.steps) : ''}${s.list ? list('ul', s.list) : ''}${
+          s.table ? table(s.table) : ''}${(s.code ?? []).map(codeBlock).join('')}${(s.entries ?? []).map(entry).join('')}${s.note ? `
+        ${both('p', s.note, ' class="note"')}` : ''}
       </section>`;
+
+const figure = (svg) => `
+    <div class="figure" data-lang="pt">${svg.pt}</div>
+    <div class="figure" data-lang="en" lang="en" hidden>${svg.en}</div>`;
+
+const playground = (demo, id) => `
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        ${both('p', demo.hint)}
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden">${t('editado', 'edited')}</span>
+        <button class="pg-copy" type="button">${t('Copiar', 'Copy')}</button>
+        <button class="pg-reset" type="button">${t('Restaurar', 'Reset')}</button>
+        <button class="pg-stop hidden" type="button">${t('Parar', 'Stop')}</button>
+        <button class="pg-run" type="button" title="Ctrl + Enter">${t('Executar', 'Run')}</button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">${
+      JSON.stringify({ id, code: demo.code, visual: demo.visual, manual: demo.manual }).replace(/</g, '\\u003c')}</script>`;
 
 function pager(id) {
   const at = ITEMS.findIndex((item) => item.id === id);
@@ -96,7 +153,6 @@ function render(page) {
   const { title } = items.get(page.id);
   const chapter = CHAPTERS.find((c) => c.items.some((item) => item.id === page.id));
   const plain = (text) => escapeHtml(text.replace(/[`*]|\]\([^)]*\)|\[/g, '')).replace(/"/g, '&quot;');
-  const demo = JSON.stringify({ id: page.id, code: page.demo.code, visual: page.demo.visual }).replace(/</g, '\\u003c');
   return `<!DOCTYPE html>
 <html lang="pt-BR" data-bilingual="true">
 <head>
@@ -130,51 +186,25 @@ function render(page) {
         <h1>${both('span', title)}</h1>
         ${both('p', page.lead)}
       </div>
-    </header>
+    </header>${page.demo ? `
+${playground(page.demo, page.id)}` : ''}${page.figure ? figure(page.figure) : ''}
 
-    <section id="demo" aria-label="Demonstração">
-      <div class="bar">
-        ${both('p', page.demo.hint)}
-        <span class="pg-status idle" role="status"></span>
-        <span class="pg-edited hidden">${t('editado', 'edited')}</span>
-        <button class="pg-copy" type="button">${t('Copiar', 'Copy')}</button>
-        <button class="pg-reset" type="button">${t('Restaurar', 'Reset')}</button>
-        <button class="pg-stop hidden" type="button">${t('Parar', 'Stop')}</button>
-        <button class="pg-run" type="button" title="Ctrl + Enter">${t('Executar', 'Run')}</button>
-      </div>
-      <div class="split">
-        <div class="result">
-          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
-          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
-        </div>
-        <div class="code"><div class="scroll">
-          <pre class="pg-highlight" aria-hidden="true"></pre>
-          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
-        </div></div>
-      </div>
-    </section>
-    <script id="demo-data" type="application/json">${demo}</script>
-
-    <article>
+    <article>${page.when ? `
       <section>
         <h2 id="quando-usar">${t('Quando usar', 'When to use it')}</h2>
         ${both('p', page.when)}
-      </section>
+      </section>` : ''}${page.runsIn ? `
       <section>
         <h2 id="importar">${t('Onde roda e como importar', 'Where it runs and how to import it')}</h2>
-        ${both('p', page.runsIn)}
-        <pre class="import" tabindex="0"><code>${highlight(page.entry)}</code></pre>
-      </section>${page.sections.map(section).join('')}
+        ${both('p', page.runsIn)}${page.entry ? codeBlock({ text: page.entry }) : ''}
+      </section>` : ''}${(page.sections ?? []).map(section).join('')}${page.cautions ? `
       <section>
-        <h2 id="cuidados">${t('Cuidados', 'Watch out for')}</h2>
-        <ul class="cautions">${page.cautions.map((c) => `
-          <li>${both('span', c)}</li>`).join('')}
-        </ul>
-      </section>
+        <h2 id="cuidados">${t('Cuidados', 'Watch out for')}</h2>${list('ul', page.cautions)}
+      </section>` : ''}
       <section>
         <h2 id="relacionadas">${t('Páginas relacionadas', 'Related pages')}</h2>
-        <p class="related">${page.related.map((id) => anchor(id, both('span', items.get(id).title))).join('')}</p>
-        <p class="source">${t('Código-fonte', 'Source')} <a href="https://github.com/otavio-rb/voxel-engine/blob/main/${page.source}" target="_blank" rel="noreferrer">${page.source}</a></p>
+        <p class="related">${page.related.map((id) => anchor(id, both('span', items.get(id).title))).join('')}</p>${page.source ? `
+        <p class="source">${t('Código-fonte', 'Source')} <a href="https://github.com/otavio-rb/voxel-engine/blob/main/${page.source}" target="_blank" rel="noreferrer">${page.source}</a></p>` : ''}
       </section>${pager(page.id)}
     </article>
   </main>
@@ -187,7 +217,7 @@ function render(page) {
 
 let updated = 0;
 for (const page of PAGES) {
-  const file = join(docsDir, page.id, 'index.html'), html = render(page);
+  const file = join(docsDir, page.id === ITEMS[0].id ? '' : page.id, 'index.html'), html = render(page);
   if (existsSync(file) && readFileSync(file, 'utf8') === html) continue;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html, 'utf8');

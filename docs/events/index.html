@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Eventos e mensagens · voxel</title>
+  <meta name="description" content="Como a página e o worker conversam. A página manda com send e o plugin responde com emitToMain."/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
+</head>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/"><img src="/docs/src/favicon.svg" alt="" width="34" height="34"/>voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
+    </div>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Buscar página" aria-label="Buscar no menu" data-en="Find a page"/>
+      <nav aria-label="Documentação">
+      <details>
+        <summary><svg viewBox="-10 -10 20 20" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#7be38a" stroke="#7be38a" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 5L8.66 -5L0 0L0 10z"/></svg><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></summary>
+        <ul>
+          <li><a href="/docs/"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/first-world/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/how-it-works/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/units/"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><a href="/docs/glossary/"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></a></li>
+          <li><a href="/docs/current-limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </details>
+      <details open>
+        <summary><svg viewBox="-16.34 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#776e66" stroke="#776e66" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 -10L25.98 -5L17.32 0L8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 5L8.66 -5L17.32 0L17.32 10z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 5L25.98 -5L17.32 0L17.32 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -25L17.32 -20L8.66 -15L0 -20z"/><path fill="#a2988e" stroke="#a2988e" d="M0 -10L0 -20L8.66 -15L8.66 -5z"/><path fill="#776e66" stroke="#776e66" d="M17.32 -10L17.32 -20L8.66 -15L8.66 -5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 -20L25.98 -15L17.32 -10L8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 -5L8.66 -15L17.32 -10L17.32 0z"/><path fill="#776e66" stroke="#776e66" d="M25.98 -5L25.98 -15L17.32 -10L17.32 0z"/></svg><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></summary>
+        <ul>
+          <li><a href="/docs/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/events/" aria-current="page"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a2988e" stroke="#a2988e" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#776e66" stroke="#776e66" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span>Engine worker</span></summary>
+        <ul>
+          <li><a href="/docs/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/built-in-commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#e56f56" stroke="#e56f56" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#b84f3a" stroke="#b84f3a" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/></svg><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></summary>
+        <ul>
+          <li><a href="/docs/block-registry/"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/block-surface/"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/custom-shapes/"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a06c40" stroke="#a06c40" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/></svg><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></summary>
+        <ul>
+          <li><a href="/docs/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/choose-generator/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/create-world/"><span>createWorld</span></a></li>
+          <li><a href="/docs/terrain-layers/"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></a></li>
+          <li><a href="/docs/regions/"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></a></li>
+          <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
+          <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
+          <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-25.98 -20.98 51.96 51.96" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 5L17.32 10L8.66 15L0 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 20L0 10L8.66 15L8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 20L17.32 10L8.66 15L8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 5L0 10L-8.66 15L-17.32 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 20L-17.32 10L-8.66 15L-8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M0 20L0 10L-8.66 15L-8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 10L8.66 15L0 20L-8.66 15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 25L-8.66 15L0 20L0 30z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 25L8.66 15L0 20L0 30z"/></svg><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></summary>
+        <ul>
+          <li><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/chunk-worker/#opcoes-do-mundo"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/editing/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-loading/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><span class="soon" title="Em breve / Coming soon"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></span></li>
+          <li><a href="/docs/api/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/api/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/api/types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -30 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#ffd9b8" stroke="#ffd9b8" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#eab58b" stroke="#eab58b" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#c48d64" stroke="#c48d64" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></summary>
+        <ul>
+          <li><a href="/docs/api/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/api/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/api/player/"><span>Player</span></a></li>
+          <li><a href="/docs/api/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/api/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/api/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M0 10L0 0L-8.66 5L-8.66 15z"/></svg><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></summary>
+        <ul>
+          <li><a href="/docs/fluids/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/fluids/#registrar-fluidos"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/api/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/api/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/api/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-8.66 -12.32 34.64 34.64" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#ff9d85" stroke="#ff9d85" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#54bd66" stroke="#54bd66" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3a934b" stroke="#3a934b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/></svg><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></summary>
+        <ul>
+          <li><a href="/docs/api/brickmap/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/api/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/api/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/api/post-passes/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/api/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/api/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/api/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/rendering/#objetos-three-js"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-33.66 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#70482b" stroke="#70482b" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></summary>
+        <ul>
+          <li><a href="/docs/api/frame-profiler/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/performance/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-25 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></summary>
+        <ul>
+          <li><a href="/docs/practical/#lidar-de-drone"><span data-lang="pt">Lidar de drone</span><span data-lang="en" lang="en" hidden>Drone lidar</span></a></li>
+          <li><a href="/docs/practical/#tomografia"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/practical/#relevo-e-agua-reais"><span data-lang="pt">Relevo e lugares reais</span><span data-lang="en" lang="en" hidden>Real terrain and places</span></a></li>
+          <li><a href="/docs/practical/#gemeo-digital"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-simulation/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </details>
+      </nav>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
+    </div>
+  </aside>
+  <main>
+    <header class="intro">
+      <svg viewBox="-16.34 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#776e66" stroke="#776e66" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 -10L25.98 -5L17.32 0L8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 5L8.66 -5L17.32 0L17.32 10z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 5L25.98 -5L17.32 0L17.32 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -25L17.32 -20L8.66 -15L0 -20z"/><path fill="#a2988e" stroke="#a2988e" d="M0 -10L0 -20L8.66 -15L8.66 -5z"/><path fill="#776e66" stroke="#776e66" d="M17.32 -10L17.32 -20L8.66 -15L8.66 -5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 -20L25.98 -15L17.32 -10L8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 -5L8.66 -15L17.32 -10L17.32 0z"/><path fill="#776e66" stroke="#776e66" d="M25.98 -5L25.98 -15L17.32 -10L17.32 0z"/></svg>
+      <div>
+        <h1><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></h1>
+        <p data-lang="pt">Como a página e o worker conversam. A página manda com <code>send</code> e o plugin responde com <code>emitToMain</code>.</p><p data-lang="en" lang="en" hidden>How the page and the worker talk. The page sends with <code>send</code> and the plugin answers with <code>emitToMain</code>.</p>
+      </div>
+    </header>
+
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">Clique em um botão. A mensagem vai até o plugin no worker e a resposta volta.</p><p data-lang="en" lang="en" hidden>Click a button. The message goes to the plugin in the worker and the answer comes back.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"events","code":{"pt":"const { engine, plugin } = engineSandbox();\n\n// No worker: um plugin que lê o mundo e responde.\nplugin(`\n  ctx.onMessage('contar', ({ raio }) => {\n    let total = 0;\n    for (let x = -raio; x \u003c raio; x++)\n      for (let z = -raio; z \u003c raio; z++)\n        if (ctx.world.getBlock(x, 0, z) === BLOCKS.snow) total++;\n\n    ctx.emitToMain('contado', { raio, total });\n  });\n`);\n\n// Na página: mandar e receber.\nengine.on('contado', ({ raio, total }) => {\n  print('página recebeu:', total, 'blocos claros em', 2 * raio, '×', 2 * raio);\n});\n\nconst pedir = (raio) => {\n  print('página enviou: contar', raio);\n  engine.send('contar', { raio });\n};\n\nbuttons({\n  'Contar em 8 × 8': () => pedir(4),\n  'Contar em 32 × 32': () => pedir(16)\n});\n\nawait sleep(1500);  // o piso precisa carregar\npedir(4);","en":"const { engine, plugin } = engineSandbox();\n\n// In the worker: a plugin that reads the world and answers.\nplugin(`\n  ctx.onMessage('count', ({ radius }) => {\n    let total = 0;\n    for (let x = -radius; x \u003c radius; x++)\n      for (let z = -radius; z \u003c radius; z++)\n        if (ctx.world.getBlock(x, 0, z) === BLOCKS.snow) total++;\n\n    ctx.emitToMain('counted', { radius, total });\n  });\n`);\n\n// On the page: send and receive.\nengine.on('counted', ({ radius, total }) => {\n  print('page received:', total, 'light blocks in', 2 * radius, '×', 2 * radius);\n});\n\nconst ask = (radius) => {\n  print('page sent: count', radius);\n  engine.send('count', { radius });\n};\n\nbuttons({\n  'Count in 8 × 8': () => ask(4),\n  'Count in 32 × 32': () => ask(16)\n});\n\nawait sleep(1500);  // the floor has to load\nask(4);"}}</script>
+
+    <article>
+      <section>
+        <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
+        <p data-lang="pt">Sempre que a interface precisa de algo do mundo, ou o contrário. A página não tem acesso a <code>world</code>, e por isso não há atalho.</p><p data-lang="en" lang="en" hidden>Whenever the interface needs something from the world, or the other way round. The page has no access to <code>world</code>, so there is no shortcut.</p>
+      </section>
+      <section>
+        <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
+        <p data-lang="pt"><code>VoxelEngine</code> e <code>EngineContext</code> são ambos um <code>EventEmitter</code>. A classe também serve para eventos seus.</p><p data-lang="en" lang="en" hidden><code>VoxelEngine</code> and <code>EngineContext</code> are both an <code>EventEmitter</code>. The class also works for events of your own.</p>
+        <pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">EventEmitter</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="eventos-que-chegam-a-pagina"><span data-lang="pt">Eventos que chegam à página</span><span data-lang="en" lang="en" hidden>Events that reach the page</span></h2>
+        <div class="table" tabindex="0"><table>
+          <thead><tr><th><span data-lang="pt">Nome</span><span data-lang="en" lang="en" hidden>Name</span></th><th><span data-lang="pt">Conteúdo</span><span data-lang="en" lang="en" hidden>Content</span></th><th><span data-lang="pt">Quando</span><span data-lang="en" lang="en" hidden>When</span></th></tr></thead>
+          <tbody>
+            <tr><td><span><code>stats</code></span></td><td><span><code>EngineStats</code></span></td><td><span data-lang="pt">A cada quadro, depois do início</span><span data-lang="en" lang="en" hidden>Every frame, after the start</span></td></tr>
+            <tr><td><span><code>engine:profile</code></span></td><td><span data-lang="pt">Tempo de cada fase. Ver <a href="/docs/api/frame-profiler/">Medir</a></span><span data-lang="en" lang="en" hidden>Time of each phase. See <a href="/docs/api/frame-profiler/">Measuring</a></span></td><td><span data-lang="pt">Uma vez por segundo</span><span data-lang="en" lang="en" hidden>Once per second</span></td></tr>
+            <tr><td><span><code>lock_change</code></span></td><td><span><code>isLocked</code>, <code>wasLocked</code></span></td><td><span data-lang="pt">O ponteiro foi preso ou solto</span><span data-lang="en" lang="en" hidden>The pointer was locked or released</span></td></tr>
+            <tr><td><span><code>block:break</code>, <code>block:place</code></span></td><td><span><code>position</code>, <code>normal</code>, <code>blockType</code></span></td><td><span data-lang="pt">O jogador quebrou ou colocou um bloco</span><span data-lang="en" lang="en" hidden>The player broke or placed a block</span></td></tr>
+            <tr><td><span><code>selection_change</code></span></td><td><span><code>type</code>, <code>slot</code></span></td><td><span data-lang="pt">Mudou o bloco escolhido</span><span data-lang="en" lang="en" hidden>The chosen block changed</span></td></tr>
+            <tr><td><span><code>chat:message</code></span></td><td><span><code>text</code></span></td><td><span data-lang="pt">Um comando respondeu</span><span data-lang="en" lang="en" hidden>A command answered</span></td></tr>
+            <tr><td><span><code>keydown</code>, <code>keyup</code></span></td><td><span data-lang="pt">O <code>KeyboardEvent</code></span><span data-lang="en" lang="en" hidden>The <code>KeyboardEvent</code></span></td><td><span data-lang="pt">Tecla apertada ou solta na página</span><span data-lang="en" lang="en" hidden>Key pressed or released on the page</span></td></tr>
+            <tr><td><span data-lang="pt">Qualquer outro</span><span data-lang="en" lang="en" hidden>Any other</span></td><td><span data-lang="pt">O que o plugin enviou</span><span data-lang="en" lang="en" hidden>Whatever the plugin sent</span></td><td><span data-lang="pt">Um plugin chamou <code>ctx.emitToMain</code></span><span data-lang="en" lang="en" hidden>A plugin called <code>ctx.emitToMain</code></span></td></tr></tbody>
+        </table></div>
+      </section>
+      <section>
+        <h2 id="dentro-de-stats"><span data-lang="pt">Dentro de stats</span><span data-lang="en" lang="en" hidden>Inside stats</span></h2>
+        <div class="entry">
+          <h3><code>x, y, z</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Posição da câmera, em voxels.</p><p data-lang="en" lang="en" hidden>Camera position, in voxels.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>chunkX, chunkY, chunkZ</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">O chunk em que ela está.</p><p data-lang="en" lang="en" hidden>The chunk it is in.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>yaw, pitch, facing</code></h3>
+          <div><p data-lang="pt">Direção em radianos, e o ponto cardeal em português.</p><p data-lang="en" lang="en" hidden>Direction in radians, and the compass point in Portuguese.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>fps, frameTimeMs, renderTimeMs, worstFrameMs</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Desempenho. <code>worstFrameMs</code> é o pior quadro do último segundo.</p><p data-lang="en" lang="en" hidden>Performance. <code>worstFrameMs</code> is the worst frame of the last second.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>triangles, calls, geometries, textures</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Contadores do Three.js.</p><p data-lang="en" lang="en" hidden>Three.js counters.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>loadedChunks, workers</code></h3>
+          <div><p data-lang="pt">Chunks carregados, e quantos workers estão livres, ocupados e com fila.</p><p data-lang="en" lang="en" hidden>Loaded chunks, and how many workers are idle, busy and queued.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>gpuMemoryMB, voxelRamMB, workerMemory</code></h3>
+          <div><p data-lang="pt">Memória. O valor da GPU é uma estimativa.</p><p data-lang="en" lang="en" hidden>Memory. The GPU value is an estimate.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>gpuRenderer, gpuTotalVram, cores</code></h3>
+          <div><p data-lang="pt">A máquina. <code>gpuTotalVram</code> é deduzido do nome da placa.</p><p data-lang="en" lang="en" hidden>The machine. <code>gpuTotalVram</code> is guessed from the card name.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>dimension, isUnderwater</code></h3>
+          <div><p data-lang="pt">O mundo atual, e se a câmera está dentro d’água.</p><p data-lang="en" lang="en" hidden>The current world, and whether the camera is under water.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="eventemitter"><span>EventEmitter</span></h2>
+        <div class="entry">
+          <h3><code>on(event, callback)</code><span class="type">() =&gt; void</span></h3>
+          <div><p data-lang="pt">Escuta um evento. Devolve a função que para de escutar.</p><p data-lang="en" lang="en" hidden>Listens to an event. Returns the function that stops listening.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>off(event, callback)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Para de escutar.</p><p data-lang="en" lang="en" hidden>Stops listening.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>emit(event, payload?)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Dispara o evento. Um erro em um ouvinte vai para o console e não impede os outros.</p><p data-lang="en" lang="en" hidden>Fires the event. An error in one listener goes to the console and does not stop the others.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>clear()</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Remove todos os ouvintes.</p><p data-lang="en" lang="en" hidden>Removes every listener.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="em-typescript"><span data-lang="pt">Em TypeScript</span><span data-lang="en" lang="en" hidden>In TypeScript</span></h2>
+        <p class="file"><code>main.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">bindSurvey</span><span class="tok-pun">(</span>engine<span class="tok-pun">:</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-pun">{</span> total<span class="tok-pun">:</span> number <span class="tok-pun">}</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'survey:counted'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> total <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> console<span class="tok-pun">.</span><span class="tok-fn">log</span><span class="tok-pun">(</span>total<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  engine<span class="tok-pun">.</span><span class="tok-fn">send</span><span class="tok-pun">(</span><span class="tok-str">'survey:count'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> radius<span class="tok-pun">:</span> <span class="tok-num">16</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre>
+        <p class="file"><code>plugin.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> type <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> surveyPlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'survey'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    ctx<span class="tok-pun">.</span>onMessage<span class="tok-pun">&lt;</span><span class="tok-pun">{</span> x<span class="tok-pun">:</span> number<span class="tok-pun">;</span> z<span class="tok-pun">:</span> number<span class="tok-pun">;</span> radius<span class="tok-pun">:</span> number <span class="tok-pun">}</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'survey:count'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">,</span> z<span class="tok-pun">,</span> radius <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">let</span> total <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> dx <span class="tok-pun">=</span> <span class="tok-pun">-</span>radius<span class="tok-pun">;</span> dx <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> radius<span class="tok-pun">;</span> dx<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> dz <span class="tok-pun">=</span> <span class="tok-pun">-</span>radius<span class="tok-pun">;</span> dz <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> radius<span class="tok-pun">;</span> dz<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">getBlock</span><span class="tok-pun">(</span>x <span class="tok-pun">+</span> dx<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z <span class="tok-pun">+</span> dz<span class="tok-pun">)</span> <span class="tok-pun">!</span><span class="tok-pun">=</span><span class="tok-pun">=</span> <span class="tok-cls">AIR</span><span class="tok-pun">)</span> total<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">;</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+      ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'survey:counted'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> total <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
+        <ul class="list">
+          <li><span data-lang="pt"><strong><code>stats</code> chega a cada quadro.</strong> Limite a atualização da sua interface.</span><span data-lang="en" lang="en" hidden><strong><code>stats</code> arrives every frame.</strong> Limit how often you update your interface.</span></li>
+          <li><span data-lang="pt"><strong>Os dados são copiados.</strong> Um arquivo grande custa a cópia, na ida e na volta.</span><span data-lang="en" lang="en" hidden><strong>Data is copied.</strong> A large file costs the copy, both ways.</span></li>
+          <li><span data-lang="pt"><strong>Um erro fatal no worker não vira evento.</strong> Ele aparece no console. Para tratá-lo, escute <code>message</code> no próprio <code>Worker</code> e procure o tipo <code>fatal_error</code>.</span><span data-lang="en" lang="en" hidden><strong>A fatal error in the worker does not become an event.</strong> It shows in the console. To handle it, listen for <code>message</code> on the <code>Worker</code> itself and look for the type <code>fatal_error</code>.</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/voxel-engine/"><span>VoxelEngine</span></a><a href="/docs/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a><a href="/docs/command-registry/"><span>CommandRegistry</span></a><a href="/docs/api/frame-profiler/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></p>
+        <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/core/EventEmitter.ts" target="_blank" rel="noreferrer">engine/core/EventEmitter.ts</a></p>
+      </section>
+      <nav class="pager">
+        <a rel="prev" href="/docs/voxel-engine/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span>VoxelEngine</span></a>
+        <a rel="next" href="/docs/orbit-camera-rig/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span>createOrbitCameraRig</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

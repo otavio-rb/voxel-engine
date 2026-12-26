@@ -18,6 +18,8 @@ import ProceduralWorld, { type ProceduralWorldOptions } from '../../engine/world
 import ChunkData from '../../engine/chunk/ChunkData';
 import ChunkGeometry from '../../engine/chunk/ChunkGeometry';
 import Sky from '../../engine/world/Sky';
+import { LightEngine } from '../../engine/world/LightEngine';
+import { createTerrainMaterials } from '../../engine/world/terrainMaterials';
 import { blockRegistry } from '../../engine/blocks/BlockRegistry';
 import { worldGeneratorRegistry } from '../../engine/world/WorldGeneratorRegistry';
 import type { ChunkContext } from '../../engine/world/WorldGenerator';
@@ -224,12 +226,15 @@ export function voxelVolume(size: number, fill: (ctx: ChunkContext) => void, see
 export function voxelObject(
   size: number,
   fill: (ctx: ChunkContext) => void,
-  options: { center?: boolean; transparent?: boolean; opacity?: number } = {}
+  options: { center?: boolean; transparent?: boolean; opacity?: number; seed?: number } = {}
 ): THREE.Mesh {
-  const chunk = voxelVolume(size, fill);
+  const chunk = voxelVolume(size, fill, options.seed);
   const geo = new ChunkGeometry(chunk.getData()).getData();
   const mesh = voxelMesh(geo.opaque, options);
-  if (options.center !== false) mesh.geometry.translate(-size / 2, -size / 2, -size / 2);
+  if (geo.water.vertices.length > 0) mesh.add(voxelMesh(geo.water, { transparent: true, opacity: 0.6 }));
+  if (options.center !== false) {
+    for (const part of [mesh, ...(mesh.children as THREE.Mesh[])]) part.geometry.translate(-size / 2, -size / 2, -size / 2);
+  }
   return mesh;
 }
 
@@ -260,6 +265,11 @@ export interface VoxelSceneOptions {
   sky?: boolean;
   dimension?: string;
   targetTps?: number;
+  /**
+   * Usa os materiais de terreno da engine, com a luz por voxel calculada pelo `LightEngine`, em
+   * vez do material simples. `openSky: false` fecha o teto: so as lampadas iluminam.
+   */
+  terrain?: boolean | { openSky?: boolean };
 }
 
 export interface VoxelSceneWorld {
@@ -268,6 +278,14 @@ export interface VoxelSceneWorld {
   isBlockSolid(x: number, y: number, z: number): boolean;
   setBlockFast(x: number, y: number, z: number, type: number): boolean;
   flushDirtyChunks(): void;
+  /** O resto do que `Player` e `PlayerInteraction` pedem de um mundo. */
+  readonly voxelsPerBlock: number;
+  setDebugMode(debug: boolean): void;
+  setUnderwater(underwater: boolean): void;
+  destroyBlock(point: THREE.Vector3, normal: THREE.Vector3): void;
+  addBlock(point: THREE.Vector3, normal: THREE.Vector3, type: number): void;
+  setBlockOutline(x: number, y: number, z: number): void;
+  clearBlockOutline(): void;
 }
 
 export interface VoxelScene {
@@ -279,6 +297,8 @@ export interface VoxelScene {
   postProcessor: PostProcessor;
   shaders: ShaderPipeline | null;
   chunk: ChunkData;
+  /** Uniforms dos materiais da engine, quando `terrain` esta ligado. */
+  terrain: THREE.ShaderMaterial['uniforms'] | null;
   /** Adaptador do volume: serve de `VoxelColliderWorld` e de `VoxelWorldReader`. */
   world: VoxelSceneWorld;
   /** Escreve no volume e agenda o remesh do quadro. */
@@ -290,6 +310,39 @@ export interface VoxelScene {
   onFrame(cb: (deltaMs: number) => void): void;
   onTick(cb: (deltaMs: number) => void): void;
   hud(text: string): void;
+}
+
+/** O volume desenhado como no mundo de verdade: luz por voxel e o material de terreno. */
+function terrainRenderer(size: number, openSky: boolean) {
+  const light = new LightEngine(size, false);
+  const materials = createTerrainMaterials({
+    voxelsPerBlock: 1, voxelGrain: 0.06, voxelEdge: 0, voxelEdgeFadeBlocks: 40, chunkRiseAnimation: false
+  });
+  // Os dois materiais dividem os mesmos uniforms, menos o que so a agua tem.
+  const uniforms = Object.assign(materials[1].uniforms, materials[0].uniforms);
+  materials[0].uniforms = uniforms;
+  uniforms.uSkyColor.value.set(0x000000);
+  uniforms.uSunDirection.value.set(1, 1.5, 0.7).normalize();
+  uniforms.uSunColor.value.setRGB(1.7, 1.6, 1.45);
+  uniforms.uAmbientColor.value.setRGB(0.95, 1, 1.1);
+  uniforms.uFogNear.value = uniforms.uFogFar.value = 1e6;
+  uniforms.uFogFar.value *= 2;
+
+  const build = (chunk: ChunkData): [THREE.Mesh, THREE.Mesh] => {
+    light.refreshBlockTables();
+    const data = new ChunkGeometry(chunk.getData(), {}, light.computeLocal(chunk.blocks, openSky)).getData();
+    const mesh = (part: typeof data.opaque, material: THREE.Material) => {
+      const geometry = new THREE.BufferGeometry();
+      for (const [name, array, width] of [
+        ['position', part.positions, 3], ['normal', part.normals, 3], ['color', part.colors, 3], ['ao', part.ao, 1],
+        ['light', part.light, 2], ['uv', part.uvs, 2], ['creationTime', part.creationTime, 1]
+      ] as const) geometry.setAttribute(name, new THREE.BufferAttribute(array, width));
+      geometry.setIndex(new THREE.BufferAttribute(part.vertices, 1));
+      return new THREE.Mesh(geometry, material);
+    };
+    return [mesh(data.opaque, materials[0]), mesh(data.water, materials[1])];
+  };
+  return { uniforms, build };
 }
 
 /**
@@ -332,7 +385,19 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
   let agua: THREE.Mesh | null = null;
   let sujo = false;
 
+  const terreno = options.terrain ? terrainRenderer(size, options.terrain === true ? true : options.terrain.openSky ?? true) : null;
+
   const rebuild = () => {
+    if (terreno) {
+      if (opaco) scene.remove(opaco);
+      if (agua) scene.remove(agua);
+      opaco?.geometry.dispose();
+      agua?.geometry.dispose();
+      [opaco, agua] = terreno.build(chunk);
+      scene.add(opaco, agua);
+      sujo = false;
+      return;
+    }
     const dados = new ChunkGeometry(chunk.getData()).getData();
     for (const antigo of [opaco, agua]) {
       if (!antigo) continue;
@@ -380,8 +445,35 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
     postProcessor.enabled = false;
   }
 
+  const outline = new THREE.LineSegments(
+    new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01, 1.01, 1.01)),
+    new THREE.LineBasicMaterial({ color: 0xffffff })
+  );
+  outline.visible = false;
+  scene.add(outline);
+  const cellAt = (point: THREE.Vector3, normal: THREE.Vector3, side: number) =>
+    point.clone().addScaledVector(normal, side * 0.5).floor();
+
   const world: VoxelSceneWorld = {
     chunkSize: size,
+    voxelsPerBlock: 1,
+    setDebugMode: () => {},
+    setUnderwater: () => {},
+    destroyBlock: (point, normal) => {
+      const cell = cellAt(point, normal, -1);
+      world.setBlockFast(cell.x, cell.y, cell.z, -1);
+    },
+    addBlock: (point, normal, type) => {
+      const cell = cellAt(point, normal, 1);
+      world.setBlockFast(cell.x, cell.y, cell.z, type);
+    },
+    setBlockOutline: (x, y, z) => {
+      outline.position.set(x + 0.5, y + 0.5, z + 0.5);
+      outline.visible = true;
+    },
+    clearBlockOutline: () => {
+      outline.visible = false;
+    },
     getBlock: (x, y, z) => chunk.getBlock(Math.floor(x), Math.floor(y), Math.floor(z)),
     isBlockSolid: (x, y, z) => blockRegistry.isSolid(chunk.getBlock(Math.floor(x), Math.floor(y), Math.floor(z))),
     setBlockFast: (x, y, z, type) => {
@@ -411,6 +503,7 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
     onRender: (_alpha, frameDeltaMs) => {
       if (handle.cancelled) return;
       for (const cb of frameCbs) cb(frameDeltaMs);
+      if (terreno) terreno.uniforms.uTime.value += frameDeltaMs / 1000;
       if (sujo) rebuild(); // um remesh por quadro, por mais escritas que tenham entrado
       sky?.tick(camera, frameDeltaMs);
       controls.update();
@@ -457,6 +550,7 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
     postProcessor,
     shaders,
     chunk,
+    terrain: terreno?.uniforms ?? null,
     world,
     setBlock: (x, y, z, type) => {
       chunk.setBlock(x, y, z, type);
@@ -482,6 +576,8 @@ export interface WorldSandboxOptions {
   lookAt?: [number, number, number];
   distance?: number;
   shadows?: boolean;
+  /** Mostra o céu da engine (padrão: fundo preto). */
+  sky?: boolean;
   /** Liga o ShaderPipeline (SSAO, volumétrica, bloom, tonemap, FXAA). */
   shaders?: ShaderQuality | false;
   hotbar?: number[];
@@ -554,7 +650,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
   if (options.generator) {
     // Uma dimensão temporária amarra o gerador do leitor ao mundo desta demo.
     dimensionRegistry.register({
-      ...DEFAULT_DIMENSION,
+      ...(options.sky ? DEFAULT_DIMENSION : dimensionRegistry.get('docs-estudio')!),
       id: `docs-live-${options.generator.id}`,
       name: options.generator.id,
       generatorId: options.generator.id
@@ -562,30 +658,38 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
   }
 
   const world = new ProceduralWorld({
-    chunkSize: 32,
-    chunkHeight: 32,
-    renderDistance: 5,
-    // 2 em vez dos 3 do jogo: uma demo de documentação não deve gastar o
-    // orçamento dos workers carregando céu e subsolo que ninguém vai ver.
-    verticalRenderDistance: 2,
-    initialDimension: options.generator ? `docs-live-${options.generator.id}` : 'docs-overworld',
-    workerCount: Math.max(2, Math.min(4, (navigator.hardwareConcurrency || 4) - 1)),
+    // O menor mundo que mostra o assunto: uma camada de chunks em volta da camera.
+    chunkSize: 16,
+    chunkHeight: 16,
+    renderDistance: 3,
+    verticalRenderDistance: 1,
+    chunkYRange: [0, 1],
+    surfacePinRange: [0, 0],
+    fluidSimulation: 'none',
+    chunkRiseAnimation: false,
+    initialDimension: options.generator ? `docs-live-${options.generator.id}` : 'docs-estudio',
+    workerCount: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)),
     ...options.world,
     camera,
     createChunkWorker
   });
   scene.add(world);
   world.attachRenderer(renderer);
+  if (!options.sky) {
+    world.getSky().visible = false;
+    world.setTime('1');
+    scene.background = new THREE.Color(stage.background ?? 0x000000);
+  }
 
   const particles = new VoxelParticles(scene, world);
   world.fluidCA.particles = particles;
 
   const postProcessor = new PostProcessor(renderer);
   const shaders = new ShaderPipeline(postProcessor, { worldScale: voxelsPerBlock });
-  shaders.setQuality(options.shaders === false ? 'off' : (options.shaders ?? 'medium'));
-  postProcessor.enabled = options.shaders !== false;
+  shaders.setQuality(options.shaders || 'off');
+  postProcessor.enabled = Boolean(options.shaders);
 
-  world.setShadows(options.shadows ?? true, { resolution: 2048 });
+  world.setShadows(options.shadows ?? false, { resolution: 2048 });
 
   const spawn = options.spawn ?? [0, 42, 0];
   camera.position.set(spawn[0], spawn[1], spawn[2]);
@@ -618,7 +722,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
   }
 
   // Dispara o primeiro carregamento de chunks em volta da câmera.
-  world.setRenderDistance(options.world?.renderDistance ?? 5);
+  world.setRenderDistance(options.world?.renderDistance ?? 3);
 
   const tickCbs: Array<(deltaMs: number) => void> = [];
   const frameCbs: Array<(deltaMs: number) => void> = [];
@@ -698,7 +802,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     add: (object) => scene.add(object),
     ready: () =>
       new Promise<void>((resolve) => {
-        const alvo = Math.min(8, (options.world?.renderDistance ?? 5) * 2);
+        const alvo = Math.min(8, (options.world?.renderDistance ?? 3) * 2);
         const timer = window.setInterval(() => {
           if (handle.cancelled || world.getLoadedChunkCount() >= alvo) {
             window.clearInterval(timer);
@@ -777,6 +881,10 @@ export interface EngineSandboxOptions {
   hotbar?: number[];
   targetTps?: number;
   playerScale?: number;
+  /** `false` roda sem jogador: a camera e do plugin. */
+  player?: false;
+  /** Liga os efeitos de imagem e as sombras (padrão: false). */
+  shaders?: boolean;
   /** Chama `engine.start(...)` assim que o worker sobe (padrão: true). */
   autoStart?: boolean;
 }
@@ -794,9 +902,7 @@ export interface EngineSandbox {
 
 export function createEngine(stage: Stage, handle: RunHandle, options: EngineSandboxOptions = {}): EngineSandbox {
   stage.show();
-  // A engine renderiza na proporção da janela (é o que ela manda no `init`), então o
-  // palco adota a mesma proporção: sem isso o canvas apareceria esticado.
-  stage.resize(window.innerWidth / window.innerHeight);
+  const { width, height } = stage.resize();
 
   const worker = new Worker(new URL('./workers/engine.worker.ts', import.meta.url), { type: 'module' });
 
@@ -808,11 +914,19 @@ export function createEngine(stage: Stage, handle: RunHandle, options: EngineSan
       spawnPoint: options.spawnPoint,
       hotbar: options.hotbar,
       targetTps: options.targetTps,
-      playerScale: options.playerScale
+      playerScale: options.playerScale,
+      player: options.player
     }
   });
 
   const engine = new VoxelEngine({ canvas: stage.canvas, worker });
+
+  // O `VoxelEngine` usa a janela inteira; aqui a imagem tem o tamanho do palco. Este ouvinte
+  // entra depois do dele, entao a medida do palco e sempre a ultima a chegar.
+  const fit = () => worker.postMessage({ type: 'resize', payload: { width, height } });
+  fit();
+  window.addEventListener('resize', fit);
+  handle.stops.push(() => window.removeEventListener('resize', fit));
 
   // O teclado só vai para a engine quando o ponteiro está travado no canvas —
   // senão digitar no editor viraria comando de jogo.
@@ -841,7 +955,7 @@ export function createEngine(stage: Stage, handle: RunHandle, options: EngineSan
   });
 
   if (options.autoStart !== false) {
-    engine.start({ flight: true, shaders: true });
+    engine.start({ flight: true, shaders: options.shaders ?? false });
   }
 
   // `destroy` já solta o ponteiro, remove os listeners e encerra o worker da engine
