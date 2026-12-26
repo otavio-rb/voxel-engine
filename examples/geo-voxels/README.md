@@ -24,7 +24,7 @@ A chave vai para o código que o navegador baixa. Restrinja-a aos seus domínios
 3. O volume, de 300 × 300 m por 160 m de altura, fica guardado no IndexedDB. Na próxima visita ele abre sem rede.
 4. O gerador lê o volume pronto.
 
-A área é baixada inteira. O exemplo não busca regiões novas enquanto o usuário anda. O capítulo **Carregamento assíncrono** do manual, em `/docs/async-loading/`, mostra como fazer isso.
+A área é baixada inteira. O exemplo não busca regiões novas enquanto o usuário anda. A página **Carregamento assíncrono** da documentação, em `/docs/async-voxels/`, mostra como fazer isso.
 
 ## Outros lugares
 

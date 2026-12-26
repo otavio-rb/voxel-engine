@@ -60,7 +60,6 @@ html[lang='en'] #docs-lang-toggle [data-lang='en'] { color: var(--strong); font-
 #menu li > * { display: block; margin-left: -10px; padding: 4px 10px; color: var(--text); font-size: 15px; overflow-wrap: anywhere; }
 #menu li > a:hover { background: #1f1f1f; text-decoration: none; }
 #menu li > a[aria-current] { background: var(--grass); color: var(--ink); font-weight: 500; }
-#menu li > .soon { color: #7d7d7d; }
 #menu-empty { color: var(--muted); font-size: 15px; }
 
 /* ─── Abertura e demonstracao ──────────────────────────────────────────── */

@@ -1,9 +1,9 @@
 /**
- * Gera as paginas da documentacao de menu unico (`docs/<id>/index.html`) a partir de `docs/site/`.
+ * Gera as paginas da documentacao (`docs/<id>/index.html`) a partir de `docs/site/`.
  * O texto sai pronto nos dois idiomas, alternados por `docs/src/lang-switcher.js`; no navegador,
  * `docs/site/page.ts` so cuida do menu e do codigo editavel.
  *
- *   node scripts/gen-site-pages.mjs
+ *   npm run gen:docs
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -21,24 +21,24 @@ const { chapterIcon } = await compile(join(docsDir, 'site', 'icons.ts'));
 const { PAGES } = await compile(join(docsDir, 'site', 'pages', 'index.ts'));
 const { highlight, escapeHtml } = await compile(join(docsDir, 'api', 'highlight.ts'));
 
+const { REDIRECTS } = await compile(join(docsDir, 'site', 'redirects.ts'));
+
 const written = new Set(PAGES.map((page) => page.id));
 const items = new Map(ITEMS.map((item) => [item.id, item]));
+for (const { id } of ITEMS) if (!written.has(id)) throw new Error(`${id}: está no menu e não tem página`);
 for (const page of PAGES) if (!items.has(page.id)) throw new Error(`${page.id}: página fora do menu`);
 
 /** A primeira pagina e a entrada da documentacao. */
 const pathOf = (id) => (id === ITEMS[0].id ? '/docs/' : `/docs/${id}/`);
 
-/** Endereco de um item do menu, ou `null` enquanto ninguem escreveu sobre ele. */
 const hrefOf = (id) => {
-  const item = items.get(id);
-  if (!item) throw new Error(`link para "${id}", que não está no menu`);
-  return written.has(id) ? pathOf(id) : item.legacy ?? null;
+  if (!items.has(id)) throw new Error(`link para "${id}", que não está no menu`);
+  return pathOf(id);
 };
 const anchor = (target, label) => {
   if (/^(https?:|\/)/.test(target)) return `<a href="${target}">${label}</a>`;
   const [id, part] = target.split('#');
-  const href = hrefOf(id);
-  return href ? `<a href="${href}${part ? `#${part}` : ''}">${label}</a>` : label;
+  return `<a href="${hrefOf(id)}${part ? `#${part}` : ''}">${label}</a>`;
 };
 
 /** `codigo`, **forte** e [texto](id). */
@@ -60,12 +60,8 @@ const slug = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toL
 const menu = (current) => CHAPTERS.map((chapter) => `
       <details${chapter.items.some((item) => item.id === current) ? ' open' : ''}>
         <summary>${chapterIcon(chapter.icon)}${both('span', chapter.title)}</summary>
-        <ul>${chapter.items.map((item) => {
-          const href = hrefOf(item.id), label = both('span', item.title);
-          const at = item.id === current ? ' aria-current="page"' : '';
-          return `
-          <li>${href ? `<a href="${href}"${at}>${label}</a>` : `<span class="soon" title="Em breve / Coming soon">${label}</span>`}</li>`;
-        }).join('')}
+        <ul>${chapter.items.map((item) => `
+          <li><a href="${hrefOf(item.id)}"${item.id === current ? ' aria-current="page"' : ''}>${both('span', item.title)}</a></li>`).join('')}
         </ul>
       </details>`).join('');
 
@@ -137,15 +133,11 @@ const playground = (demo, id) => `
 
 function pager(id) {
   const at = ITEMS.findIndex((item) => item.id === id);
-  const near = (step) => {
-    for (let i = at + step; ITEMS[i]; i += step) if (hrefOf(ITEMS[i].id)) return ITEMS[i];
-    return null;
-  };
   const link = (item, rel, label) => (item ? `<a rel="${rel}" href="${hrefOf(item.id)}"><small>${label}</small>${both('span', item.title)}</a>` : '<span></span>');
   return `
       <nav class="pager">
-        ${link(near(-1), 'prev', t('Anterior', 'Previous'))}
-        ${link(near(1), 'next', t('Próxima', 'Next'))}
+        ${link(ITEMS[at - 1], 'prev', t('Anterior', 'Previous'))}
+        ${link(ITEMS[at + 1], 'next', t('Próxima', 'Next'))}
       </nav>`;
 }
 
@@ -215,12 +207,30 @@ ${playground(page.demo, page.id)}` : ''}${page.figure ? figure(page.figure) : ''
 `;
 }
 
+/** Um endereco antigo: leva a pagina nova e mantem o idioma da visita. */
+const redirect = (id) => `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8"/>
+  <title>${escapeHtml(items.get(id).title.pt)} · voxel</title>
+  <script>location.replace('${hrefOf(id)}' + location.search);</script>
+  <noscript><meta http-equiv="refresh" content="0; url=${hrefOf(id)}"/></noscript>
+</head>
+<body><a href="${hrefOf(id)}">${both('span', items.get(id).title)}</a></body>
+</html>
+`;
+
 let updated = 0;
-for (const page of PAGES) {
-  const file = join(docsDir, page.id === ITEMS[0].id ? '' : page.id, 'index.html'), html = render(page);
-  if (existsSync(file) && readFileSync(file, 'utf8') === html) continue;
+function write(path, html) {
+  const file = join(docsDir, path, 'index.html');
+  if (existsSync(file) && readFileSync(file, 'utf8') === html) return;
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, html, 'utf8');
   updated++;
 }
-console.log(`documentação: ${PAGES.length} de ${ITEMS.length} páginas (${updated} atualizadas)`);
+for (const page of PAGES) write(page.id === ITEMS[0].id ? '' : page.id, render(page));
+for (const [from, to] of Object.entries(REDIRECTS)) {
+  if (items.has(from)) throw new Error(`${from}: é página e endereço antigo ao mesmo tempo`);
+  write(from, redirect(to));
+}
+console.log(`documentação: ${PAGES.length} páginas e ${Object.keys(REDIRECTS).length} endereços antigos (${updated} arquivos atualizados)`);
