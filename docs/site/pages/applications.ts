@@ -235,7 +235,7 @@ const { world, camera, controls } = worldSandbox({
   center: [N / 2, 160, N / 2],
   world: {
     chunkRenderer: 'raymarch', voxelsPerBlock: 2, chunkSize: 64,
-    renderDistance: 9, verticalRenderDistance: 8, chunkYRange: [0, 8],
+    renderDistance: 9, verticalRenderDistance: 6, chunkYRange: [0, 6],
     raymarchLook: { sunShadowBlocks: 60, softSky: true }
   },
   generator: {
@@ -270,12 +270,12 @@ const ver = (de, para) => { camera.position.set(...de); controls.target.set(...p
 const vistas = {
   'MASP': () => ver([300, 180, 508], [388, 108, 412]),
   '«A avenida|The avenue»': () => ver([610, 230, 700], [330, 80, 370]),
-  '«Do alto|From above»': () => ver([760, 420, 820], [390, 60, 410])
+  '«Do alto|From above»': () => ver([730, 380, 740], [390, 60, 400])
 };
 buttons(vistas);
 vistas.MASP();
 controls.autoRotate = false;
-controls.maxDistance = 600;
+controls.maxDistance = 560;
 controls.enablePan = false;
 
 const credito = '© OpenStreetMap, «Prefeitura de São Paulo|City of São Paulo»';
@@ -291,6 +291,12 @@ canvas.onclick = (evento) => {
   hud(nome + ' · ' + ((dados.top[i] - dados.ground[i]) * mapa.cell).toFixed(1) + ' m · ' + credito);
 };
 onStop(() => { canvas.onclick = null; });
+
+// «O lugar inteiro são 253 colunas de 7 chunks.|The whole place is 253 columns of 7 chunks.»
+while (world.getLoadedChunkCount() < 1771) {
+  hud('«carregando|loading» ' + Math.round(world.getLoadedChunkCount() / 17.71) + '%');
+  await sleep(100);
+}
 hud(credito);`)
     },
     when: t('Para mostrar um bairro, um projeto ou um lugar conhecido sem depender de um serviço de mapas a cada visita.', 'To show a neighbourhood, a project or a known place without depending on a map service on every visit.'),

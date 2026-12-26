@@ -649,7 +649,8 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
   const { width, height } = stage.resize();
 
   const renderer = new THREE.WebGLRenderer({ canvas: stage.canvas, antialias: true, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  // Um lugar inteiro custa um raio por pixel: a tela de alta resolucao quadruplicaria a conta.
+  renderer.setPixelRatio(options.center ? 1 : Math.min(devicePixelRatio, 2));
   renderer.setSize(width, height, false);
   renderer.info.autoReset = true;
 
@@ -699,7 +700,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     fluidSimulation: 'none',
     chunkRiseAnimation: false,
     initialDimension: options.generator ? `docs-live-${options.generator.id}` : 'docs-estudio',
-    workerCount: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)),
+    workerCount: Math.max(1, Math.min(options.center ? 6 : 3, (navigator.hardwareConcurrency || 4) - 1)),
     ...options.world,
     camera: streaming,
     createChunkWorker
