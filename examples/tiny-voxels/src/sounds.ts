@@ -99,8 +99,11 @@ const SONGS: Record<Species, Song> = {
   }
 };
 
+/** Os cantos agudos parecem mais altos com a mesma energia: aqui todos chegam iguais ao ouvido. */
+const SONG_GAIN: Record<Species, number> = { thrush: 0.38, warbler: 0.25, chickadee: 0.34, dove: 0.28 };
+
 const song = (species: Species, i: number): SoundDesign => ({
-  variants: 4, near: 3.5, far: 34, gain: species === 'dove' ? 0.5 : 0.42,
+  variants: 4, near: 3.5, far: 34, gain: SONG_GAIN[species],
   make: (rate, variant) => {
     const out = new Float32Array(Math.round(rate * 2));
     SONGS[species](out, rate, dice(500 + i * 40 + variant));
@@ -109,9 +112,9 @@ const song = (species: Species, i: number): SoundDesign => ({
 });
 
 export const SOUNDS: Record<string, SoundDesign> = {
-  waterfall: { make: waterfall, near: 3, far: 34, gain: 1 },
-  brook: { make: brook, near: 1.6, far: 13, gain: 0.55 },
-  wind: { make: wind, gain: 0.5 },
-  leaves: { make: leaves, gain: 0.35 },
+  waterfall: { make: waterfall, near: 3, far: 34, gain: 0.42 },
+  brook: { make: brook, near: 1.6, far: 13, gain: 0.27 },
+  wind: { make: wind, gain: 0.25 },
+  leaves: { make: leaves, gain: 0.2 },
   ...Object.fromEntries(SPECIES.map((species, i) => [songOf(species), song(species, i)]))
 };

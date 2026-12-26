@@ -1,4 +1,4 @@
-import { FallingWater, type EngineContext, type EnginePlugin, type FixedUpdateEvent, type WaterSource } from '@voxel/engine/worker';
+import { FallingWater, type EngineContext, type EnginePlugin, type FixedUpdateEvent } from '@voxel/engine/worker';
 import { SURFACE_BLOCK_Y } from '../config';
 import { TONE } from '../content/world/palette';
 import { SPECIES, songOf, type Species } from '../species';
@@ -30,7 +30,22 @@ const FALL_FROM = 1.2, FALL_UNTIL = 0.6;
 export function waterVoice(area: number, was?: string): { sound: 'brook' | 'waterfall'; gain: number } {
   return area > (was === 'waterfall' ? FALL_UNTIL : FALL_FROM)
     ? { sound: 'waterfall', gain: Math.min(1, 0.3 + 0.7 * Math.sqrt(area / 12)) }
-    : { sound: 'brook', gain: Math.min(1, 0.25 + 0.9 * Math.sqrt(area)) };
+    : { sound: 'brook', gain: Math.min(1, 0.25 + 0.6 * Math.sqrt(area)) };
+}
+
+/**
+ * O maximo que toda a agua de um tipo soma no ouvido. Uma cachoeira larga sao varias fontes, e um
+ * riacho tem um degrau a cada poucos metros: sem teto, quanto mais pedacos, mais alto.
+ */
+const WATER_CAP = { waterfall: 1, brook: 0.75 };
+/** Ate esta distancia, em metros, cada som soa inteiro (ver `near` em `sounds.ts`). */
+const WATER_NEAR = { waterfall: 3, brook: 1.6 };
+
+/** Abaixa cada tipo de agua, por igual, para o conjunto caber no teto. */
+export function balanceWater<T extends { sound: 'brook' | 'waterfall'; gain: number; distance: number }>(voices: T[]): T[] {
+  const sum = { waterfall: 0, brook: 0 };
+  for (const { sound, gain, distance } of voices) sum[sound] += (gain * Math.min(1, WATER_NEAR[sound] / distance)) ** 2;
+  return voices.map((w) => ({ ...w, gain: w.gain * Math.min(1, WATER_CAP[w.sound] / Math.sqrt(sum[w.sound])) }));
 }
 
 // ─── Passaros ──────────────────────────────────────────────────────────────
@@ -70,13 +85,13 @@ export class AmbiencePlugin implements EnginePlugin {
 
     const water = () => {
       const near = falling.sources()
-        .map((s) => ({ s, ...waterVoice(s.area, playing.get(s.id)) }))
+        .map((s) => ({ s, distance: distance(s), ...waterVoice(s.area, playing.get(s.id)) }))
         // Quem ja toca tem preferencia: duas quase iguais nao ficam se revezando.
-        .map((w) => ({ ...w, weight: (w.gain * (w.sound === 'waterfall' ? 3 : 0.8) * (playing.has(w.s.id) ? 1.2 : 1)) / Math.max(1, distance(w.s)) }))
+        .map((w) => ({ ...w, weight: (w.gain * (w.sound === 'waterfall' ? 3 : 0.8) * (playing.has(w.s.id) ? 1.2 : 1)) / Math.max(1, w.distance) }))
         .sort((a, b) => b.weight - a.weight).slice(0, MAX_WATER);
       const next = new Set(near.map((w) => w.s.id));
       for (const id of [...playing.keys()]) if (!next.has(id)) { playing.delete(id); sound.stop(`water:${id}`); }
-      for (const { s, sound: name, gain } of near as Array<{ s: WaterSource; sound: string; gain: number }>) {
+      for (const { s, sound: name, gain } of balanceWater(near)) {
         playing.set(s.id, name);
         sound.set(`water:${s.id}`, { sound: name, x: s.x, y: s.y, z: s.z, gain });
       }

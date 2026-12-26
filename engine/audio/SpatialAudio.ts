@@ -40,6 +40,8 @@ interface Voice {
 interface Bed { filter: BiquadFilterNode; gain: GainNode; sources: AudioBufferSourceNode[] }
 
 const MAX_SHOTS = 12;
+/** O compressor do navegador sobe o volume de tudo por conta propria; `LIMIT_TRIM` desfaz. */
+const LIMIT_DB = -9, LIMIT_RATIO = 8, LIMIT_TRIM = 10 ** ((LIMIT_DB * (1 - 1 / LIMIT_RATIO) * 0.6) / 20);
 /** Tempo, em segundos, em que um parametro alcanca o valor novo. */
 const GLIDE = 0.08, FADE = 0.5;
 const POSE_MS = 30;
@@ -168,8 +170,8 @@ export class SpatialAudio {
   /** world -> (eco) -> water -> master -> limitador. */
   private build(): void {
     const ctx = this.context = new AudioContext({ latencyHint: 'balanced' });
-    const limiter = new DynamicsCompressorNode(ctx, { threshold: -9, knee: 9, ratio: 8, attack: 0.005, release: 0.25 });
-    limiter.connect(ctx.destination);
+    const limiter = new DynamicsCompressorNode(ctx, { threshold: LIMIT_DB, knee: 0, ratio: LIMIT_RATIO, attack: 0.005, release: 0.25 });
+    limiter.connect(new GainNode(ctx, { gain: LIMIT_TRIM })).connect(ctx.destination);
     this.master = new GainNode(ctx, { gain: 0 });
     this.master.connect(limiter);
     this.water = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000 });
