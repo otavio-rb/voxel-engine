@@ -23,7 +23,17 @@ import { DynamicResolution } from '../../engine/render/DynamicResolution';
 import { createOrbitCameraRig } from '../../engine/camera/OrbitCameraRig';
 import { VoxelParticles } from '../../engine/effects/VoxelParticles';
 import { CaveCarver } from '../../engine/world/generation/caves';
-import { MOVEMENT, scaleMovement } from '../../engine/player/Player';
+import { createWorld } from '../../engine/world/generation/terrain';
+import { baseTerrain, composeTerrain, flatTerrain, hills, mountains } from '../../engine/world/generation/terrainLayers';
+import { region } from '../../engine/world/generation/overrides';
+import { customGenerator } from '../../engine/world/generation/customGenerator';
+import { sampleHeight } from '../../engine/world/generation/heightmap';
+import { classifyBiome } from '../../engine/world/generation/biomes';
+import { applySurfaceLayers, scatterOres } from '../../engine/world/generation/surfaceLayers';
+import { cellHash2, cellHash3, ridgeNoise2D } from '../../engine/world/generation/noise';
+import Player, { MOVEMENT, scaleMovement } from '../../engine/player/Player';
+import PlayerInteraction from '../../engine/player/PlayerInteraction';
+import Sky from '../../engine/world/Sky';
 import RNG from '../../engine/utils/rng';
 import { PostProcessor, FULLSCREEN_VERTEX, bindSceneUniforms } from '../../engine/render/PostProcessor';
 import { ShaderPipeline } from '../../engine/render/ShaderPipeline';
@@ -44,7 +54,7 @@ import {
   createEngine,
   createViewer,
   createVoxelScene,
-  createWorld,
+  createWorld as createWorldSandbox,
   voxelMesh,
   voxelObject,
   voxelVolume,
@@ -68,6 +78,13 @@ export interface PlaygroundOptions {
   background?: number;
   /** Roda de novo sozinho, este tanto de ms depois da ultima tecla, se o codigo compilar. */
   autoRunMs?: number;
+}
+
+interface SliderRange {
+  min: number;
+  max: number;
+  value: number;
+  step?: number;
 }
 
 const LABELS = {
@@ -160,6 +177,10 @@ export class Playground {
     });
   }
 
+  get running(): boolean {
+    return this.current !== null;
+  }
+
   private storageKey(): string {
     return `voxel-docs-api:v2:${this.demo.id}`;
   }
@@ -250,6 +271,42 @@ export class Playground {
     this.output.scrollTop = this.output.scrollHeight;
   }
 
+  /** Botoes sob o resultado, para agir na demonstracao sem mexer no codigo. */
+  private buttons(actions: Record<string, () => void>): void {
+    for (const [label, action] of Object.entries(actions)) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = label;
+      button.addEventListener('click', action);
+      this.controls().append(button);
+    }
+  }
+
+  private slider(label: string, { min, max, value, step = (max - min) / 100 }: SliderRange, onChange: (value: number) => void): void {
+    const row = document.createElement('label');
+    const input = Object.assign(document.createElement('input'), { type: 'range', min: String(min), max: String(max), step: String(step) });
+    const shown = document.createElement('output');
+    input.value = String(value);
+    const apply = () => {
+      shown.textContent = String(Number(Number(input.value).toFixed(3)));
+      onChange(Number(input.value));
+    };
+    input.addEventListener('input', apply);
+    row.append(label, input, shown);
+    this.controls().append(row);
+    apply();
+  }
+
+  private controls(): HTMLElement {
+    let bar = this.root.querySelector<HTMLElement>('.pg-controls');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'pg-controls';
+      this.output.before(bar);
+    }
+    return bar;
+  }
+
   private format(value: unknown): string {
     if (typeof value === 'string') return value;
     if (typeof value === 'number' || typeof value === 'boolean' || value == null) return String(value);
@@ -291,6 +348,7 @@ export class Playground {
     this.stopCurrent(false);
     this.guard();
     this.output.innerHTML = '';
+    this.root.querySelector('.pg-controls')?.remove();
     this.stage.hud.textContent = '';
 
     const handle: RunHandle = { stops: [], cancelled: false };
@@ -325,9 +383,11 @@ export class Playground {
       hud: (text: string) => {
         this.stage.hud.textContent = text;
       },
+      buttons: (actions: Record<string, () => void>) => this.buttons(actions),
+      slider: (label: string, range: SliderRange, onChange: (value: number) => void) => this.slider(label, range, onChange),
       view3D: (options?: Parameters<typeof createViewer>[2]) => createViewer(this.stage, handle, options),
       voxelScene: (options?: Parameters<typeof createVoxelScene>[2]) => createVoxelScene(this.stage, handle, options),
-      worldSandbox: (options?: Parameters<typeof createWorld>[2]) => createWorld(this.stage, handle, options),
+      worldSandbox: (options?: Parameters<typeof createWorldSandbox>[2]) => createWorldSandbox(this.stage, handle, options),
       engineSandbox: (options?: Parameters<typeof createEngine>[2]) => createEngine(this.stage, handle, options),
       chunkWorker: () => createChunkWorkerHandle(handle),
       voxelMesh,
@@ -372,6 +432,24 @@ export class Playground {
       VolumetricPass,
       FxaaPass,
       CaveCarver,
+      createWorld,
+      baseTerrain,
+      composeTerrain,
+      flatTerrain,
+      hills,
+      mountains,
+      region,
+      customGenerator,
+      sampleHeight,
+      classifyBiome,
+      applySurfaceLayers,
+      scatterOres,
+      cellHash2,
+      cellHash3,
+      ridgeNoise2D,
+      Player,
+      PlayerInteraction,
+      Sky,
       Entity,
       EntityManager,
       entityRegistry

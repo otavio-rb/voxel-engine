@@ -7,9 +7,9 @@ export function registerBlocks(): void {
   blockRegistry.register({ id: 4, name: 'lamp', color: 0xffcc66, luminance: 14 });
   blockRegistry.register({
     id: 5, name: 'grass blades', color: 0x6aa84f, solid: false, opaque: false, meshType: 'microvoxel',
-    meshBuilder: ({ wx, wy, wz, addBox }) => {
-      addBox(wx + 0.3, wy, wz + 0.3, wx + 0.4, wy + 0.7, wz + 0.4, 0.42, 0.66, 0.31);
-      addBox(wx + 0.6, wy, wz + 0.5, wx + 0.7, wy + 0.5, wz + 0.6, 0.38, 0.6, 0.28);
+    meshBuilder: ({ addBox }) => {
+      addBox(0.3, 0, 0.3, 0.4, 0.7, 0.4, 0.42, 0.66, 0.31);
+      addBox(0.6, 0, 0.5, 0.7, 0.5, 0.6, 0.38, 0.6, 0.28);
     }
   });
 }
