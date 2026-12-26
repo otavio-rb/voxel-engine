@@ -33,7 +33,10 @@ const NAMES: Record<string, string> = {
   pesos: 'counts', espera: 'waited', tijolos: 'bricks', atraso: 'delay', recebidos: 'received', atualizar: 'update',
   largura: 'width', indice: 'index', colocar: 'put', tanque: 'tank', valores: 'values', dentro: 'inside', acesso: 'access', funcao: 'fn',
   cadaCelula: 'eachCell', chave: 'key', dados: 'data', de: 'from', usar: 'use', chao: 'ground', nascenteDeAgua: 'waterSpring',
-  nascenteDeAcido: 'acidSpring', contar: 'countOf', soma: 'sum', gelo: 'ice', despejar: 'pour'
+  nascenteDeAcido: 'acidSpring', contar: 'countOf', soma: 'sum', gelo: 'ice', despejar: 'pour', ligados: 'active', passe: 'pass',
+  pilar: 'pillar', janela: 'window', raios: 'shafts', cinema: 'grading', curva: 'curve', cru: 'raw', muro: 'fence',
+  termico: 'thermal', resolucao: 'resolution', carga: 'load', historico: 'history', valorEm: 'valueOf', helices: 'rotors',
+  helice: 'rotor', feixe: 'beam', baixo: 'down'
 };
 const NAME = new RegExp(`(?<![\\w$])(${Object.keys(NAMES).join('|')})(?![\\w$])`, 'g');
 
