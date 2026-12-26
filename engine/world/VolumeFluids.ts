@@ -448,7 +448,7 @@ export class VolumeFluids {
       const position = { x: at[i] + 0.5, y: at[i + 1] + 1, z: at[i + 2] + 0.5 };
       const mist = i < 6;
       this.particles.emit({
-        position, color: 0xFFFFFF, collide: false,
+        position, color: 0xFFFFFF, collide: false, upright: true,
         velocity: mist
           ? { x: spread() * 0.05 * m, y: (0.015 + Math.random() * 0.03) * m, z: spread() * 0.05 * m }
           : { x: spread() * 0.09 * m, y: (0.06 + Math.random() * 0.09) * m, z: spread() * 0.09 * m },
@@ -471,7 +471,7 @@ export class VolumeFluids {
       this.particles.emit({
         position: { x: x + 0.5, y: y + 1.0, z: z + 0.5 },
         velocity: { x: (Math.random() - 0.5) * 0.1, y: 0.18, z: (Math.random() - 0.5) * 0.1 },
-        color, size: 0.14, lifetime: 18, gravity: -0.015
+        color, size: 0.14, lifetime: 18, gravity: -0.015, upright: true
       });
     }
   }
