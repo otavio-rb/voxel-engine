@@ -19,6 +19,7 @@ import { KinematicBody } from '../../engine/physics/AABBPhysics';
 import { raycastVoxel } from '../../engine/physics/VoxelRaycaster';
 import FluidCellularAutomata, { packCoord, unpackCoord } from '../../engine/physics/FluidCellularAutomata';
 import { FluidVolume } from '../../engine/physics/FluidVolume';
+import WaterSimulator from '../../engine/physics/WaterSimulator';
 import { DynamicResolution } from '../../engine/render/DynamicResolution';
 import { createOrbitCameraRig } from '../../engine/camera/OrbitCameraRig';
 import { VoxelParticles } from '../../engine/effects/VoxelParticles';
@@ -51,6 +52,7 @@ import { VoxelEngine } from '../../engine/core/VoxelEngine';
 import { registerDocsContent, DOCS_BLOCKS } from './content';
 import {
   createChunkWorkerHandle,
+  createFluidWorkerHandle,
   createEngine,
   createViewer,
   createVoxelScene,
@@ -390,6 +392,7 @@ export class Playground {
       worldSandbox: (options?: Parameters<typeof createWorldSandbox>[2]) => createWorldSandbox(this.stage, handle, options),
       engineSandbox: (options?: Parameters<typeof createEngine>[2]) => createEngine(this.stage, handle, options),
       chunkWorker: () => createChunkWorkerHandle(handle),
+      fluidWorker: () => createFluidWorkerHandle(handle),
       voxelMesh,
       voxelObject,
       voxelVolume,
@@ -414,6 +417,7 @@ export class Playground {
       packCoord,
       unpackCoord,
       FluidVolume,
+      WaterSimulator,
       DynamicResolution,
       createOrbitCameraRig,
       VoxelParticles,

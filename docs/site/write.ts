@@ -17,7 +17,23 @@ const NAMES: Record<string, string> = {
   quantas: 'count', relevo: 'terrain', plato: 'plateau', regras: 'rules', ponto: 'dot', porAmostra: 'perSample',
   conta: 'tally', bioma: 'biome', minerios: 'ores', minerio: 'ore', centro: 'centre', furos: 'holes',
   distancia: 'distance', ruido: 'noise', funcoes: 'functions', nome: 'name', valor: 'value', fonte: 'fontSize',
-  campo: 'plains', luz: 'light', faixa: 'band'
+  campo: 'plains', luz: 'light', faixa: 'band', opcoes: 'options',
+  caixa: 'box', lugares: 'places', lugar: 'place', cubos: 'cubes', matriz: 'matrix', ajustar: 'set', modo: 'mode',
+  editar: 'edit', alvo: 'target', mudou: 'changed', clicar: 'click', evento: 'event', area: 'area', direcao: 'direction',
+  acerto: 'hit', bloco: 'block', pedaco: 'piece', baixar: 'download', fila: 'queue', prontos: 'done', buscar: 'work',
+  alturaEm: 'heightAt', pedidosJuntos: 'parallelRequests', parede: 'wall', lampada: 'lamp', aberta: 'open', porta: 'door',
+  pedra: 'rock', dimensao: 'dimension', viajar: 'travel', terra: 'earth', lua: 'moon', hora: 'hour', nova: 'next',
+  degrau: 'step', corpo: 'body', voltar: 'restart', origem: 'origin', alcance: 'range', linha: 'ray', seta: 'arrow',
+  contorno: 'outline', angulo: 'angle', buraco: 'gap', olhos: 'eyes', correndo: 'running', pes: 'feet', vazio: 'empty',
+  mira: 'aim', mao: 'hand', botao: 'button', mirar: 'pointAt', beirada: 'rim', Saltador: 'Jumper', entidades: 'entities',
+  soltar: 'drop', particulas: 'particles', sorte: 'random', forca: 'strength', gravidade: 'gravity', faisca: 'spark',
+  fonteLigada: 'fountainOn', modelos: 'models', modelo: 'model', passo: 'step',
+  montar: 'build', degraus: 'steps', acido: 'acid', nascente: 'spring', nascentes: 'springs', automato: 'automaton',
+  barreira: 'barrier', niveis: 'levels', agua: 'water', fluido: 'fluid', inicial: 'initial', nivel: 'level',
+  pesos: 'counts', espera: 'waited', tijolos: 'bricks', atraso: 'delay', recebidos: 'received', atualizar: 'update',
+  largura: 'width', indice: 'index', colocar: 'put', tanque: 'tank', valores: 'values', dentro: 'inside', acesso: 'access', funcao: 'fn',
+  cadaCelula: 'eachCell', chave: 'key', dados: 'data', de: 'from', usar: 'use', chao: 'ground', nascenteDeAgua: 'waterSpring',
+  nascenteDeAcido: 'acidSpring', contar: 'countOf', soma: 'sum', gelo: 'ice', despejar: 'pour'
 };
 const NAME = new RegExp(`(?<![\\w$])(${Object.keys(NAMES).join('|')})(?![\\w$])`, 'g');
 

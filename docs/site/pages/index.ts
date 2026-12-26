@@ -4,8 +4,11 @@ import { PAGE } from './page';
 import { ENGINE } from './engine';
 import { BLOCK_PAGES } from './blocks';
 import { GENERATION } from './generation';
+import { WORLD } from './world';
+import { PHYSICS } from './physics';
+import { FLUIDS } from './fluids';
 import { blockRegistry } from './block-registry';
 import { caveCarver } from './cave-carver';
 import { proceduralWorld } from './procedural-world';
 
-export const PAGES: ModulePage[] = [...START, ...PAGE, ...ENGINE, blockRegistry, ...BLOCK_PAGES, ...GENERATION, caveCarver, proceduralWorld];
+export const PAGES: ModulePage[] = [...START, ...PAGE, ...ENGINE, blockRegistry, ...BLOCK_PAGES, ...GENERATION, caveCarver, proceduralWorld, ...WORLD, ...PHYSICS, ...FLUIDS];
