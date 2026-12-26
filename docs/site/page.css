@@ -135,6 +135,7 @@ article strong { color: var(--strong); font-weight: 600; }
 .file { margin-top: 18px; }
 .file + .import { margin-top: 0; }
 .import + .import { margin-top: 12px; }
+p code, .list code { overflow-wrap: anywhere; }
 .table { margin: 6px 0 10px; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.55; }
 th, td { min-width: 110px; padding: 10px 20px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
@@ -166,6 +167,7 @@ th { color: var(--strong); font-weight: 500; }
   .intro { align-items: flex-start; }
   .intro svg { width: 56px; height: 56px; }
   h1 { font-size: 30px; }
+  table:has(th:nth-child(3)) { min-width: 620px; }
   button { min-height: 44px; }
   #docs-lang-toggle button { min-height: 44px; min-width: 40px; }
   #menu li > * { padding-block: 9px; }
