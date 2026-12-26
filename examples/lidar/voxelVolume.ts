@@ -48,16 +48,16 @@ export function voxelize(cloud: PointCloud, cell: number, maxHeight = Infinity):
     if (positions[i] < min[axis]) min[axis] = positions[i];
     if (positions[i] > max[axis]) max[axis] = positions[i];
   }
-  const span = (axis: number) => Math.floor((max[axis] - min[axis]) / cell) + 1;
+  // A folga evita que o arredondamento jogue um ponto da borda no voxel anterior.
+  const at = (i: number, axis: number) => Math.floor((positions[i * 3 + axis] - min[axis]) / cell + 1e-6);
+  const span = (axis: number) => Math.floor((max[axis] - min[axis]) / cell + 1e-6) + 1;
   const size: [number, number, number] = [span(0), Math.min(span(2), maxHeight), span(1)];
 
   const blocks = new Map<string, Uint8Array>();
   const balances = new Map<string, Uint16Array>();
   let voxels = 0, dropped = 0;
   for (let i = 0; i < cloud.count; i++) {
-    const x = Math.floor((positions[i * 3] - min[0]) / cell);
-    const z = size[2] - 1 - Math.floor((positions[i * 3 + 1] - min[1]) / cell);
-    const y = Math.floor((positions[i * 3 + 2] - min[2]) / cell);
+    const x = at(i, 0), z = size[2] - 1 - at(i, 1), y = at(i, 2);
     if (y >= size[1]) { dropped++; continue; }
 
     const key = blockKey(x, y, z);
@@ -66,11 +66,11 @@ export function voxelize(cloud: PointCloud, cell: number, maxHeight = Infinity):
       blocks.set(key, block = new Uint8Array(SIDE ** 3));
       balances.set(key, balance = new Uint16Array(SIDE ** 3));
     }
-    const at = cellIndex(x, y, z), kind = Math.min(classes[i], 254) + 1;
-    if (block[at] === 0) voxels++;
-    if (balance[at] === 0) { block[at] = kind; balance[at] = 1; }
-    else if (block[at] === kind) balance[at] = Math.min(65535, balance[at] + 1);
-    else balance[at]--;
+    const slot = cellIndex(x, y, z), kind = Math.min(classes[i], 254) + 1;
+    if (block[slot] === 0) voxels++;
+    if (balance[slot] === 0) { block[slot] = kind; balance[slot] = 1; }
+    else if (block[slot] === kind) balance[slot] = Math.min(65535, balance[slot] + 1);
+    else balance[slot]--;
   }
 
   const geo = { east: min[0], north: min[1], altitude: min[2], cell, size };

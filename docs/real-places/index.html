@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Avenida Paulista · voxel</title>
+  <meta name="description" content="Um trecho real da avenida, com o MASP e o Parque Trianon, em voxels de 50 cm. Tudo está salvo em um arquivo de 0,7 MB: nada é buscado no Google."/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
+</head>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/"><img src="/docs/src/favicon.svg" alt="" width="34" height="34"/>voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
+    </div>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Buscar página" aria-label="Buscar no menu" data-en="Find a page"/>
+      <nav aria-label="Documentação">
+      <details>
+        <summary><svg viewBox="-10 -10 20 20" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#7be38a" stroke="#7be38a" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 5L8.66 -5L0 0L0 10z"/></svg><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></summary>
+        <ul>
+          <li><a href="/docs/"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/first-world/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/how-it-works/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/units/"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><a href="/docs/glossary/"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></a></li>
+          <li><a href="/docs/current-limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-16.34 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#776e66" stroke="#776e66" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 -10L25.98 -5L17.32 0L8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 5L8.66 -5L17.32 0L17.32 10z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 5L25.98 -5L17.32 0L17.32 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -25L17.32 -20L8.66 -15L0 -20z"/><path fill="#a2988e" stroke="#a2988e" d="M0 -10L0 -20L8.66 -15L8.66 -5z"/><path fill="#776e66" stroke="#776e66" d="M17.32 -10L17.32 -20L8.66 -15L8.66 -5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 -20L25.98 -15L17.32 -10L8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 -5L8.66 -15L17.32 -10L17.32 0z"/><path fill="#776e66" stroke="#776e66" d="M25.98 -5L25.98 -15L17.32 -10L17.32 0z"/></svg><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></summary>
+        <ul>
+          <li><a href="/docs/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/events/"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a2988e" stroke="#a2988e" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#776e66" stroke="#776e66" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span>Engine worker</span></summary>
+        <ul>
+          <li><a href="/docs/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/built-in-commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#e56f56" stroke="#e56f56" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#b84f3a" stroke="#b84f3a" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/></svg><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></summary>
+        <ul>
+          <li><a href="/docs/block-registry/"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/block-surface/"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/custom-shapes/"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a06c40" stroke="#a06c40" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/></svg><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></summary>
+        <ul>
+          <li><a href="/docs/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/choose-generator/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/create-world/"><span>createWorld</span></a></li>
+          <li><a href="/docs/terrain-layers/"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></a></li>
+          <li><a href="/docs/regions/"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></a></li>
+          <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
+          <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
+          <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-25.98 -20.98 51.96 51.96" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 5L17.32 10L8.66 15L0 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 20L0 10L8.66 15L8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 20L17.32 10L8.66 15L8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 5L0 10L-8.66 15L-17.32 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 20L-17.32 10L-8.66 15L-8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M0 20L0 10L-8.66 15L-8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 10L8.66 15L0 20L-8.66 15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 25L-8.66 15L0 20L0 30z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 25L8.66 15L0 20L0 30z"/></svg><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></summary>
+        <ul>
+          <li><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/world-options/"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/read-and-edit/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
+          <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -30 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#ffd9b8" stroke="#ffd9b8" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#eab58b" stroke="#eab58b" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#c48d64" stroke="#c48d64" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></summary>
+        <ul>
+          <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/player/"><span>Player</span></a></li>
+          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M0 10L0 0L-8.66 5L-8.66 15z"/></svg><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></summary>
+        <ul>
+          <li><a href="/docs/choose-fluid/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/register-fluid/"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-8.66 -12.32 34.64 34.64" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#ff9d85" stroke="#ff9d85" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#54bd66" stroke="#54bd66" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3a934b" stroke="#3a934b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/></svg><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></summary>
+        <ul>
+          <li><a href="/docs/mesh-or-raymarch/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/ssao-pass/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/volumetric-pass/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/bloom-pass/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/fxaa-pass/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-33.66 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#70482b" stroke="#70482b" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></summary>
+        <ul>
+          <li><a href="/docs/measure/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/tune/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </details>
+      <details open>
+        <summary><svg viewBox="-25 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></summary>
+        <ul>
+          <li><a href="/docs/lidar/"><span>Lidar</span></a></li>
+          <li><a href="/docs/tomography/"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/real-places/" aria-current="page"><span>Avenida Paulista</span></a></li>
+          <li><a href="/docs/digital-twin/"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-lab/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/repository-examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </details>
+      </nav>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
+    </div>
+  </aside>
+  <main>
+    <header class="intro">
+      <svg viewBox="-25 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/></svg>
+      <div>
+        <h1><span>Avenida Paulista</span></h1>
+        <p data-lang="pt">Um trecho real da avenida, com o MASP e o Parque Trianon, em voxels de 50 cm. Tudo está salvo em um arquivo de 0,7 MB: nada é buscado no Google.</p><p data-lang="en" lang="en" hidden>A real stretch of the avenue, with MASP and Parque Trianon, in 50 cm voxels. Everything is saved in a 0.7 MB file: nothing is fetched from Google.</p>
+      </div>
+    </header>
+
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">São 400 × 400 metros. Arraste para girar, troque a vista e clique em um prédio para ver o nome e a altura.</p><p data-lang="en" lang="en" hidden>It is 400 × 400 metres. Drag to rotate, switch the view and click a building to see its name and height.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"real-places","code":{"pt":"// 1. O arquivo salvo: um cabeçalho em JSON e uma tabela por camada, com um número por coluna.\nconst arquivo = await download('/geo/paulista.voxels.gz');\nconst fim = 4 + new DataView(arquivo).getUint32(0, true);\nconst mapa = JSON.parse(new TextDecoder().decode(arquivo.slice(4, fim)));\nconst N = mapa.size[0], dados = { N };\nlet posicao = fim;\nfor (const camada of mapa.layers) {\n  const [nome, tipo] = camada.split(':');\n  dados[nome] = new (tipo === 'u16' ? Uint16Array : Uint8Array)(arquivo, posicao, N * N);\n  posicao += dados[nome].byteLength;\n}\nmapa.blocks.forEach(([name, color], i) => blockRegistry.register({ id: i + 1, name, color }));\n\n// 2. O gerador lê a coluna e empilha: chão, vão livre e o que está em cima.\nconst { world, camera, controls } = worldSandbox({\n  shaders: 'low',\n  center: [N / 2, 160, N / 2],\n  world: {\n    chunkRenderer: 'raymarch', voxelsPerBlock: 2, chunkSize: 64,\n    renderDistance: 9, verticalRenderDistance: 6, chunkYRange: [0, 6],\n    raymarchLook: { sunShadowBlocks: 60, softSky: true }\n  },\n  generator: {\n    id: 'paulista',\n    data: dados,\n    generate(ctx) {\n      const { N, ground, base, top, floor, body, roof, building } = DATA;\n      for (let z = Math.max(0, ctx.startZ); z \u003c Math.min(N, ctx.endZ); z++)\n        for (let x = Math.max(0, ctx.startX); x \u003c Math.min(N, ctx.endX); x++) {\n          const i = z * N + x;\n          const poe = (de, ate, id) => {\n            for (let y = Math.max(de, ctx.startY); y \u003c Math.min(ate, ctx.endY); y++) ctx.setBlock(x, y, z, id);\n          };\n          poe(0, ground[i] - 1, 1);\n          poe(ground[i] - 1, ground[i], floor[i]);\n          if (!body[i]) continue;\n          poe(base[i], top[i] - 1, body[i]);\n          poe(top[i] - 1, top[i], roof[i]);\n\n          // As linhas dos andares, só na casca. São desenho: o laser não vê as janelas.\n          if (!building[i] || roof[i] === body[i]) continue;\n          const casca = Math.min(top[i - 1] ?? 0, top[i + 1] ?? 0, top[i - N] ?? 0, top[i + N] ?? 0);\n          for (let y = Math.max(casca, base[i]); y \u003c top[i] - 3; y++)\n            if (y % 6 > 3) poe(y, y + 1, body[i] + 1);\n        }\n    }\n  }\n});\n\n// 3. Vistas prontas, e o clique que devolve o nome e a altura.\nconst ver = (de, para) => { camera.position.set(...de); controls.target.set(...para); };\nconst vistas = {\n  'MASP': () => ver([300, 180, 508], [388, 108, 412]),\n  'A avenida': () => ver([610, 230, 700], [330, 80, 370]),\n  'Do alto': () => ver([730, 380, 740], [390, 60, 400])\n};\nbuttons(vistas);\nvistas.MASP();\ncontrols.autoRotate = false;\ncontrols.maxDistance = 560;\ncontrols.enablePan = false;\n\nconst credito = '© OpenStreetMap, Prefeitura de São Paulo';\ncanvas.onclick = (evento) => {\n  const area = canvas.getBoundingClientRect();\n  const direcao = new THREE.Vector3(\n    ((evento.clientX - area.left) / area.width) * 2 - 1, 1 - ((evento.clientY - area.top) / area.height) * 2, 0.5\n  ).unproject(camera).sub(camera.position).normalize();\n  const acerto = raycastVoxel(world, camera.position, direcao, 2000);\n  if (!acerto) return;\n  const i = acerto.blockPos.z * N + acerto.blockPos.x;\n  const nome = mapa.names[dados.building[i]] || mapa.blocks[(dados.body[i] || dados.floor[i]) - 1][0];\n  hud(nome + ' · ' + ((dados.top[i] - dados.ground[i]) * mapa.cell).toFixed(1) + ' m · ' + credito);\n};\nonStop(() => { canvas.onclick = null; });\n\n// O lugar inteiro são 253 colunas de 7 chunks.\nwhile (world.getLoadedChunkCount() \u003c 1771) {\n  hud('carregando ' + Math.round(world.getLoadedChunkCount() / 17.71) + '%');\n  await sleep(100);\n}\nhud(credito);","en":"// 1. The saved file: a JSON header and one table per layer, with one number per column.\nconst file = await download('/geo/paulista.voxels.gz');\nconst end = 4 + new DataView(file).getUint32(0, true);\nconst map = JSON.parse(new TextDecoder().decode(file.slice(4, end)));\nconst N = map.size[0], data = { N };\nlet offset = end;\nfor (const layer of map.layers) {\n  const [name, type] = layer.split(':');\n  data[name] = new (type === 'u16' ? Uint16Array : Uint8Array)(file, offset, N * N);\n  offset += data[name].byteLength;\n}\nmap.blocks.forEach(([name, color], i) => blockRegistry.register({ id: i + 1, name, color }));\n\n// 2. The generator reads the column and stacks: ground, open span and what is above it.\nconst { world, camera, controls } = worldSandbox({\n  shaders: 'low',\n  center: [N / 2, 160, N / 2],\n  world: {\n    chunkRenderer: 'raymarch', voxelsPerBlock: 2, chunkSize: 64,\n    renderDistance: 9, verticalRenderDistance: 6, chunkYRange: [0, 6],\n    raymarchLook: { sunShadowBlocks: 60, softSky: true }\n  },\n  generator: {\n    id: 'paulista',\n    data: data,\n    generate(ctx) {\n      const { N, ground, base, top, floor, body, roof, building } = DATA;\n      for (let z = Math.max(0, ctx.startZ); z \u003c Math.min(N, ctx.endZ); z++)\n        for (let x = Math.max(0, ctx.startX); x \u003c Math.min(N, ctx.endX); x++) {\n          const i = z * N + x;\n          const fill = (from, to, id) => {\n            for (let y = Math.max(from, ctx.startY); y \u003c Math.min(to, ctx.endY); y++) ctx.setBlock(x, y, z, id);\n          };\n          fill(0, ground[i] - 1, 1);\n          fill(ground[i] - 1, ground[i], floor[i]);\n          if (!body[i]) continue;\n          fill(base[i], top[i] - 1, body[i]);\n          fill(top[i] - 1, top[i], roof[i]);\n\n          // The floor lines, only on the shell. They are drawn: the laser does not see the windows.\n          if (!building[i] || roof[i] === body[i]) continue;\n          const shell = Math.min(top[i - 1] ?? 0, top[i + 1] ?? 0, top[i - N] ?? 0, top[i + N] ?? 0);\n          for (let y = Math.max(shell, base[i]); y \u003c top[i] - 3; y++)\n            if (y % 6 > 3) fill(y, y + 1, body[i] + 1);\n        }\n    }\n  }\n});\n\n// 3. Ready views, and the click that returns the name and the height.\nconst look = (from, aimAt) => { camera.position.set(...from); controls.target.set(...aimAt); };\nconst views = {\n  'MASP': () => look([300, 180, 508], [388, 108, 412]),\n  'The avenue': () => look([610, 230, 700], [330, 80, 370]),\n  'From above': () => look([730, 380, 740], [390, 60, 400])\n};\nbuttons(views);\nviews.MASP();\ncontrols.autoRotate = false;\ncontrols.maxDistance = 560;\ncontrols.enablePan = false;\n\nconst credit = '© OpenStreetMap, City of São Paulo';\ncanvas.onclick = (event) => {\n  const area = canvas.getBoundingClientRect();\n  const direction = new THREE.Vector3(\n    ((event.clientX - area.left) / area.width) * 2 - 1, 1 - ((event.clientY - area.top) / area.height) * 2, 0.5\n  ).unproject(camera).sub(camera.position).normalize();\n  const hit = raycastVoxel(world, camera.position, direction, 2000);\n  if (!hit) return;\n  const i = hit.blockPos.z * N + hit.blockPos.x;\n  const name = map.names[data.building[i]] || map.blocks[(data.body[i] || data.floor[i]) - 1][0];\n  hud(name + ' · ' + ((data.top[i] - data.ground[i]) * map.cell).toFixed(1) + ' m · ' + credit);\n};\nonStop(() => { canvas.onclick = null; });\n\n// The whole place is 253 columns of 7 chunks.\nwhile (world.getLoadedChunkCount() \u003c 1771) {\n  hud('loading ' + Math.round(world.getLoadedChunkCount() / 17.71) + '%');\n  await sleep(100);\n}\nhud(credit);"}}</script>
+
+    <article>
+      <section>
+        <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
+        <p data-lang="pt">Para mostrar um bairro, um projeto ou um lugar conhecido sem depender de um serviço de mapas a cada visita.</p><p data-lang="en" lang="en" hidden>To show a neighbourhood, a project or a known place without depending on a map service on every visit.</p>
+      </section>
+      <section>
+        <h2 id="de-onde-vem-cada-coisa"><span data-lang="pt">De onde vem cada coisa</span><span data-lang="en" lang="en" hidden>Where each thing comes from</span></h2>
+        <div class="table" tabindex="0"><table>
+          <thead><tr><th><span data-lang="pt">O que</span><span data-lang="en" lang="en" hidden>What</span></th><th><span data-lang="pt">Fonte</span><span data-lang="en" lang="en" hidden>Source</span></th></tr></thead>
+          <tbody>
+            <tr><td><span data-lang="pt">Altura dos prédios, árvores, carros, viaduto e relevo</span><span data-lang="en" lang="en" hidden>Height of buildings, trees, cars, overpass and terrain</span></td><td><span data-lang="pt"><a href="https://registry.opendata.aws/pmsp-lidar/">Lidar da Prefeitura de São Paulo</a>, de 2017, com licença GPL-3.0</span><span data-lang="en" lang="en" hidden><a href="https://registry.opendata.aws/pmsp-lidar/">Lidar from the City of São Paulo</a>, from 2017, under the GPL-3.0 licence</span></td></tr>
+            <tr><td><span data-lang="pt">Nomes dos prédios, ruas, faixas e ciclovia</span><span data-lang="en" lang="en" hidden>Building names, streets, crossings and cycleway</span></td><td><span data-lang="pt"><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, com licença ODbL</span><span data-lang="en" lang="en" hidden><a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, under the ODbL licence</span></td></tr>
+            <tr><td><span data-lang="pt">Cores e linhas dos andares</span><span data-lang="en" lang="en" hidden>Colours and floor lines</span></td><td><span data-lang="pt">Escolha nossa. O laser mede forma, não cor</span><span data-lang="en" lang="en" hidden>Our choice. The laser measures shape, not colour</span></td></tr></tbody>
+        </table></div>
+      </section>
+      <section>
+        <h2 id="buscar-uma-vez-e-salvar"><span data-lang="pt">Buscar uma vez e salvar</span><span data-lang="en" lang="en" hidden>Fetch once and save</span></h2>
+        <ol class="list">
+          <li><span data-lang="pt">Baixe a área das fontes abertas. Foram 3 milhões de pontos.</span><span data-lang="en" lang="en" hidden>Download the area from the open sources. It was 3 million points.</span></li>
+          <li><span data-lang="pt">Reduza a uma tabela, com um número por coluna do mapa: a altura do chão, onde o objeto começa e onde termina. É o começo separado do chão que deixa o vão do MASP livre.</span><span data-lang="en" lang="en" hidden>Reduce it to a table, with one number per map column: the ground height, where the object starts and where it ends. Keeping the start apart from the ground is what leaves the span under MASP open.</span></li>
+          <li><span data-lang="pt">Comprima e guarde com o projeto. Aqui, <code>public/geo/paulista.voxels.gz</code>.</span><span data-lang="en" lang="en" hidden>Compress it and keep it with the project. Here, <code>public/geo/paulista.voxels.gz</code>.</span></li>
+        </ol>
+        <p class="note" data-lang="pt">Os scripts que fizeram isso estão em <code>scripts/geo</code>, e servem para outro trecho da cidade.</p><p class="note" data-lang="en" lang="en" hidden>The scripts that did this are in <code>scripts/geo</code>, and work for another part of the city.</p>
+      </section>
+      <section>
+        <h2 id="so-relevo"><span data-lang="pt">Só relevo</span><span data-lang="en" lang="en" hidden>Terrain only</span></h2>
+        <p data-lang="pt">Com uma grade de altitudes comum, o gerador é ainda menor:</p><p data-lang="en" lang="en" hidden>With a plain grid of altitudes, the generator is even smaller:</p>
+        <p class="file"><code>elevation.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkContext</span><span class="tok-pun">,</span> <span class="tok-cls">WorldGenerator</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> interface <span class="tok-cls">ElevationGrid</span> <span class="tok-pun">{</span>
+  width<span class="tok-pun">:</span> number<span class="tok-pun">;</span>
+  depth<span class="tok-pun">:</span> number<span class="tok-pun">;</span>
+  metres<span class="tok-pun">:</span> <span class="tok-cls">Float32Array</span><span class="tok-pun">;</span>
+  seaLevel<span class="tok-pun">:</span> number<span class="tok-pun">;</span>
+<span class="tok-pun">}</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> elevationGenerator <span class="tok-pun">=</span> <span class="tok-pun">(</span>grid<span class="tok-pun">:</span> <span class="tok-cls">ElevationGrid</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-cls">WorldGenerator</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">(</span><span class="tok-pun">{</span>
+  id<span class="tok-pun">:</span> <span class="tok-str">'elevation'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">ChunkContext</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">max</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">)</span><span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">min</span><span class="tok-pun">(</span>grid<span class="tok-pun">.</span>depth<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">)</span><span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">max</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">)</span><span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">min</span><span class="tok-pun">(</span>grid<span class="tok-pun">.</span>width<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">)</span><span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> top <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span>grid<span class="tok-pun">.</span>metres<span class="tok-pun">[</span>z <span class="tok-pun">*</span> grid<span class="tok-pun">.</span>width <span class="tok-pun">+</span> x<span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> top<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+          <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> grid<span class="tok-pun">.</span>seaLevel<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">5</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="e-o-google"><span data-lang="pt">E o Google?</span><span data-lang="en" lang="en" hidden>And Google?</span></h2>
+        <p data-lang="pt">O exemplo <a href="/examples/geo-voxels/">geo-voxels</a> busca as fotos em 3D do Google Photorealistic 3D Tiles e precisa de uma chave <code>VITE_GOOGLE_MAPS_API_KEY</code>. A <a href="https://developers.google.com/maps/documentation/tile/policies">política do serviço</a> não deixa guardar esse conteúdo, salvo exceções limitadas. Por isso o mapa desta página usa dados abertos.</p><p data-lang="en" lang="en" hidden>The <a href="/examples/geo-voxels/">geo-voxels</a> example fetches the 3D photos of Google Photorealistic 3D Tiles and needs a <code>VITE_GOOGLE_MAPS_API_KEY</code> key. The <a href="https://developers.google.com/maps/documentation/tile/policies">service policy</a> does not allow keeping that content, except in limited cases. That is why the map on this page uses open data.</p>
+      </section>
+      <section>
+        <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
+        <ul class="list">
+          <li><span data-lang="pt"><strong>É a avenida de 2017.</strong> O que mudou depois não aparece, e os carros são os que passavam no dia do voo.</span><span data-lang="en" lang="en" hidden><strong>It is the avenue of 2017.</strong> What changed later does not show, and the cars are the ones driving by on the day of the flight.</span></li>
+          <li><span data-lang="pt"><strong>Mantenha o crédito das fontes na tela.</strong> As duas licenças pedem isso.</span><span data-lang="en" lang="en" hidden><strong>Keep the credit to the sources on screen.</strong> Both licences ask for it.</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/lidar/"><span>Lidar</span></a><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a><a href="/docs/world-generator/"><span>WorldGenerator</span></a><a href="/docs/mesh-or-raymarch/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></p>
+        <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/scripts/geo" target="_blank" rel="noreferrer">scripts/geo</a></p>
+      </section>
+      <nav class="pager">
+        <a rel="prev" href="/docs/tomography/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a>
+        <a rel="next" href="/docs/digital-twin/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

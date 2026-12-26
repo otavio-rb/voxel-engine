@@ -12,7 +12,7 @@
 
     <section id="panel">
       <h1>Lidar em voxels</h1>
-      <p id="source">Levantamento fictício</p>
+      <p id="source"></p>
       <div class="row">
         <label class="button">Abrir LAS, XYZ ou CSV<input id="file" type="file" accept=".las,.xyz,.csv,.txt" hidden /></label>
         <button id="sample" type="button">Usar amostra</button>
@@ -20,20 +20,21 @@
       <div class="row">
         <label>Voxel
           <select id="cell">
+            <option value="0.25" selected>25 cm</option>
             <option value="0.5">50 cm</option>
-            <option value="1" selected>1 m</option>
+            <option value="1">1 m</option>
             <option value="2">2 m</option>
             <option value="5">5 m</option>
           </select>
         </label>
         <label>Cor
           <select id="color">
-            <option value="height">Altitude</option>
             <option value="class">Classe</option>
+            <option value="height">Altitude</option>
           </select>
         </label>
       </div>
-      <ul id="legend" hidden></ul>
+      <ul id="legend"></ul>
       <p id="status" role="status"></p>
       <p id="measure">Clique na cena para voar com W A S D, espaço e shift. Com a mira num voxel, clique para medir.</p>
     </section>

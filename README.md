@@ -1,6 +1,6 @@
 # @voxel/engine
 
-[Português](README.md) | [English](README.en.md) | [Manual](https://voxel-engine-js.vercel.app/docs/) | [Referência de API](https://voxel-engine-js.vercel.app/docs/api/)
+[Português](README.md) | [English](README.en.md) | [Documentação](https://voxel-engine-js.vercel.app/docs/)
 
 Engine de voxels para o navegador, em TypeScript e Three.js. Ela gera, ilumina, desenha e simula mundos feitos de voxels em threads separadas, para que a página continue respondendo.
 
@@ -39,7 +39,7 @@ npm install
 npm run dev
 ```
 
-O jogo abre em `http://localhost:5173/` e o manual em `http://localhost:5173/docs/`.
+O jogo abre em `http://localhost:5173/` e a documentação em `http://localhost:5173/docs/`.
 
 ## Um mundo mínimo
 
@@ -159,35 +159,27 @@ engine/
   physics/ player/ entities/           colisão, fluidos, jogador e entidades
   runtime/ core/ utils/                workers, comandos, eventos e laço fixo
 examples/           aplicações que usam a engine pela API
-docs/               manual e referência de API, em português e inglês
+docs/               documentação, em português e inglês
 tests/              testes, com node --test
 ```
 
 `engine/` nunca importa de `examples/`. O comando `npm run check` confere isso.
 
-## Manual
+## Documentação
 
-1. [Primeiros passos](https://voxel-engine-js.vercel.app/docs/getting-started/)
-2. [Arquitetura](https://voxel-engine-js.vercel.app/docs/architecture/)
-3. [A página: VoxelEngine](https://voxel-engine-js.vercel.app/docs/core/)
-4. [Engine worker e plugins](https://voxel-engine-js.vercel.app/docs/runtime/)
-5. [Blocos](https://voxel-engine-js.vercel.app/docs/blocks/)
-6. [Chunks e opções do mundo](https://voxel-engine-js.vercel.app/docs/chunk-worker/)
-7. [Geração procedural](https://voxel-engine-js.vercel.app/docs/procedural-generation/)
-8. [Carregamento assíncrono](https://voxel-engine-js.vercel.app/docs/async-loading/)
-9. [Leitura e edição](https://voxel-engine-js.vercel.app/docs/editing/)
-10. [Dimensões](https://voxel-engine-js.vercel.app/docs/dimensions/)
-11. [Renderização](https://voxel-engine-js.vercel.app/docs/rendering/)
-12. [Física, jogador e entidades](https://voxel-engine-js.vercel.app/docs/physics/)
-13. [Fluidos](https://voxel-engine-js.vercel.app/docs/fluids/)
-14. [Aplicações práticas](https://voxel-engine-js.vercel.app/docs/practical/)
-15. [Simulação de fluidos](https://voxel-engine-js.vercel.app/docs/fluid-simulation/)
-16. [Exemplos do repositório](https://voxel-engine-js.vercel.app/docs/examples/)
-17. [Comandos](https://voxel-engine-js.vercel.app/docs/commands/)
-18. [Desempenho](https://voxel-engine-js.vercel.app/docs/performance/)
-19. [Limites atuais](https://voxel-engine-js.vercel.app/docs/limits/)
+Cada página trata de um módulo. As que têm demonstração mostram o resultado ao lado do código, que se edita e roda ali mesmo.
 
-A [referência de API](https://voxel-engine-js.vercel.app/docs/api/) tem um exemplo editável, que roda na página, para cada módulo.
+1. [Começar](https://voxel-engine-js.vercel.app/docs/): o que é, primeiro mundo, como funciona, medidas, glossário e limites
+2. [A página](https://voxel-engine-js.vercel.app/docs/voxel-engine/): `VoxelEngine`, eventos e câmera orbital
+3. [Engine worker](https://voxel-engine-js.vercel.app/docs/run-engine-worker/): plugins, comandos e laço fixo
+4. [Blocos](https://voxel-engine-js.vercel.app/docs/block-registry/): registro, cor, superfície, luz e formas
+5. [Chunks e geração](https://voxel-engine-js.vercel.app/docs/run-chunk-worker/): geradores, relevo, regiões, biomas, cavernas e ruído
+6. [Mundo](https://voxel-engine-js.vercel.app/docs/procedural-world/): opções, edição, [carregamento assíncrono](https://voxel-engine-js.vercel.app/docs/async-voxels/), luz, dimensões e céu
+7. [Física, jogador e entidades](https://voxel-engine-js.vercel.app/docs/kinematic-body/): colisão, raio, jogador, entidades e partículas
+8. [Fluidos](https://voxel-engine-js.vercel.app/docs/choose-fluid/): autômato celular e simulação por volume
+9. [Imagem](https://voxel-engine-js.vercel.app/docs/mesh-or-raymarch/): malha, raymarch, sombras e efeitos
+10. [Desempenho](https://voxel-engine-js.vercel.app/docs/measure/): medir e ajustar
+11. [Aplicações](https://voxel-engine-js.vercel.app/docs/lidar/): lidar, tomografia, [Avenida Paulista](https://voxel-engine-js.vercel.app/docs/real-places/), gêmeo digital e [simulação de fluidos](https://voxel-engine-js.vercel.app/docs/fluid-lab/)
 
 ## Comandos do repositório
 
@@ -199,14 +191,13 @@ A [referência de API](https://voxel-engine-js.vercel.app/docs/api/) tem um exem
 | `npm run check` | Tipos, fronteira da engine e escrita em chunks compartilhados |
 | `npm test` | Testes |
 | `npm run server` | Servidor de multiplayer do jogo |
-| `npm run gen:api` | Gera as páginas da referência de API |
-| `node scripts/gen-docs-pages.mjs` | Gera as páginas do manual |
+| `npm run gen:docs` | Gera as páginas da documentação |
 
-O texto do manual fica em `docs/pages/pt` e `docs/pages/en`, e os códigos em `docs/pages/snippets`. As páginas em `docs/*/index.html` são geradas: edite o Markdown e rode o comando.
+O texto da documentação fica em `docs/site/pages`, nos dois idiomas, e os códigos maiores em `docs/site/snippets`. As páginas em `docs/*/index.html` são geradas: edite o texto e rode `npm run gen:docs`.
 
 ## Limites atuais
 
-A versão é 0.1.0 e a API ainda pode mudar. A engine não salva o mundo, não abre formatos de arquivo sozinha e usa só WebGL 2. A lista completa está em [Limites](https://voxel-engine-js.vercel.app/docs/limits/).
+A versão é 0.1.0 e a API ainda pode mudar. A engine não salva o mundo, não abre formatos de arquivo sozinha e usa só WebGL 2. A lista completa está em [Limites](https://voxel-engine-js.vercel.app/docs/current-limits/).
 
 ## Licença
 

@@ -1,301 +1,221 @@
 <!DOCTYPE html>
-<html class="light" lang="pt-BR" data-bilingual="true">
+<html lang="pt-BR" data-bilingual="true">
 <head>
   <meta charset="utf-8"/>
-  <meta content="width=device-width, initial-scale=1.0" name="viewport"/>
-  <title data-lang="pt">Manual · @voxel/engine</title>
-  <title data-lang="en" hidden>Manual · @voxel/engine</title>
-  <meta name="description" data-lang="pt" content="Manual da @voxel/engine: como usar a engine de voxels para navegador, do primeiro mundo a aplicações com dados reais."/>
-  <meta name="description" data-lang="en" content="The @voxel/engine manual: how to use the browser voxel engine, from a first world to applications on real data." hidden/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>O que é a engine · voxel</title>
+  <meta name="description" content="Uma engine de voxels para o navegador, em TypeScript e Three.js. Ela cuida do mundo, da geração, da imagem, da colisão, dos fluidos e da edição. Você decide o que cada voxel significa."/>
   <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"/>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script id="tailwind-config">
-    tailwind.config = {
-      darkMode: "class",
-      theme: {
-        extend: {
-          colors: {
-            "on-surface-variant": "#475569",
-            "outline-variant": "#e2e8f0",
-            "on-surface": "#0f172a",
-            "tertiary": "#7c3aed",
-            "surface-variant": "#f8fafc",
-            "primary": "#059669",
-            "surface": "#ffffff"
-          },
-          fontFamily: {
-            "display": ["Plus Jakarta Sans", "Inter", "sans-serif"],
-            "body-md": ["Inter", "sans-serif"],
-            "code-inline": ["JetBrains Mono", "monospace"],
-            "label-sm": ["JetBrains Mono", "monospace"],
-            "badge-voxel": ["JetBrains Mono", "monospace"]
-          }
-        }
-      }
-    };
-  </script>
-  <style>
-    @layer base { html, body { margin: 0; padding: 0; } }
-  </style>
-  <style>
-    html, body { background-color: #0b0f17; }
-    .bg-white, .bg-white\/85, .bg-white\/95 { background-color: #0b0f17 !important; }
-    .bg-slate-50 { background-color: #121826 !important; }
-    .bg-slate-100, .hover\:bg-slate-50:hover, .hover\:bg-slate-100:hover, .hover\:bg-white:hover { background-color: #1a2232 !important; }
-    .bg-slate-200 { background-color: #263044 !important; }
-    .border-slate-200 { border-color: #232c3d !important; }
-    .border-slate-300, .hover\:border-slate-300:hover { border-color: #2e3a4e !important; }
-    .divide-slate-100 > :not([hidden]) ~ :not([hidden]) { border-color: #232c3d !important; }
-    .text-slate-900, .hover\:text-slate-900:hover { color: #f1f5f9 !important; }
-    .text-slate-800, .hover\:text-slate-800:hover { color: #dce3ec !important; }
-    .text-slate-700 { color: #c3ccd9 !important; }
-    .text-slate-600 { color: #a3aec0 !important; }
-    .bg-emerald-50 { background-color: rgba(16, 185, 129, 0.14) !important; }
-    .border-emerald-200 { border-color: rgba(16, 185, 129, 0.35) !important; }
-    .text-emerald-700, .hover\:text-emerald-700:hover { color: #34d399 !important; }
-    .text-emerald-800, .hover\:text-emerald-800:hover { color: #6ee7b7 !important; }
-    .text-emerald-900 { color: #6ee7b7 !important; }
-    .bg-sky-50 { background-color: rgba(56, 189, 248, 0.14) !important; }
-    .border-sky-200 { border-color: rgba(56, 189, 248, 0.4) !important; }
-    .text-sky-800, .text-sky-900 { color: #7dd3fc !important; }
-    .bg-amber-50 { background-color: rgba(245, 158, 11, 0.14) !important; }
-    .text-amber-900 { color: #fcd34d !important; }
-
-    html { scrollbar-width: thin; scrollbar-color: #2e3a4e #0b0f17; }
-    *::-webkit-scrollbar { width: 10px; height: 10px; }
-    *::-webkit-scrollbar-track { background: transparent; }
-    *::-webkit-scrollbar-thumb { background-color: #2e3a4e; border-radius: 6px; border: 2px solid #0b0f17; }
-    *::-webkit-scrollbar-thumb:hover { background-color: #3c4a61; }
-    *::-webkit-scrollbar-corner { background: #0b0f17; }
-  </style>
-  <link rel="stylesheet" href="/docs/src/manual.css"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
 </head>
-<body class="bg-white font-body-md text-slate-800 antialiased selection:bg-emerald-100 selection:text-emerald-900">
-
-  <header class="fixed top-0 left-0 right-0 h-16 bg-white/85 backdrop-blur-xl border-b border-slate-200/80 z-50 flex items-center justify-between px-6 shadow-sm">
-    <div class="flex items-center gap-4">
-      <button id="mobile-menu-btn" class="md:hidden text-slate-800 p-1 hover:bg-slate-100 rounded" aria-label="Abrir Menu">
-        <span class="material-symbols-outlined text-[22px]">menu</span>
-      </button>
-      <a href="/docs/" class="flex items-center gap-3">
-        <img src="/docs/src/logo-animated.svg" alt="@voxel/engine" class="w-8 h-8 rounded-lg"/>
-        <span class="font-code-inline font-bold tracking-tight text-slate-900 text-base">@voxel/engine</span>
-      </a>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/"><img src="/docs/src/favicon.svg" alt="" width="34" height="34"/>voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
     </div>
-    
-    <div class="flex items-center gap-4">
-      <nav class="hidden lg:flex items-center gap-4 text-xs font-medium">
-        <a class="text-emerald-700 font-semibold" href="/docs/"><span data-lang="pt" class="">Manual</span><span data-lang="en" class="" hidden>Manual</span></a>
-        <a class="text-slate-600 hover:text-slate-900 transition-colors" href="/docs/api/"><span data-lang="pt" class="">Docs</span><span data-lang="en" class="" hidden>Docs</span></a>
-        <a class="text-slate-600 hover:text-emerald-700 transition-colors flex items-center gap-1" href="https://voxel-engine-js.vercel.app" target="_blank" rel="noreferrer">
-          <span data-lang="pt" class="">Demo Online</span><span data-lang="en" class="" hidden>Live Demo</span><span class="material-symbols-outlined text-[14px]">open_in_new</span>
-        </a>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Buscar página" aria-label="Buscar no menu" data-en="Find a page"/>
+      <nav aria-label="Documentação">
+      <details open>
+        <summary><svg viewBox="-10 -10 20 20" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#7be38a" stroke="#7be38a" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 5L8.66 -5L0 0L0 10z"/></svg><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></summary>
+        <ul>
+          <li><a href="/docs/" aria-current="page"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/first-world/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/how-it-works/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/units/"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><a href="/docs/glossary/"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></a></li>
+          <li><a href="/docs/current-limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-16.34 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#776e66" stroke="#776e66" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 -10L25.98 -5L17.32 0L8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 5L8.66 -5L17.32 0L17.32 10z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 5L25.98 -5L17.32 0L17.32 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -25L17.32 -20L8.66 -15L0 -20z"/><path fill="#a2988e" stroke="#a2988e" d="M0 -10L0 -20L8.66 -15L8.66 -5z"/><path fill="#776e66" stroke="#776e66" d="M17.32 -10L17.32 -20L8.66 -15L8.66 -5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 -20L25.98 -15L17.32 -10L8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 -5L8.66 -15L17.32 -10L17.32 0z"/><path fill="#776e66" stroke="#776e66" d="M25.98 -5L25.98 -15L17.32 -10L17.32 0z"/></svg><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></summary>
+        <ul>
+          <li><a href="/docs/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/events/"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a2988e" stroke="#a2988e" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#776e66" stroke="#776e66" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span>Engine worker</span></summary>
+        <ul>
+          <li><a href="/docs/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/built-in-commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#e56f56" stroke="#e56f56" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#b84f3a" stroke="#b84f3a" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/></svg><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></summary>
+        <ul>
+          <li><a href="/docs/block-registry/"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/block-surface/"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/custom-shapes/"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a06c40" stroke="#a06c40" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/></svg><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></summary>
+        <ul>
+          <li><a href="/docs/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/choose-generator/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/create-world/"><span>createWorld</span></a></li>
+          <li><a href="/docs/terrain-layers/"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></a></li>
+          <li><a href="/docs/regions/"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></a></li>
+          <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
+          <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
+          <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-25.98 -20.98 51.96 51.96" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 5L17.32 10L8.66 15L0 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 20L0 10L8.66 15L8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 20L17.32 10L8.66 15L8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 5L0 10L-8.66 15L-17.32 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 20L-17.32 10L-8.66 15L-8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M0 20L0 10L-8.66 15L-8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 10L8.66 15L0 20L-8.66 15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 25L-8.66 15L0 20L0 30z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 25L8.66 15L0 20L0 30z"/></svg><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></summary>
+        <ul>
+          <li><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/world-options/"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/read-and-edit/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
+          <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -30 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#ffd9b8" stroke="#ffd9b8" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#eab58b" stroke="#eab58b" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#c48d64" stroke="#c48d64" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></summary>
+        <ul>
+          <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/player/"><span>Player</span></a></li>
+          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M0 10L0 0L-8.66 5L-8.66 15z"/></svg><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></summary>
+        <ul>
+          <li><a href="/docs/choose-fluid/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/register-fluid/"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-8.66 -12.32 34.64 34.64" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#ff9d85" stroke="#ff9d85" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#54bd66" stroke="#54bd66" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3a934b" stroke="#3a934b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/></svg><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></summary>
+        <ul>
+          <li><a href="/docs/mesh-or-raymarch/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/ssao-pass/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/volumetric-pass/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/bloom-pass/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/fxaa-pass/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-33.66 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#70482b" stroke="#70482b" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></summary>
+        <ul>
+          <li><a href="/docs/measure/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/tune/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-25 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></summary>
+        <ul>
+          <li><a href="/docs/lidar/"><span>Lidar</span></a></li>
+          <li><a href="/docs/tomography/"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/real-places/"><span>Avenida Paulista</span></a></li>
+          <li><a href="/docs/digital-twin/"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-lab/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/repository-examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </details>
       </nav>
-      <div class="h-4 w-px bg-slate-200 hidden lg:block"></div>
-      <div class="flex items-center gap-2">
-        <div class="flex items-center rounded-lg border border-slate-200 bg-slate-50 p-0.5 text-xs font-mono" id="docs-lang-toggle" title="Alterar idioma / Switch language">
-          <button type="button" data-lang="pt" class="px-2 py-0.5 rounded font-semibold transition-all bg-slate-700 text-emerald-400 shadow-xs">PT</button>
-          <button type="button" data-lang="en" class="px-2 py-0.5 rounded font-semibold transition-all text-slate-500 hover:text-slate-200">EN</button>
-        </div>
-        <a class="flex items-center gap-1.5 px-2.5 py-1 bg-slate-50 rounded-lg border border-slate-200 font-code-inline text-xs text-slate-700 hover:bg-slate-100 transition-colors" href="https://github.com/otavio-rb/voxel-engine" target="_blank" rel="noreferrer">
-          <span class="material-symbols-outlined text-[16px]">code</span><span>GitHub</span>
-        </a>
-      </div>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
     </div>
-  </header>
-
-  <aside id="docs-sidebar" class="fixed left-0 top-16 bottom-0 w-72 bg-white/95 backdrop-blur-md z-40 overflow-y-auto px-4 py-6 border-r border-slate-200 shadow-sm transition-transform -translate-x-full md:translate-x-0">
-    <nav class="flex flex-col gap-5">
-      <div>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors bg-emerald-50 text-emerald-800 font-semibold" aria-current="page" href="/docs/"><span data-lang="pt" class="">Introdução</span><span data-lang="en" class="" hidden>Introduction</span></a>
-      </div>
-      <div>
-        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></span>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
-      </div>
-      <div>
-        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></span>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
-      </div>
-      <div>
-        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></span>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
-      </div>
-      <div>
-        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></span>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
-      </div>
-      <div>
-        <span class="block px-3 mb-1 text-xs text-slate-900 font-semibold"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></span>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
-          <a class="block px-3 py-1.5 rounded-lg text-[13px] transition-colors text-slate-600 hover:bg-slate-50 hover:text-slate-900" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
-      </div>
-    </nav>
   </aside>
-  <div class="md:pl-72">
-    <main class="w-full min-h-screen pt-24 bg-white px-6 lg:px-12 max-w-[980px] mx-auto pb-24">
-      <h1 class="font-display text-4xl font-extrabold tracking-tight text-slate-900 mb-6">@voxel/engine</h1>
-<article data-lang="pt" class="manual"><p>Engine de voxels para navegador, em TypeScript e Three.js. Ela cuida do mundo dividido em chunks, da geração em segundo plano, da imagem, da colisão, dos fluidos e da edição em tempo real. A sua aplicação decide o que cada voxel significa: um bloco de um jogo, um ponto medido por um drone ou uma célula de água.</p>
-<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
+  <main>
+    <header class="intro">
+      <svg viewBox="-10 -10 20 20" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#7be38a" stroke="#7be38a" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 5L8.66 -5L0 0L0 10z"/></svg>
+      <div>
+        <h1><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></h1>
+        <p data-lang="pt">Uma engine de voxels para o navegador, em TypeScript e Three.js. Ela cuida do mundo, da geração, da imagem, da colisão, dos fluidos e da edição. Você decide o que cada voxel significa.</p><p data-lang="en" lang="en" hidden>A voxel engine for the browser, in TypeScript and Three.js. It handles the world, generation, rendering, collision, fluids and editing. You decide what each voxel means.</p>
+      </div>
+    </header>
 
-<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
-<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">Uma ilha feita de voxels. Arraste para girar e mude o código.</p><p data-lang="en" lang="en" hidden>An island made of voxels. Drag to turn it and change the code.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"what-is","code":{"pt":"const LADO = 32;\nconst cena = view3D({ distance: 46 });\n\nconst ilha = voxelObject(LADO, (ctx) => {\n  for (let x = 0; x \u003c LADO; x++) {\n    for (let z = 0; z \u003c LADO; z++) {\n      const borda = 14 - Math.hypot(x - 16, z - 16);\n      if (borda \u003c 0) continue;\n\n      const topo = 16 + ctx.octaveBaseNoise(x, z, 0.4, 3) * 4;\n      const fundo = topo - borda * 0.9;\n      for (let y = Math.floor(fundo); y \u003c= topo; y++) {\n        const id = y > topo - 1 ? BLOCKS.grass\n          : y > topo - 3 ? BLOCKS.dirt\n          : BLOCKS.stone;\n        ctx.setBlock(x, y, z, id);\n      }\n    }\n  }\n\n  // Uma árvore.\n  for (let y = 16; y \u003c 24; y++) ctx.setBlock(16, y, 16, BLOCKS.wood);\n  for (let x = 12; x \u003c= 20; x++)\n    for (let y = 22; y \u003c= 28; y++)\n      for (let z = 12; z \u003c= 20; z++)\n        if (Math.hypot(x - 16, y - 25, z - 16) \u003c 4)\n          ctx.setBlock(x, y, z, BLOCKS.leaves);\n});\n\ncena.add(ilha);","en":"const SIDE = 32;\nconst scene = view3D({ distance: 46 });\n\nconst island = voxelObject(SIDE, (ctx) => {\n  for (let x = 0; x \u003c SIDE; x++) {\n    for (let z = 0; z \u003c SIDE; z++) {\n      const edge = 14 - Math.hypot(x - 16, z - 16);\n      if (edge \u003c 0) continue;\n\n      const top = 16 + ctx.octaveBaseNoise(x, z, 0.4, 3) * 4;\n      const bottom = top - edge * 0.9;\n      for (let y = Math.floor(bottom); y \u003c= top; y++) {\n        const id = y > top - 1 ? BLOCKS.grass\n          : y > top - 3 ? BLOCKS.dirt\n          : BLOCKS.stone;\n        ctx.setBlock(x, y, z, id);\n      }\n    }\n  }\n\n  // A tree.\n  for (let y = 16; y \u003c 24; y++) ctx.setBlock(16, y, 16, BLOCKS.wood);\n  for (let x = 12; x \u003c= 20; x++)\n    for (let y = 22; y \u003c= 28; y++)\n      for (let z = 12; z \u003c= 20; z++)\n        if (Math.hypot(x - 16, y - 25, z - 16) \u003c 4)\n          ctx.setBlock(x, y, z, BLOCKS.leaves);\n});\n\nscene.add(island);"}}</script>
 
-engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
-  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
-<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-
-engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
-<p>Esse é o lado da página. O mundo completo tem mais quatro arquivos pequenos, em <a href="/docs/getting-started/">Primeiros passos</a>.</p>
-<h2 id="por-onde-comecar">Por onde começar</h2>
-<ul><li>Para criar um mundo do zero, leia <a href="/docs/getting-started/">Primeiros passos</a> e depois <a href="/docs/architecture/">Arquitetura</a>.</li><li>Para mostrar dados reais, como lidar, tomografia ou relevo, vá para <a href="/docs/practical/">Aplicações práticas</a>.</li><li>Para buscar voxels da rede enquanto o usuário navega, vá para <a href="/docs/async-loading/">Carregamento assíncrono</a>.</li><li>Para simular água, dentro ou fora de um jogo, vá para <a href="/docs/fluid-simulation/">Simulação de fluidos</a>.</li><li>Para saber se a engine serve ao seu caso, confira os <a href="/docs/limits/">Limites atuais</a>.</li></ul></article>
-<article data-lang="en" class="manual" lang="en" hidden><p>A voxel engine for the browser, in TypeScript and Three.js. It handles the chunked world, background generation, rendering, collision, fluids and real-time editing. Your application decides what each voxel means: a block in a game, a point measured by a drone or a cell of water.</p>
-<figure class="code"><figcaption>main.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">VoxelEngine</span><span class="tok-pun">,</span> type <span class="tok-cls">EngineStats</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine'</span><span class="tok-pun">;</span>
-
-<span class="tok-kw">const</span> canvas <span class="tok-pun">=</span> document<span class="tok-pun">.</span><span class="tok-fn">querySelector</span><span class="tok-pun">(</span><span class="tok-str">'canvas'</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
-<span class="tok-kw">const</span> worker <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./engine.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-<span class="tok-kw">const</span> engine <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-fn">VoxelEngine</span><span class="tok-pun">(</span><span class="tok-pun">{</span> canvas<span class="tok-pun">,</span> worker <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-
-engine<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">EngineStats</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'stats'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> fps<span class="tok-pun">,</span> loadedChunks <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
-  document<span class="tok-pun">.</span>title <span class="tok-pun">=</span> <span class="tok-str">`${Math.round(fps)} FPS, ${loadedChunks} chunks`</span><span class="tok-pun">;</span>
-<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-canvas<span class="tok-pun">.</span><span class="tok-fn">addEventListener</span><span class="tok-pun">(</span><span class="tok-str">'click'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> engine<span class="tok-pun">.</span><span class="tok-fn">lockPointer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-
-engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class="tok-pun">(</span><span class="tok-pun">{</span> flight<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre></figure>
-<p>That is the page side. The complete world takes four more small files, shown in <a href="/docs/getting-started/">Getting started</a>.</p>
-<h2 id="en-where-to-start">Where to start</h2>
-<ul><li>To create a world from scratch, read <a href="/docs/getting-started/">Getting started</a> and then <a href="/docs/architecture/">Architecture</a>.</li><li>To show real data such as lidar, tomography or terrain, go to <a href="/docs/practical/">Practical applications</a>.</li><li>To fetch voxels from the network while the user moves around, go to <a href="/docs/async-loading/">Asynchronous loading</a>.</li><li>To simulate water, inside or outside a game, go to <a href="/docs/fluid-simulation/">Fluid simulation</a>.</li><li>To find out whether the engine fits your case, check the <a href="/docs/limits/">Current limits</a>.</li></ul></article>
-      
-      <section class="mt-10">
-        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Fundamentos</span><span data-lang="en" class="" hidden>Fundamentals</span></h2>
-        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/getting-started/"><span data-lang="pt" class="">Primeiros passos</span><span data-lang="en" class="" hidden>Getting started</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Um mundo voxel completo em cinco arquivos pequenos.</span><span data-lang="en" class="" hidden>A complete voxel world in five small files.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/architecture/"><span data-lang="pt" class="">Arquitetura</span><span data-lang="en" class="" hidden>Architecture</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O que roda em cada thread, e as regras que decorrem disso.</span><span data-lang="en" class="" hidden>What runs on each thread, and the rules that follow from it.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/core/"><span data-lang="pt" class="">A página: VoxelEngine</span><span data-lang="en" class="" hidden>The page: VoxelEngine</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Canvas, entrada, eventos e mensagens na thread principal.</span><span data-lang="en" class="" hidden>Canvas, input, events and messages on the main thread.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/runtime/"><span data-lang="pt" class="">Engine worker e plugins</span><span data-lang="en" class="" hidden>Engine worker and plugins</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Onde a simulação roda, e onde o código da sua aplicação entra.</span><span data-lang="en" class="" hidden>Where the simulation runs, and where your application code goes.</span></p>
-          </li>
+    <article>
+      <section>
+        <h2 id="para-que-serve"><span data-lang="pt">Para que serve</span><span data-lang="en" lang="en" hidden>What it is for</span></h2>
+        <ul class="list">
+          <li><span data-lang="pt"><strong>Jogos</strong> com terreno que se constrói e se quebra.</span><span data-lang="en" lang="en" hidden><strong>Games</strong> with terrain you can build and break.</span></li>
+          <li><span data-lang="pt"><strong>Dados reais</strong> em 3D: uma nuvem de pontos de <a href="/docs/lidar/">lidar</a>, uma <a href="/docs/tomography/">tomografia</a>, o <a href="/docs/real-places/">relevo</a> de uma região.</span><span data-lang="en" lang="en" hidden><strong>Real data</strong> in 3D: a <a href="/docs/lidar/">lidar</a> point cloud, a <a href="/docs/tomography/">CT scan</a>, the <a href="/docs/real-places/">terrain</a> of a region.</span></li>
+          <li><span data-lang="pt"><strong>Simulações</strong>: água, lava e outros <a href="/docs/choose-fluid/">fluidos</a> célula por célula.</span><span data-lang="en" lang="en" hidden><strong>Simulations</strong>: water, lava and other <a href="/docs/choose-fluid/">fluids</a> cell by cell.</span></li>
+          <li><span data-lang="pt"><strong>Painéis vivos</strong>, como um <a href="/docs/digital-twin/">gêmeo digital</a> que muda de cor com os sensores.</span><span data-lang="en" lang="en" hidden><strong>Live panels</strong>, such as a <a href="/docs/digital-twin/">digital twin</a> that changes colour with its sensors.</span></li>
         </ul>
       </section>
-      <section class="mt-10">
-        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Mundo de voxels</span><span data-lang="en" class="" hidden>Voxel world</span></h2>
-        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/blocks/"><span data-lang="pt" class="">Blocos</span><span data-lang="en" class="" hidden>Blocks</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O tipo de cada voxel: cor, colisão, luz, atrito e comportamento.</span><span data-lang="en" class="" hidden>The type of each voxel: colour, collision, light, friction and behaviour.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/chunk-worker/"><span data-lang="pt" class="">Chunks e opções do mundo</span><span data-lang="en" class="" hidden>Chunks and world options</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Escala, alcance e memória: como dimensionar um mundo.</span><span data-lang="en" class="" hidden>Scale, range and memory: how to size a world.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/procedural-generation/"><span data-lang="pt" class="">Geração procedural</span><span data-lang="en" class="" hidden>Procedural generation</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">De um relevo pronto por camadas até uma função por voxel.</span><span data-lang="en" class="" hidden>From layered terrain to one function per voxel.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/async-loading/"><span data-lang="pt" class="">Carregamento assíncrono</span><span data-lang="en" class="" hidden>Asynchronous loading</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Voxels que vêm da rede, de um arquivo ou de um sensor, sem travar a tela.</span><span data-lang="en" class="" hidden>Voxels that come from the network, a file or a sensor, without freezing the screen.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/editing/"><span data-lang="pt" class="">Leitura e edição</span><span data-lang="en" class="" hidden>Reading and editing</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Consultar, escavar, pintar e escrever voxels em lote.</span><span data-lang="en" class="" hidden>Query, dig, paint and write voxels in bulk.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/dimensions/"><span data-lang="pt" class="">Dimensões</span><span data-lang="en" class="" hidden>Dimensions</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Gerador, gravidade, céu e luz reunidos em um ambiente.</span><span data-lang="en" class="" hidden>Generator, gravity, sky and light bundled into one environment.</span></p>
-          </li>
+      <section>
+        <h2 id="por-onde-comecar"><span data-lang="pt">Por onde começar</span><span data-lang="en" lang="en" hidden>Where to start</span></h2>
+        <ol class="list">
+          <li><span data-lang="pt">Copie os cinco arquivos de <a href="/docs/first-world/">Primeiro mundo</a> e veja algo na tela.</span><span data-lang="en" lang="en" hidden>Copy the five files in <a href="/docs/first-world/">First world</a> and see something on screen.</span></li>
+          <li><span data-lang="pt">Leia <a href="/docs/how-it-works/">Como a engine funciona</a>, para saber o que vai em cada arquivo.</span><span data-lang="en" lang="en" hidden>Read <a href="/docs/how-it-works/">How the engine works</a>, to know what goes in each file.</span></li>
+          <li><span data-lang="pt">Confira os <a href="/docs/current-limits/">Limites atuais</a> antes de levar um projeto adiante.</span><span data-lang="en" lang="en" hidden>Check the <a href="/docs/current-limits/">Current limits</a> before taking a project further.</span></li>
+        </ol>
+      </section>
+      <section>
+        <h2 id="como-ler-esta-documentacao"><span data-lang="pt">Como ler esta documentação</span><span data-lang="en" lang="en" hidden>How to read this documentation</span></h2>
+        <ul class="list">
+          <li><span data-lang="pt">Cada página trata de um módulo. O resultado fica à esquerda e o código, à direita. Mude o código e ele roda de novo.</span><span data-lang="en" lang="en" hidden>Each page covers one module. The result is on the left and the code on the right. Change the code and it runs again.</span></li>
+          <li><span data-lang="pt">Os exemplos já recebem os módulos prontos, e por isso não têm <code>import</code>. A linha de importação aparece logo abaixo.</span><span data-lang="en" lang="en" hidden>The examples receive the modules ready to use, so they have no <code>import</code>. The import line appears right below.</span></li>
+          <li><span data-lang="pt"><code>BLOCKS</code>, <code>view3D</code>, <code>voxelObject</code>, <code>voxelScene</code>, <code>buttons</code>, <code>slider</code>, <code>hud</code> e <code>print</code> existem só nestas páginas, para encurtar o exemplo.</span><span data-lang="en" lang="en" hidden><code>BLOCKS</code>, <code>view3D</code>, <code>voxelObject</code>, <code>voxelScene</code>, <code>buttons</code>, <code>slider</code>, <code>hud</code> and <code>print</code> exist only on these pages, to keep the example short.</span></li>
         </ul>
       </section>
-      <section class="mt-10">
-        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Imagem e simulação</span><span data-lang="en" class="" hidden>Rendering and simulation</span></h2>
-        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/rendering/"><span data-lang="pt" class="">Renderização</span><span data-lang="en" class="" hidden>Rendering</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Malha ou raymarch, sombras, efeitos e passes próprios.</span><span data-lang="en" class="" hidden>Mesh or raymarch, shadows, effects and custom passes.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/physics/"><span data-lang="pt" class="">Física, jogador e entidades</span><span data-lang="en" class="" hidden>Physics, player and entities</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Colisão com a grade, câmera em primeira pessoa e corpos móveis.</span><span data-lang="en" class="" hidden>Grid collision, first-person camera and moving bodies.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/fluids/"><span data-lang="pt" class="">Fluidos</span><span data-lang="en" class="" hidden>Fluids</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Os três simuladores da engine e quando usar cada um.</span><span data-lang="en" class="" hidden>The three simulators in the engine and when to use each.</span></p>
-          </li>
-        </ul>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/first-world/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a><a href="/docs/how-it-works/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a><a href="/docs/glossary/"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></a><a href="/docs/repository-examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></p>
       </section>
-      <section class="mt-10">
-        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Aplicações</span><span data-lang="en" class="" hidden>Applications</span></h2>
-        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/practical/"><span data-lang="pt" class="">Aplicações práticas</span><span data-lang="en" class="" hidden>Practical applications</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Lidar de drone, tomografia, relevo real e gêmeos digitais.</span><span data-lang="en" class="" hidden>Drone lidar, tomography, real terrain and digital twins.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/fluid-simulation/"><span data-lang="pt" class="">Simulação de fluidos</span><span data-lang="en" class="" hidden>Fluid simulation</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">A água fora do jogo: um vale, uma barragem e medidas que fecham.</span><span data-lang="en" class="" hidden>Water outside a game: a valley, a dam and measurements that add up.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/examples/"><span data-lang="pt" class="">Exemplos do repositório</span><span data-lang="en" class="" hidden>Repository examples</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Cinco aplicações para abrir, ler e copiar.</span><span data-lang="en" class="" hidden>Five applications to open, read and copy from.</span></p>
-          </li>
-        </ul>
-      </section>
-      <section class="mt-10">
-        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Operação</span><span data-lang="en" class="" hidden>Operation</span></h2>
-        <ul class="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-4">
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/commands/"><span data-lang="pt" class="">Comandos</span><span data-lang="en" class="" hidden>Commands</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Todos os comandos que já vêm na engine, e como criar os seus.</span><span data-lang="en" class="" hidden>Every command built into the engine, and how to add yours.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/performance/"><span data-lang="pt" class="">Desempenho</span><span data-lang="en" class="" hidden>Performance</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O que medir, o que custa caro e o que ajustar primeiro.</span><span data-lang="en" class="" hidden>What to measure, what is expensive and what to tune first.</span></p>
-          </li>
-          <li>
-            <a class="text-emerald-700 font-semibold hover:text-emerald-800" href="/docs/limits/"><span data-lang="pt" class="">Limites atuais</span><span data-lang="en" class="" hidden>Current limits</span></a>
-            <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">O que a engine ainda não faz, para decidir antes de começar.</span><span data-lang="en" class="" hidden>What the engine does not do yet, so you can decide before starting.</span></p>
-          </li>
-        </ul>
-      </section>
-      <section class="mt-10">
-        <h2 class="text-lg font-bold text-slate-900 mb-3"><span data-lang="pt" class="">Referência de API</span><span data-lang="en" class="" hidden>API reference</span></h2>
-        <p class="text-sm text-slate-600 leading-relaxed"><span data-lang="pt" class="">Assinaturas exatas de 38 módulos, cada um com um exemplo que roda na página. <a class="text-emerald-700 font-semibold" href="/docs/api/">Abrir a referência</a></span><span data-lang="en" class="" hidden>Exact signatures for 38 modules, each with an example that runs on the page. <a class="text-emerald-700 font-semibold" href="/docs/api/">Open the reference</a></span></p>
-      </section>
-    </main>
-  </div>
-
-  <script>
-    document.getElementById('mobile-menu-btn')?.addEventListener('click', () => {
-      document.getElementById('docs-sidebar')?.classList.toggle('-translate-x-full');
-    });
-  </script>
+      <nav class="pager">
+        <span></span>
+        <a rel="next" href="/docs/first-world/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
   <script type="module" src="/docs/src/lang-switcher.js"></script>
 </body>
 </html>

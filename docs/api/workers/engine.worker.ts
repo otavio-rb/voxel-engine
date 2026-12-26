@@ -9,6 +9,7 @@
  * Ele também instala um plugin-ponte: o código de plugin que o leitor escreve na página
  * chega por mensagem e é avaliado AQUI DENTRO, com o `EngineContext` real em mãos.
  */
+import * as THREE from 'three';
 import { runEngineWorker, type EngineContext, type EnginePlugin } from '../../../engine/runtime/EngineRuntime';
 import { registerDocsContent } from '../content';
 import { DOCS_BLOCKS } from '../content';
@@ -19,6 +20,7 @@ interface BootPayload {
   hotbar?: number[];
   targetTps?: number;
   playerScale?: number;
+  player?: false;
 }
 
 let booted = false;
@@ -52,15 +54,21 @@ const docsBridge: EnginePlugin = {
 
       try {
         // eslint-disable-next-line no-new-func
-        const fn = new Function('ctx', 'on', 'print', 'BLOCKS', `"use strict";\n${data.code}`);
-        fn(ctx, on, log, DOCS_BLOCKS);
-        ctx.emitToMain('docs:ready', 'plugin aplicado');
+        const fn = new Function('ctx', 'on', 'print', 'BLOCKS', 'THREE', `"use strict";\n${data.code}`);
+        fn(ctx, on, log, DOCS_BLOCKS, THREE);
+        ctx.emitToMain('docs:ready', '');
       } catch (err) {
         ctx.emitToMain('docs:error', String((err as Error)?.stack ?? err));
       }
     });
 
-    ctx.emitToMain('docs:ready', 'ponte pronta');
+    // Sem os efeitos de tela, o material do terreno continua ligado: ele da volume aos blocos.
+    ctx.world.setTime('1');
+    ctx.on('shaders', (enabled) => {
+      if (!enabled) ctx.world.toggleShaders(true);
+    });
+
+    ctx.emitToMain('docs:ready', '');
   }
 };
 
@@ -79,10 +87,13 @@ self.onmessage = (e: MessageEvent) => {
     createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
     plugins: [docsBridge],
     world: {
-      chunkSize: 32,
-      renderDistance: 6,
-      verticalRenderDistance: 4,
-      initialDimension: 'docs-overworld',
+      chunkSize: 16,
+      renderDistance: 4,
+      verticalRenderDistance: 1,
+      chunkYRange: [0, 1],
+      surfacePinRange: [0, 0],
+      fluidSimulation: 'none',
+      initialDimension: 'docs-estudio',
       ...(payload.world ?? {})
     } as never,
     spawnPoint: payload.spawnPoint ?? { x: 0, y: 48, z: 0 },
@@ -95,6 +106,7 @@ self.onmessage = (e: MessageEvent) => {
       DOCS_BLOCKS.water
     ],
     targetTps: payload.targetTps ?? 60,
-    playerScale: payload.playerScale ?? 1
+    playerScale: payload.playerScale ?? 1,
+    player: payload.player
   });
 };

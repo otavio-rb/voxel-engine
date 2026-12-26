@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-bilingual="true">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Carregamento assíncrono · voxel</title>
+  <meta name="description" content="Mostrar voxels que vêm da rede, de um arquivo ou de um sensor, sem travar a página enquanto eles chegam."/>
+  <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
+  <link rel="stylesheet" href="/docs/site/page.css"/>
+</head>
+<body>
+  <aside id="menu">
+    <div class="brand">
+      <a href="/docs/"><img src="/docs/src/favicon.svg" alt="" width="34" height="34"/>voxel</a>
+      <button id="menu-toggle" type="button" aria-expanded="false" aria-controls="menu-body">Menu</button>
+      <div id="docs-lang-toggle"><button type="button" data-lang="pt">PT</button><button type="button" data-lang="en">EN</button></div>
+    </div>
+    <div id="menu-body">
+      <input id="menu-filter" type="search" placeholder="Buscar página" aria-label="Buscar no menu" data-en="Find a page"/>
+      <nav aria-label="Documentação">
+      <details>
+        <summary><svg viewBox="-10 -10 20 20" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#7be38a" stroke="#7be38a" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 5L8.66 -5L0 0L0 10z"/></svg><span data-lang="pt">Começar</span><span data-lang="en" lang="en" hidden>Start</span></summary>
+        <ul>
+          <li><a href="/docs/"><span data-lang="pt">O que é a engine</span><span data-lang="en" lang="en" hidden>What the engine is</span></a></li>
+          <li><a href="/docs/first-world/"><span data-lang="pt">Primeiro mundo</span><span data-lang="en" lang="en" hidden>First world</span></a></li>
+          <li><a href="/docs/how-it-works/"><span data-lang="pt">Como a engine funciona</span><span data-lang="en" lang="en" hidden>How the engine works</span></a></li>
+          <li><a href="/docs/units/"><span data-lang="pt">Medidas e coordenadas</span><span data-lang="en" lang="en" hidden>Units and coordinates</span></a></li>
+          <li><a href="/docs/glossary/"><span data-lang="pt">Glossário</span><span data-lang="en" lang="en" hidden>Glossary</span></a></li>
+          <li><a href="/docs/current-limits/"><span data-lang="pt">Limites atuais</span><span data-lang="en" lang="en" hidden>Current limits</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-16.34 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#776e66" stroke="#776e66" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 -10L25.98 -5L17.32 0L8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 5L8.66 -5L17.32 0L17.32 10z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 5L25.98 -5L17.32 0L17.32 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -25L17.32 -20L8.66 -15L0 -20z"/><path fill="#a2988e" stroke="#a2988e" d="M0 -10L0 -20L8.66 -15L8.66 -5z"/><path fill="#776e66" stroke="#776e66" d="M17.32 -10L17.32 -20L8.66 -15L8.66 -5z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M17.32 -20L25.98 -15L17.32 -10L8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M8.66 -5L8.66 -15L17.32 -10L17.32 0z"/><path fill="#776e66" stroke="#776e66" d="M25.98 -5L25.98 -15L17.32 -10L17.32 0z"/></svg><span data-lang="pt">A página</span><span data-lang="en" lang="en" hidden>The page</span></summary>
+        <ul>
+          <li><a href="/docs/voxel-engine/"><span>VoxelEngine</span></a></li>
+          <li><a href="/docs/events/"><span data-lang="pt">Eventos e mensagens</span><span data-lang="en" lang="en" hidden>Events and messages</span></a></li>
+          <li><a href="/docs/orbit-camera-rig/"><span>createOrbitCameraRig</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a2988e" stroke="#a2988e" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a2988e" stroke="#a2988e" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#776e66" stroke="#776e66" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#776e66" stroke="#776e66" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span>Engine worker</span></summary>
+        <ul>
+          <li><a href="/docs/run-engine-worker/"><span>runEngineWorker</span></a></li>
+          <li><a href="/docs/engine-context/"><span data-lang="pt">EngineContext e plugins</span><span data-lang="en" lang="en" hidden>EngineContext and plugins</span></a></li>
+          <li><a href="/docs/command-registry/"><span>CommandRegistry</span></a></li>
+          <li><a href="/docs/built-in-commands/"><span data-lang="pt">Comandos prontos</span><span data-lang="en" lang="en" hidden>Built-in commands</span></a></li>
+          <li><a href="/docs/game-loop/"><span>GameLoop</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#e56f56" stroke="#e56f56" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#b84f3a" stroke="#b84f3a" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#fff1a8" stroke="#fff1a8" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#f5cb52" stroke="#f5cb52" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#cf9c2c" stroke="#cf9c2c" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/></svg><span data-lang="pt">Blocos</span><span data-lang="en" lang="en" hidden>Blocks</span></summary>
+        <ul>
+          <li><a href="/docs/block-registry/"><span>blockRegistry</span></a></li>
+          <li><a href="/docs/block-surface/"><span data-lang="pt">Cor, superfície e luz</span><span data-lang="en" lang="en" hidden>Colour, surface and light</span></a></li>
+          <li><a href="/docs/custom-shapes/"><span data-lang="pt">Formas próprias</span><span data-lang="en" lang="en" hidden>Custom shapes</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a06c40" stroke="#a06c40" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/></svg><span data-lang="pt">Chunks e geração</span><span data-lang="en" lang="en" hidden>Chunks and generation</span></summary>
+        <ul>
+          <li><a href="/docs/run-chunk-worker/"><span>runChunkWorker</span></a></li>
+          <li><a href="/docs/chunk-data/"><span>ChunkData</span></a></li>
+          <li><a href="/docs/chunk-geometry/"><span>ChunkGeometry</span></a></li>
+          <li><a href="/docs/choose-generator/"><span data-lang="pt">Escolher um gerador</span><span data-lang="en" lang="en" hidden>Choosing a generator</span></a></li>
+          <li><a href="/docs/world-generator/"><span>WorldGenerator</span></a></li>
+          <li><a href="/docs/create-world/"><span>createWorld</span></a></li>
+          <li><a href="/docs/terrain-layers/"><span data-lang="pt">Camadas de relevo</span><span data-lang="en" lang="en" hidden>Terrain layers</span></a></li>
+          <li><a href="/docs/regions/"><span data-lang="pt">Regiões</span><span data-lang="en" lang="en" hidden>Regions</span></a></li>
+          <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
+          <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
+          <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
+          <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
+        </ul>
+      </details>
+      <details open>
+        <summary><svg viewBox="-25.98 -20.98 51.96 51.96" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 5L17.32 10L8.66 15L0 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 20L0 10L8.66 15L8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 20L17.32 10L8.66 15L8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 5L0 10L-8.66 15L-17.32 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 20L-17.32 10L-8.66 15L-8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M0 20L0 10L-8.66 15L-8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 10L8.66 15L0 20L-8.66 15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 25L-8.66 15L0 20L0 30z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 25L8.66 15L0 20L0 30z"/></svg><span data-lang="pt">Mundo</span><span data-lang="en" lang="en" hidden>World</span></summary>
+        <ul>
+          <li><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></li>
+          <li><a href="/docs/world-options/"><span data-lang="pt">Opções do mundo</span><span data-lang="en" lang="en" hidden>World options</span></a></li>
+          <li><a href="/docs/read-and-edit/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a></li>
+          <li><a href="/docs/async-voxels/" aria-current="page"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></li>
+          <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
+          <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
+          <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-20 -30 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#ff9d85" stroke="#ff9d85" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#ffd9b8" stroke="#ffd9b8" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#eab58b" stroke="#eab58b" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#c48d64" stroke="#c48d64" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Física, jogador e entidades</span><span data-lang="en" lang="en" hidden>Physics, player and entities</span></summary>
+        <ul>
+          <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
+          <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
+          <li><a href="/docs/player/"><span>Player</span></a></li>
+          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-17.5 -20 35 35" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#3480b3" stroke="#3480b3" d="M0 10L0 0L-8.66 5L-8.66 15z"/></svg><span data-lang="pt">Fluidos</span><span data-lang="en" lang="en" hidden>Fluids</span></summary>
+        <ul>
+          <li><a href="/docs/choose-fluid/"><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a></li>
+          <li><a href="/docs/register-fluid/"><span data-lang="pt">Registrar um fluido</span><span data-lang="en" lang="en" hidden>Registering a fluid</span></a></li>
+          <li><a href="/docs/fluid-ca/"><span>FluidCellularAutomata</span></a></li>
+          <li><a href="/docs/fluid-volume/"><span>FluidVolume</span></a></li>
+          <li><a href="/docs/run-fluid-worker/"><span>runFluidWorker</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-8.66 -12.32 34.64 34.64" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#ff9d85" stroke="#ff9d85" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#e56f56" stroke="#e56f56" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#b84f3a" stroke="#b84f3a" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#54bd66" stroke="#54bd66" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#3a934b" stroke="#3a934b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#4fa9de" stroke="#4fa9de" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#3480b3" stroke="#3480b3" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/></svg><span data-lang="pt">Imagem</span><span data-lang="en" lang="en" hidden>Rendering</span></summary>
+        <ul>
+          <li><a href="/docs/mesh-or-raymarch/"><span data-lang="pt">Malha ou raymarch</span><span data-lang="en" lang="en" hidden>Mesh or raymarch</span></a></li>
+          <li><a href="/docs/shader-pipeline/"><span>ShaderPipeline</span></a></li>
+          <li><a href="/docs/ssao-pass/"><span>SsaoPass</span></a></li>
+          <li><a href="/docs/volumetric-pass/"><span>VolumetricPass</span></a></li>
+          <li><a href="/docs/bloom-pass/"><span>BloomPass</span></a></li>
+          <li><a href="/docs/cinematic-pass/"><span>CinematicPass</span></a></li>
+          <li><a href="/docs/fxaa-pass/"><span>FxaaPass</span></a></li>
+          <li><a href="/docs/shadow-map/"><span>ShadowMap</span></a></li>
+          <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
+          <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
+          <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-33.66 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#70482b" stroke="#70482b" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/></svg><span data-lang="pt">Desempenho</span><span data-lang="en" lang="en" hidden>Performance</span></summary>
+        <ul>
+          <li><a href="/docs/measure/"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></a></li>
+          <li><a href="/docs/tune/"><span data-lang="pt">Ajustar</span><span data-lang="en" lang="en" hidden>Tuning</span></a></li>
+        </ul>
+      </details>
+      <details>
+        <summary><svg viewBox="-25 -30 50 50" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#d3cbc2" stroke="#d3cbc2" d="M0 -30L8.66 -25L0 -20L-8.66 -25z"/><path fill="#a2988e" stroke="#a2988e" d="M-8.66 -15L-8.66 -25L0 -20L0 -10z"/><path fill="#776e66" stroke="#776e66" d="M8.66 -15L8.66 -25L0 -20L0 -10z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/></svg><span data-lang="pt">Aplicações</span><span data-lang="en" lang="en" hidden>Applications</span></summary>
+        <ul>
+          <li><a href="/docs/lidar/"><span>Lidar</span></a></li>
+          <li><a href="/docs/tomography/"><span data-lang="pt">Tomografia</span><span data-lang="en" lang="en" hidden>Tomography</span></a></li>
+          <li><a href="/docs/real-places/"><span>Avenida Paulista</span></a></li>
+          <li><a href="/docs/digital-twin/"><span data-lang="pt">Gêmeo digital</span><span data-lang="en" lang="en" hidden>Digital twin</span></a></li>
+          <li><a href="/docs/fluid-lab/"><span data-lang="pt">Simulação de fluidos</span><span data-lang="en" lang="en" hidden>Fluid simulation</span></a></li>
+          <li><a href="/docs/repository-examples/"><span data-lang="pt">Exemplos do repositório</span><span data-lang="en" lang="en" hidden>Repository examples</span></a></li>
+        </ul>
+      </details>
+      </nav>
+      <p id="menu-empty" hidden><span data-lang="pt">Nada com esse nome.</span><span data-lang="en" lang="en" hidden>Nothing by that name.</span></p>
+    </div>
+  </aside>
+  <main>
+    <header class="intro">
+      <svg viewBox="-25.98 -20.98 51.96 51.96" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#7e5232" stroke="#7e5232" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M17.32 0L25.98 5L17.32 10L8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M8.66 15L8.66 5L17.32 10L17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M25.98 15L25.98 5L17.32 10L17.32 20z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M-17.32 0L-8.66 5L-17.32 10L-25.98 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-25.98 15L-25.98 5L-17.32 10L-17.32 20z"/><path fill="#7e5232" stroke="#7e5232" d="M-8.66 15L-8.66 5L-17.32 10L-17.32 20z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M8.66 5L17.32 10L8.66 15L0 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M0 20L0 10L8.66 15L8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M17.32 20L17.32 10L8.66 15L8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M-8.66 5L0 10L-8.66 15L-17.32 10z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-17.32 20L-17.32 10L-8.66 15L-8.66 25z"/><path fill="#3480b3" stroke="#3480b3" d="M0 20L0 10L-8.66 15L-8.66 25z"/><path fill="#8fd8ff" stroke="#8fd8ff" d="M0 10L8.66 15L0 20L-8.66 15z"/><path fill="#4fa9de" stroke="#4fa9de" d="M-8.66 25L-8.66 15L0 20L0 30z"/><path fill="#3480b3" stroke="#3480b3" d="M8.66 25L8.66 15L0 20L0 30z"/></svg>
+      <div>
+        <h1><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></h1>
+        <p data-lang="pt">Mostrar voxels que vêm da rede, de um arquivo ou de um sensor, sem travar a página enquanto eles chegam.</p><p data-lang="en" lang="en" hidden>Show voxels that come from the network, a file or a sensor, without freezing the page while they arrive.</p>
+      </div>
+    </header>
+
+    <section id="demo" aria-label="Demonstração">
+      <div class="bar">
+        <p data-lang="pt">Cada pedaço demora um tempo diferente, como em um servidor. O número de pedidos ao mesmo tempo é limitado.</p><p data-lang="en" lang="en" hidden>Each piece takes a different time, as on a server. The number of requests at the same time is limited.</p>
+        <span class="pg-status idle" role="status"></span>
+        <span class="pg-edited hidden"><span data-lang="pt">editado</span><span data-lang="en" lang="en" hidden>edited</span></span>
+        <button class="pg-copy" type="button"><span data-lang="pt">Copiar</span><span data-lang="en" lang="en" hidden>Copy</span></button>
+        <button class="pg-reset" type="button"><span data-lang="pt">Restaurar</span><span data-lang="en" lang="en" hidden>Reset</span></button>
+        <button class="pg-stop hidden" type="button"><span data-lang="pt">Parar</span><span data-lang="en" lang="en" hidden>Stop</span></button>
+        <button class="pg-run" type="button" title="Ctrl + Enter"><span data-lang="pt">Executar</span><span data-lang="en" lang="en" hidden>Run</span></button>
+      </div>
+      <div class="split">
+        <div class="result">
+          <div class="pg-stage hidden"><canvas class="pg-canvas"></canvas><div class="pg-hud"></div></div>
+          <div class="pg-output" tabindex="0" aria-label="Saída"></div>
+        </div>
+        <div class="code"><div class="scroll">
+          <pre class="pg-highlight" aria-hidden="true"></pre>
+          <textarea class="pg-editor" spellcheck="false" autocapitalize="off" autocomplete="off" wrap="off" aria-label="Código editável"></textarea>
+        </div></div>
+      </div>
+    </section>
+    <script id="demo-data" type="application/json">{"id":"async-voxels","code":{"pt":"const lado = 48, pedaco = 8;\nconst cena = voxelScene({ size: lado, fill: () => {}, sky: false, target: [24, 4, 24], distance: 74 });\n\n// Finge um servidor: devolve as alturas de um pedaço depois de um tempo.\nconst baixar = async (px, pz) => {\n  await sleep(150 + Math.random() * 900);\n  return (x, z) => 5 + Math.sin((px + x) * 0.19) * 2.4 + Math.cos((pz + z) * 0.23) * 2.4;\n};\n\nconst fila = [];\nfor (let x = 0; x \u003c lado; x += pedaco) for (let z = 0; z \u003c lado; z += pedaco) fila.push([x, z]);\nconst total = fila.length;\nlet prontos = 0;\n\nconst buscar = async () => {\n  while (fila.length > 0) {\n    const [px, pz] = fila.shift();\n    const alturaEm = await baixar(px, pz);  // a cena continua livre aqui\n\n    for (let x = 0; x \u003c pedaco; x++)\n      for (let z = 0; z \u003c pedaco; z++) {\n        const topo = Math.round(alturaEm(x, z));\n        for (let y = 0; y \u003c= topo; y++) cena.setBlock(px + x, y, pz + z, topo \u003c 5 ? BLOCKS.sand : BLOCKS.grass);\n      }\n    hud(++prontos + ' / ' + total);\n  }\n};\n\nconst pedidosJuntos = 4;\nfor (let i = 0; i \u003c pedidosJuntos; i++) buscar();","en":"const side = 48, piece = 8;\nconst scene = voxelScene({ size: side, fill: () => {}, sky: false, target: [24, 4, 24], distance: 74 });\n\n// Pretends to be a server: returns the heights of a piece after a while.\nconst download = async (px, pz) => {\n  await sleep(150 + Math.random() * 900);\n  return (x, z) => 5 + Math.sin((px + x) * 0.19) * 2.4 + Math.cos((pz + z) * 0.23) * 2.4;\n};\n\nconst queue = [];\nfor (let x = 0; x \u003c side; x += piece) for (let z = 0; z \u003c side; z += piece) queue.push([x, z]);\nconst total = queue.length;\nlet done = 0;\n\nconst work = async () => {\n  while (queue.length > 0) {\n    const [px, pz] = queue.shift();\n    const heightAt = await download(px, pz);  // the scene stays free here\n\n    for (let x = 0; x \u003c piece; x++)\n      for (let z = 0; z \u003c piece; z++) {\n        const top = Math.round(heightAt(x, z));\n        for (let y = 0; y \u003c= top; y++) scene.setBlock(px + x, y, pz + z, top \u003c 5 ? BLOCKS.sand : BLOCKS.grass);\n      }\n    hud(++done + ' / ' + total);\n  }\n};\n\nconst parallelRequests = 4;\nfor (let i = 0; i \u003c parallelRequests; i++) work();"}}</script>
+
+    <article>
+      <section>
+        <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
+        <p data-lang="pt">Quando os voxels não saem de uma fórmula. O gerador é síncrono, então os dados precisam estar na memória do chunk worker antes de <code>generate</code> rodar.</p><p data-lang="en" lang="en" hidden>When the voxels do not come from a formula. The generator is synchronous, so the data must be in the chunk worker memory before <code>generate</code> runs.</p>
+      </section>
+      <section>
+        <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
+        <p data-lang="pt">A espera acontece no chunk worker. Dados ao vivo entram pelo engine worker.</p><p data-lang="en" lang="en" hidden>Waiting happens in the chunk worker. Live data enters through the engine worker.</p>
+      </section>
+      <section>
+        <h2 id="escolher-a-forma"><span data-lang="pt">Escolher a forma</span><span data-lang="en" lang="en" hidden>Choosing the way</span></h2>
+        <div class="table" tabindex="0"><table>
+          <thead><tr><th><span data-lang="pt">Situação</span><span data-lang="en" lang="en" hidden>Situation</span></th><th><span data-lang="pt">Forma</span><span data-lang="en" lang="en" hidden>Way</span></th></tr></thead>
+          <tbody>
+            <tr><td><span data-lang="pt">Uma área grande, em pedaços</span><span data-lang="en" lang="en" hidden>A large area, in pieces</span></td><td><span data-lang="pt"><a href="/docs/async-voxels/#por-pedacos">Um pedaço por região</a></span><span data-lang="en" lang="en" hidden><a href="/docs/async-voxels/#por-pedacos">One piece per region</a></span></td></tr>
+            <tr><td><span data-lang="pt">Uma área fixa, baixada uma vez</span><span data-lang="en" lang="en" hidden>A fixed area, downloaded once</span></td><td><span data-lang="pt"><a href="/docs/async-voxels/#area-inteira">Esperar a área inteira</a></span><span data-lang="en" lang="en" hidden><a href="/docs/async-voxels/#area-inteira">Waiting for the whole area</a></span></td></tr>
+            <tr><td><span data-lang="pt">Um arquivo que a pessoa abriu</span><span data-lang="en" lang="en" hidden>A file the person opened</span></td><td><span data-lang="pt"><a href="/docs/async-voxels/#arquivo-aberto-pela-pessoa">Enviar o volume aos workers</a></span><span data-lang="en" lang="en" hidden><a href="/docs/async-voxels/#arquivo-aberto-pela-pessoa">Sending the volume to the workers</a></span></td></tr>
+            <tr><td><span data-lang="pt">Dados que chegam o tempo todo</span><span data-lang="en" lang="en" hidden>Data that arrives all the time</span></td><td><span data-lang="pt"><a href="/docs/async-voxels/#dados-ao-vivo">Escrever nos chunks carregados</a></span><span data-lang="en" lang="en" hidden><a href="/docs/async-voxels/#dados-ao-vivo">Writing to loaded chunks</a></span></td></tr></tbody>
+        </table></div>
+      </section>
+      <section>
+        <h2 id="por-pedacos"><span data-lang="pt">Por pedaços</span><span data-lang="en" lang="en" hidden>In pieces</span></h2>
+        <p data-lang="pt">Cada chunk espera só o pedaço de que precisa. A câmera anda, a engine pede chunks novos, e os pedaços chegam pela rede.</p><p data-lang="en" lang="en" hidden>Each chunk waits only for the piece it needs. The camera moves, the engine requests new chunks, and the pieces arrive over the network.</p>
+        <ul class="list">
+          <li><span data-lang="pt"><strong>Responda sempre.</strong> O worker só recebe outro pedido depois de devolver o atual. Por isso, um erro de rede vira <code>null</code>, e o chunk sai vazio.</span><span data-lang="en" lang="en" hidden><strong>Always answer.</strong> The worker only gets another request after returning the current one. So a network error becomes <code>null</code>, and the chunk comes out empty.</span></li>
+          <li><span data-lang="pt"><strong>Guarde a promessa.</strong> Vários chunks pedem o mesmo pedaço, e assim ele é baixado uma vez por worker.</span><span data-lang="en" lang="en" hidden><strong>Keep the promise.</strong> Several chunks ask for the same piece, and this way it is downloaded once per worker.</span></li>
+          <li><span data-lang="pt"><strong>Não espere em reconstruções.</strong> Quando <code>existingBlocks</code> está presente, o pedido só refaz a malha de um chunk editado.</span><span data-lang="en" lang="en" hidden><strong>Do not wait on rebuilds.</strong> When <code>existingBlocks</code> is present, the request only rebuilds the mesh of an edited chunk.</span></li>
+          <li><span data-lang="pt"><strong><code>workerCount</code> limita os downloads.</strong> Cada worker espera um pedaço por vez. Aumente se a rede for o gargalo, diminua se for a memória.</span><span data-lang="en" lang="en" hidden><strong><code>workerCount</code> limits the downloads.</strong> Each worker waits for one piece at a time. Raise it if the network is the bottleneck, lower it if memory is.</span></li>
+        </ul>
+        <p class="file"><code>chunk.worker.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> runChunkWorker<span class="tok-pun">,</span> worldGeneratorRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkJobData</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> registerBlocks <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'./blocks'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> <span class="tok-cls">TILE</span> <span class="tok-pun">=</span> <span class="tok-num">256</span><span class="tok-pun">,</span> <span class="tok-cls">HEIGHT</span> <span class="tok-pun">=</span> <span class="tok-num">128</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> tiles <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Promise</span><span class="tok-pun">&lt;</span><span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> ready <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> keyOf <span class="tok-pun">=</span> <span class="tok-pun">(</span>x<span class="tok-pun">:</span> number<span class="tok-pun">,</span> z<span class="tok-pun">:</span> number<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-str">`${Math.floor(x / TILE)}_${Math.floor(z / TILE)}`</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">function</span> <span class="tok-fn">loadTile</span><span class="tok-pun">(</span>key<span class="tok-pun">:</span> string<span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-cls">Promise</span><span class="tok-pun">&lt;</span><span class="tok-cls">Uint8Array</span> <span class="tok-pun">|</span> <span class="tok-kw">null</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">let</span> tile <span class="tok-pun">=</span> tiles<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>tile<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    tile <span class="tok-pun">=</span> <span class="tok-fn">fetch</span><span class="tok-pun">(</span><span class="tok-str">`/tiles/${key}.bin`</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-fn">then</span><span class="tok-pun">(</span><span class="tok-kw">async</span> <span class="tok-pun">(</span>response<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> response<span class="tok-pun">.</span>ok <span class="tok-pun">?</span> <span class="tok-kw">new</span> <span class="tok-fn">Uint8Array</span><span class="tok-pun">(</span><span class="tok-kw">await</span> response<span class="tok-pun">.</span><span class="tok-fn">arrayBuffer</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">:</span> <span class="tok-kw">null</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-kw">catch</span><span class="tok-pun">(</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">null</span><span class="tok-pun">)</span>
+      <span class="tok-pun">.</span><span class="tok-fn">then</span><span class="tok-pun">(</span><span class="tok-pun">(</span>data<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span> ready<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> data<span class="tok-pun">)</span><span class="tok-pun">;</span> <span class="tok-kw">return</span> data<span class="tok-pun">;</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    tiles<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> tile<span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+  <span class="tok-kw">return</span> tile<span class="tok-pun">;</span>
+<span class="tok-pun">}</span>
+
+<span class="tok-fn">runChunkWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-fn">registerBlocks</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+      id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
+      <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> tile <span class="tok-pun">=</span> ready<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span><span class="tok-fn">keyOf</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>startX<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>tile<span class="tok-pun">)</span> <span class="tok-kw">return</span><span class="tok-pun">;</span>
+        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">max</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">)</span><span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">min</span><span class="tok-pun">(</span><span class="tok-cls">HEIGHT</span><span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">)</span><span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+            <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+              <span class="tok-kw">const</span> id <span class="tok-pun">=</span> tile<span class="tok-pun">[</span><span class="tok-pun">(</span>y <span class="tok-pun">*</span> <span class="tok-cls">TILE</span> <span class="tok-pun">+</span> <span class="tok-pun">(</span>z <span class="tok-pun">&amp;</span> <span class="tok-pun">(</span><span class="tok-cls">TILE</span> <span class="tok-pun">-</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">*</span> <span class="tok-cls">TILE</span> <span class="tok-pun">+</span> <span class="tok-pun">(</span>x <span class="tok-pun">&amp;</span> <span class="tok-pun">(</span><span class="tok-cls">TILE</span> <span class="tok-pun">-</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">]</span><span class="tok-pun">;</span>
+              <span class="tok-kw">if</span> <span class="tok-pun">(</span>id <span class="tok-pun">&gt;</span> <span class="tok-num">0</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">)</span><span class="tok-pun">;</span>
+            <span class="tok-pun">}</span>
+          <span class="tok-pun">}</span>
+        <span class="tok-pun">}</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">const</span> handleJob <span class="tok-pun">=</span> self<span class="tok-pun">.</span>onmessage<span class="tok-pun">!</span><span class="tok-pun">;</span>
+self<span class="tok-pun">.</span>onmessage <span class="tok-pun">=</span> <span class="tok-kw">async</span> <span class="tok-pun">(</span>event<span class="tok-pun">:</span> <span class="tok-cls">MessageEvent</span><span class="tok-pun">&lt;</span><span class="tok-cls">ChunkJobData</span><span class="tok-pun">&gt;</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+  <span class="tok-kw">const</span> <span class="tok-pun">{</span> existingBlocks<span class="tok-pun">,</span> startX<span class="tok-pun">,</span> startZ <span class="tok-pun">}</span> <span class="tok-pun">=</span> event<span class="tok-pun">.</span>data<span class="tok-pun">;</span>
+  <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>existingBlocks<span class="tok-pun">)</span> <span class="tok-kw">await</span> <span class="tok-fn">loadTile</span><span class="tok-pun">(</span><span class="tok-fn">keyOf</span><span class="tok-pun">(</span>startX<span class="tok-pun">,</span> startZ<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  handleJob<span class="tok-pun">.</span><span class="tok-fn">call</span><span class="tok-pun">(</span>self<span class="tok-pun">,</span> event<span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre>
+      </section>
+      <section>
+        <h2 id="area-inteira"><span data-lang="pt">Área inteira</span><span data-lang="en" lang="en" hidden>Whole area</span></h2>
+        <p data-lang="pt">O exemplo <code>examples/geo-voxels</code> mostra lugares reais a partir do Google Photorealistic 3D Tiles. São 300 × 300 metros, com voxels de 1 metro.</p><p data-lang="en" lang="en" hidden>The <code>examples/geo-voxels</code> example shows real places from Google Photorealistic 3D Tiles. It is 300 × 300 metres, with 1 metre voxels.</p>
+        <ol class="list">
+          <li><span data-lang="pt">O chunk worker recebe um pedido e, antes de passá-lo à engine, espera a área ficar pronta.</span><span data-lang="en" lang="en" hidden>The chunk worker gets a request and, before passing it to the engine, waits for the area to be ready.</span></li>
+          <li><span data-lang="pt">Na primeira vez, ele escolhe os arquivos com detalhe suficiente e baixa até 16 ao mesmo tempo.</span><span data-lang="en" lang="en" hidden>The first time, it picks the files with enough detail and downloads up to 16 at once.</span></li>
+          <li><span data-lang="pt">Os triângulos são marcados na grade de voxels, com a cor da foto.</span><span data-lang="en" lang="en" hidden>The triangles are marked on the voxel grid, with the colour of the photo.</span></li>
+          <li><span data-lang="pt">O volume fica guardado no IndexedDB. Na visita seguinte, ele abre sem rede.</span><span data-lang="en" lang="en" hidden>The volume is kept in IndexedDB. On the next visit, it opens without the network.</span></li>
+          <li><span data-lang="pt">A página recebe o progresso por um <code>BroadcastChannel</code> e mostra uma barra.</span><span data-lang="en" lang="en" hidden>The page receives the progress through a <code>BroadcastChannel</code> and shows a bar.</span></li>
+        </ol>
+        <p class="note" data-lang="pt">Ele baixa a área toda antes de gerar, com <code>workerCount: 1</code>, porque cada worker guardaria a sua cópia. Mais sobre ele em <a href="/docs/real-places/">Relevo e lugares reais</a>.</p><p class="note" data-lang="en" lang="en" hidden>It downloads the whole area before generating, with <code>workerCount: 1</code>, because each worker would keep its own copy. More about it in <a href="/docs/real-places/">Real terrain and places</a>.</p>
+      </section>
+      <section>
+        <h2 id="arquivo-aberto-pela-pessoa"><span data-lang="pt">Arquivo aberto pela pessoa</span><span data-lang="en" lang="en" hidden>File opened by the person</span></h2>
+        <ol class="list">
+          <li><span data-lang="pt">Em <code>createChunkWorker</code>, guarde cada worker criado em uma lista.</span><span data-lang="en" lang="en" hidden>In <code>createChunkWorker</code>, keep each worker you create in a list.</span></li>
+          <li><span data-lang="pt">Converta o arquivo e envie o volume a todos com <code>postMessage</code>.</span><span data-lang="en" lang="en" hidden>Convert the file and send the volume to all of them with <code>postMessage</code>.</span></li>
+          <li><span data-lang="pt">No chunk worker, separe essa mensagem dos pedidos da engine.</span><span data-lang="en" lang="en" hidden>In the chunk worker, tell this message apart from the engine requests.</span></li>
+          <li><span data-lang="pt">Chame <code>ctx.world.reset()</code>. As mensagens chegam em ordem, então os chunks novos já leem o volume novo.</span><span data-lang="en" lang="en" hidden>Call <code>ctx.world.reset()</code>. Messages arrive in order, so new chunks already read the new volume.</span></li>
+        </ol>
+        <p class="note" data-lang="pt">O <a href="/docs/lidar/">lidar</a> funciona assim.</p><p class="note" data-lang="en" lang="en" hidden>The <a href="/docs/lidar/">lidar</a> works this way.</p>
+      </section>
+      <section>
+        <h2 id="dados-ao-vivo"><span data-lang="pt">Dados ao vivo</span><span data-lang="en" lang="en" hidden>Live data</span></h2>
+        <p data-lang="pt">Para um sensor ou uma simulação que não para, escreva nos chunks carregados com um tempo máximo por passo.</p><p data-lang="en" lang="en" hidden>For a sensor or a simulation that never stops, write to the loaded chunks with a maximum time per step.</p>
+        <p class="file"><code>live.plugin.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> type <span class="tok-pun">{</span> <span class="tok-cls">ChunkReadyEvent</span><span class="tok-pun">,</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+
+type <span class="tok-cls">Voxel</span> <span class="tok-pun">=</span> <span class="tok-pun">[</span>x<span class="tok-pun">:</span> number<span class="tok-pun">,</span> y<span class="tok-pun">:</span> number<span class="tok-pun">,</span> z<span class="tok-pun">:</span> number<span class="tok-pun">,</span> id<span class="tok-pun">:</span> number<span class="tok-pun">]</span><span class="tok-pun">;</span>
+<span class="tok-kw">const</span> <span class="tok-cls">BUDGET_MS</span> <span class="tok-pun">=</span> <span class="tok-num">2</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> liveVoxels<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'live-voxels'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">const</span> known <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Map</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">,</span> <span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> queue<span class="tok-pun">:</span> <span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span> <span class="tok-pun">=</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> size <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span>chunkSize<span class="tok-pun">;</span>
+    <span class="tok-kw">const</span> keyOf <span class="tok-pun">=</span> <span class="tok-pun">(</span><span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">]</span><span class="tok-pun">:</span> <span class="tok-cls">Voxel</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">]</span><span class="tok-pun">.</span><span class="tok-fn">map</span><span class="tok-pun">(</span><span class="tok-pun">(</span>v<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span>v <span class="tok-pun">/</span> size<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">.</span><span class="tok-fn">join</span><span class="tok-pun">(</span><span class="tok-str">','</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>onMessage<span class="tok-pun">&lt;</span><span class="tok-cls">Voxel</span><span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'live:voxels'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span>voxels<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> voxel <span class="tok-kw">of</span> voxels<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> key <span class="tok-pun">=</span> <span class="tok-fn">keyOf</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+        known<span class="tok-pun">.</span><span class="tok-kw">set</span><span class="tok-pun">(</span>key<span class="tok-pun">,</span> <span class="tok-pun">[</span><span class="tok-pun">.</span><span class="tok-pun">.</span><span class="tok-pun">.</span><span class="tok-pun">(</span>known<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span> <span class="tok-pun">?</span><span class="tok-pun">?</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">,</span> voxel<span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        queue<span class="tok-pun">.</span><span class="tok-fn">push</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span>events<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">ChunkReadyEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'chunk:ready'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> data <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> key <span class="tok-pun">=</span> <span class="tok-fn">keyOf</span><span class="tok-pun">(</span><span class="tok-pun">[</span>data<span class="tok-pun">.</span>startX<span class="tok-pun">,</span> data<span class="tok-pun">.</span>startY<span class="tok-pun">,</span> data<span class="tok-pun">.</span>startZ<span class="tok-pun">,</span> <span class="tok-num">0</span><span class="tok-pun">]</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> voxel <span class="tok-kw">of</span> known<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span>key<span class="tok-pun">)</span> <span class="tok-pun">?</span><span class="tok-pun">?</span> <span class="tok-pun">[</span><span class="tok-pun">]</span><span class="tok-pun">)</span> queue<span class="tok-pun">.</span><span class="tok-fn">push</span><span class="tok-pun">(</span>voxel<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span><span class="tok-fn">on</span><span class="tok-pun">(</span><span class="tok-str">'fixedUpdate'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> started <span class="tok-pun">=</span> performance<span class="tok-pun">.</span><span class="tok-fn">now</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">const</span> dirty <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> borders <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">Set</span><span class="tok-pun">&lt;</span>string<span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">while</span> <span class="tok-pun">(</span>queue<span class="tok-pun">.</span>length <span class="tok-pun">&gt;</span> <span class="tok-num">0</span> <span class="tok-pun">&amp;</span><span class="tok-pun">&amp;</span> performance<span class="tok-pun">.</span><span class="tok-fn">now</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">-</span> started <span class="tok-pun">&lt;</span> <span class="tok-cls">BUDGET_MS</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">const</span> <span class="tok-pun">[</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">]</span> <span class="tok-pun">=</span> queue<span class="tok-pun">.</span><span class="tok-fn">pop</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">!</span><span class="tok-pun">;</span>
+        ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">setBlockFast</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> id<span class="tok-pun">,</span> dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+      <span class="tok-kw">if</span> <span class="tok-pun">(</span>dirty<span class="tok-pun">.</span>size <span class="tok-pun">&gt;</span> <span class="tok-num">0</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">flushDirtyChunks</span><span class="tok-pun">(</span>dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre>
+        <p class="note" data-lang="pt">O plugin guarda os voxels por chunk e os aplica de novo em <code>chunk:ready</code>. Assim eles voltam quando o chunk sai do alcance e retorna.</p><p class="note" data-lang="en" lang="en" hidden>The plugin keeps the voxels per chunk and applies them again on <code>chunk:ready</code>. This way they come back when the chunk leaves the range and returns.</p>
+      </section>
+      <section>
+        <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
+        <ul class="list">
+          <li><span data-lang="pt"><strong>Toda variável <code>VITE_</code> fica visível no navegador.</strong> Se a chave de um serviço passar por ela, restrinja a chave aos seus domínios e defina um limite de uso.</span><span data-lang="en" lang="en" hidden><strong>Every <code>VITE_</code> variable is visible in the browser.</strong> If a service key goes through one, restrict the key to your domains and set a usage limit.</span></li>
+          <li><span data-lang="pt"><strong>Em uso longo, limite o mapa de pedaços</strong>, apagando os mais antigos.</span><span data-lang="en" lang="en" hidden><strong>In long use, limit the map of pieces</strong> by deleting the oldest.</span></li>
+        </ul>
+      </section>
+      <section>
+        <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
+        <p class="related"><a href="/docs/run-chunk-worker/"><span>runChunkWorker</span></a><a href="/docs/read-and-edit/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a><a href="/docs/real-places/"><span>Avenida Paulista</span></a><a href="/docs/lidar/"><span>Lidar</span></a></p>
+        <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/runtime/ChunkRuntime.ts" target="_blank" rel="noreferrer">engine/runtime/ChunkRuntime.ts</a></p>
+      </section>
+      <nav class="pager">
+        <a rel="prev" href="/docs/read-and-edit/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a>
+        <a rel="next" href="/docs/voxel-light/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a>
+      </nav>
+    </article>
+  </main>
+  <script type="module" src="/docs/site/page.ts"></script>
+  <script type="module" src="/docs/src/lang-switcher.js"></script>
+</body>
+</html>

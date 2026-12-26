@@ -1,48 +1,21 @@
 import { defineConfig } from 'vite';
 import { fileURLToPath } from 'node:url';
-import { readdirSync, statSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 const engineEntry = (file: string) => fileURLToPath(new URL(`./engine/${file}`, import.meta.url));
 
 /**
- * As páginas da referência de API são geradas (uma por módulo, por
- * `scripts/gen-api-pages.mjs`), então entram no build por varredura em vez de
- * uma lista à mão que esqueceria o próximo módulo documentado.
- */
-const apiPages = (): Record<string, string> => {
-  const dir = fileURLToPath(new URL('./docs/api', import.meta.url));
-  const inputs: Record<string, string> = {};
-  for (const name of readdirSync(dir)) {
-    const page = join(dir, name, 'index.html');
-    if (name === 'workers') continue;
-    try {
-      if (statSync(page).isFile()) inputs[`docs_api_${name.replace(/-/g, '_')}`] = page;
-    } catch {
-      /* não é uma página de módulo */
-    }
-  }
-  return inputs;
-};
-
-/**
- * Mesma lógica para as páginas de prosa geradas por `scripts/gen-docs-pages.mjs`
- * a partir de `docs/pages/registry.ts` — uma por subdiretório de `docs/`, bilíngue
- * num único arquivo (sem espelho em `docs/en/`), então também entram por varredura.
+ * As páginas da documentação são geradas por `scripts/gen-site-pages.mjs`, então entram no build
+ * por varredura: todo `index.html` em `docs/<página>/` e em `docs/api/<endereço antigo>/`.
  */
 const docsPages = (): Record<string, string> => {
-  const dir = fileURLToPath(new URL('./docs', import.meta.url));
-  const skip = new Set(['api', 'en', 'src', 'pages']);
+  const docs = fileURLToPath(new URL('./docs', import.meta.url));
   const inputs: Record<string, string> = {};
-  for (const name of readdirSync(dir)) {
-    if (skip.has(name)) continue;
-    const full = join(dir, name);
-    try {
-      if (!statSync(full).isDirectory()) continue;
-      const page = join(full, 'index.html');
-      if (statSync(page).isFile()) inputs[`docs_${name.replace(/-/g, '_')}`] = page;
-    } catch {
-      /* não é uma página */
+  for (const folder of ['', 'api']) {
+    for (const name of ['', ...readdirSync(join(docs, folder))]) {
+      const page = join(docs, folder, name, 'index.html');
+      if (existsSync(page)) inputs[['docs', folder, name].filter(Boolean).join('_').replace(/-/g, '_')] = page;
     }
   }
   return inputs;
@@ -68,9 +41,6 @@ export default defineConfig({
         geo: fileURLToPath(new URL('./examples/geo-voxels/index.html', import.meta.url)),
         lidar: fileURLToPath(new URL('./examples/lidar/index.html', import.meta.url)),
         fluid_lab: fileURLToPath(new URL('./examples/fluid-lab/index.html', import.meta.url)),
-        docs: fileURLToPath(new URL('./docs/index.html', import.meta.url)),
-        docs_api: fileURLToPath(new URL('./docs/api/index.html', import.meta.url)),
-        ...apiPages(),
         ...docsPages(),
       },
     },

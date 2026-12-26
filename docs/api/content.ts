@@ -37,6 +37,7 @@ const PALETTE = [
     id: DOCS_BLOCKS.water,
     name: 'water',
     color: 0x2f86d8,
+    solid: false,
     fluid: true,
     flows: true,
     swimmable: true,
@@ -48,6 +49,7 @@ const PALETTE = [
     id: DOCS_BLOCKS.lava,
     name: 'lava',
     color: 0xff6a2a,
+    solid: false,
     fluid: true,
     flows: true,
     transparent: false,
@@ -162,6 +164,31 @@ class DocsPlano implements WorldGenerator {
   }
 }
 
+/** Um tabuleiro com quatro pilhas coloridas: o mundo das paginas em que o assunto nao e o terreno. */
+class DocsPiso implements WorldGenerator {
+  readonly id = 'docs-piso';
+
+  generate(ctx: ChunkContext): void {
+    if (ctx.startY > 0 || ctx.endY <= 0) return;
+    for (let x = ctx.startX; x < ctx.endX; x++) {
+      for (let z = ctx.startZ; z < ctx.endZ; z++) {
+        ctx.setBlock(x, 0, z, (Math.floor(x / 4) + Math.floor(z / 4)) % 2 === 0 ? DOCS_BLOCKS.stone : DOCS_BLOCKS.snow);
+        for (const [px, pz, altura, bloco] of PILHAS) {
+          const degrau = altura - Math.max(Math.abs(x - px), Math.abs(z - pz));
+          for (let y = 1; y <= degrau; y++) ctx.setBlock(x, y, z, bloco);
+        }
+      }
+    }
+  }
+}
+
+const PILHAS = [
+  [-7, -4, 4, DOCS_BLOCKS.grass],
+  [5, -8, 5, DOCS_BLOCKS.sand],
+  [9, 3, 3, DOCS_BLOCKS.wood],
+  [-3, -14, 6, DOCS_BLOCKS.glowstone]
+] as const;
+
 let registrado = false;
 
 /** Idempotente: pode ser chamado por qualquer thread, quantas vezes for. */
@@ -174,6 +201,29 @@ export function registerDocsContent(): void {
   worldGeneratorRegistry.register(new DocsTerrain());
   worldGeneratorRegistry.register(new DocsArcos());
   worldGeneratorRegistry.register(new DocsPlano());
+  worldGeneratorRegistry.register(new DocsPiso());
+
+  dimensionRegistry.register({
+    ...DEFAULT_DIMENSION,
+    id: 'docs-estudio',
+    name: 'Docs',
+    generatorId: 'docs-piso',
+    spawnPoint: { x: 0, y: 12, z: 18, yaw: 0, pitch: -0.45 },
+    atmosphere: {
+      ...DEFAULT_DIMENSION.atmosphere,
+      daySkyColor: 0x000000,
+      nightSkyColor: 0x000000,
+      horizonColor: 0x000000,
+      fogColor: 0x000000,
+      ambientDayColor: 0xffffff,
+      hasDayNightCycle: false,
+      hasClouds: false,
+      hasSun: true,
+      hasMoon: false,
+      starsVisible: 0,
+      ambientIntensity: 1.1
+    }
+  });
 
   dimensionRegistry.register({
     ...DEFAULT_DIMENSION,

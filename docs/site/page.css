@@ -1,0 +1,176 @@
+/*
+ * Documentacao de menu unico: menu a esquerda, resultado e codigo lado a lado, referencia embaixo.
+ * Fundo preto; o verde do logo marca so o que esta ativo, e a cor fica com os voxels.
+ */
+:root {
+  color-scheme: dark;
+  --bg: #000000;
+  --side: #000000;
+  --stage: #000000;
+  --deep: #0d0d0d;
+  --line: #2b2b2b;
+  --text: #dedede;
+  --muted: #a3a3a3;
+  --strong: #ffffff;
+  --grass: #7be38a;
+  --ink: #000000;
+  --mono: 'JetBrains Mono', Consolas, monospace;
+  --pad: clamp(18px, 3vw, 40px);
+}
+
+* { box-sizing: border-box; }
+[hidden], .hidden { display: none !important; }
+html { scrollbar-color: #4a4a4a transparent; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.65 Rubik, system-ui, sans-serif; }
+a { color: var(--grass); text-decoration: none; }
+a:hover { text-decoration: underline; }
+:focus-visible { outline: 2px solid var(--grass); outline-offset: 2px; }
+code, pre { font-family: var(--mono); font-variant-ligatures: none; }
+button { min-height: 36px; padding: 0 12px; border: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; cursor: pointer; }
+
+/* ─── Menu ─────────────────────────────────────────────────────────────── */
+#menu { position: fixed; inset: 0 auto 0 0; width: 292px; display: flex; flex-direction: column; border-right: 1px solid var(--line); background: var(--side); }
+.brand { display: flex; align-items: center; gap: 12px; padding: 18px 16px 14px; }
+.brand > a { display: flex; align-items: center; gap: 10px; margin-right: auto; color: var(--strong); font-size: 23px; font-weight: 700; line-height: 1; }
+.brand > a:hover { text-decoration: none; }
+#menu-toggle { display: none; }
+#docs-lang-toggle { display: flex; }
+#docs-lang-toggle button { min-height: 32px; padding: 0 8px; color: var(--muted); font-size: 14px; }
+html:not([lang='en']) #docs-lang-toggle [data-lang='pt'],
+html[lang='en'] #docs-lang-toggle [data-lang='en'] { color: var(--strong); font-weight: 500; }
+#menu-body { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 0 16px 32px; }
+#menu-filter {
+  position: sticky; top: 0; z-index: 1; width: 100%; height: 42px; margin-bottom: 10px; padding: 0 12px; border: 0;
+  background: var(--deep); color: var(--strong); font: inherit; font-size: 16px; box-shadow: 0 6px 0 var(--side);
+}
+#menu-filter:focus-visible { outline-offset: -2px; }
+#menu-filter::placeholder { color: var(--muted); }
+#menu summary {
+  display: flex; align-items: center; gap: 12px; min-height: 44px; margin-inline: -8px; padding: 4px 8px;
+  color: var(--strong); font-size: 16px; font-weight: 500; line-height: 1.25; list-style: none; cursor: pointer;
+}
+#menu summary::-webkit-details-marker { display: none; }
+#menu summary:hover { background: #1f1f1f; }
+#menu summary svg { flex: none; width: 30px; height: 30px; }
+#menu summary::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: 0 4px 0 auto; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg);
+}
+#menu details[open] > summary::after { transform: translateY(-2px) rotate(45deg); }
+#menu ul { margin: 0 0 10px; padding: 0 0 0 42px; list-style: none; }
+#menu li > * { display: block; margin-left: -10px; padding: 4px 10px; color: var(--text); font-size: 15px; overflow-wrap: anywhere; }
+#menu li > a:hover { background: #1f1f1f; text-decoration: none; }
+#menu li > a[aria-current] { background: var(--grass); color: var(--ink); font-weight: 500; }
+#menu-empty { color: var(--muted); font-size: 15px; }
+
+/* ─── Abertura e demonstracao ──────────────────────────────────────────── */
+main { margin-left: 292px; min-width: 0; padding-top: 1px; }
+.intro { display: flex; align-items: center; gap: clamp(16px, 2vw, 28px); padding: 26px var(--pad); }
+.intro svg { flex: none; width: 92px; height: 92px; }
+h1 { margin: 0 0 6px; color: var(--strong); font-size: 40px; font-weight: 700; line-height: 1.1; overflow-wrap: anywhere; }
+.intro p { margin: 0; max-width: 44em; font-size: 17px; line-height: 1.55; }
+
+#demo { margin-inline: var(--pad); border: 1px solid var(--line); background: var(--stage); }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 8px 8px 8px 18px; border-bottom: 1px solid var(--line); color: var(--strong); }
+.bar p { flex: 1 1 260px; margin: 0; font-size: 16px; font-weight: 500; line-height: 1.4; }
+.bar button:hover { background: #1f1f1f; }
+.pg-status, .pg-edited { color: var(--muted); font-size: 14px; padding-right: 10px; }
+.pg-status.error { color: #ff9a8a; font-weight: 500; }
+.bar .pg-run { margin-left: 4px; padding-inline: 16px; background: var(--grass); color: var(--ink); font-weight: 500; }
+.bar .pg-run:hover { background: #a0f0ab; }
+
+.split { display: grid; grid-template-columns: minmax(0, 54fr) minmax(0, 46fr); }
+.pg-canvas { display: block; width: 100%; touch-action: none; }
+.pg-hud { min-height: 34px; padding: 6px 18px; color: var(--muted); font-size: 14px; white-space: pre-line; }
+.pg-hud:empty { display: none; }
+/* Os controles que o proprio exemplo cria. */
+.pg-controls { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 10px 18px 14px; }
+.pg-controls button { background: #262626; color: var(--strong); }
+.pg-controls button:hover { background: #3a3a3a; }
+.pg-controls label { flex: 1 1 100%; display: grid; grid-template-columns: minmax(90px, 150px) 1fr 52px; align-items: center; gap: 12px; min-height: 32px; font-size: 15px; }
+.pg-controls input { width: 100%; accent-color: var(--grass); }
+.pg-controls output { color: var(--strong); font: 14px var(--mono); text-align: right; }
+.pg-output { max-height: 190px; overflow: auto; padding: 12px 18px; font: 14px/1.7 var(--mono); }
+.pg-stage.hidden ~ .pg-output { max-height: 420px; }
+.pg-output:empty { display: none; }
+.pg-line { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pg-line.error { color: #ff9a8a; }
+
+/* O codigo acompanha a altura do resultado e rola por dentro. */
+.code { position: relative; min-height: 420px; background: var(--deep); }
+.scroll { position: absolute; inset: 0; display: grid; align-content: start; overflow: auto; }
+.pg-highlight, .pg-editor {
+  grid-area: 1 / 1; min-width: 100%; margin: 0; padding: 16px 18px; border: 0;
+  font: 14px/22px var(--mono); font-variant-ligatures: none; white-space: pre; tab-size: 2;
+}
+.pg-highlight { width: max-content; pointer-events: none; }
+.pg-editor {
+  width: 100%; min-height: 100%; background: transparent; color: transparent; caret-color: var(--strong);
+  resize: none; overflow: hidden; outline-offset: -2px;
+}
+.pg-editor::selection { background: rgba(123, 227, 138, 0.3); }
+
+.tok-com { color: #8c8c8c; }
+.tok-str { color: #ffc97a; }
+.tok-num { color: #ffc97a; }
+.tok-kw { color: #8fd8ff; }
+.tok-fn, .tok-cls { color: #7be38a; }
+.tok-pun { color: #a3a3a3; }
+
+/* ─── Referencia ───────────────────────────────────────────────────────── */
+article { max-width: 1000px; padding: 12px var(--pad) 60px; }
+article h2 { margin: 44px 0 10px; color: var(--strong); font-size: 27px; font-weight: 700; line-height: 1.3; scroll-margin-top: 16px; }
+article p { margin: 0 0 10px; max-width: 46em; }
+article :not(pre, h3) > code { color: var(--strong); font-size: 0.92em; }
+.import { margin: 0; padding: 14px 18px; overflow-x: auto; background: var(--deep); font-size: 14px; line-height: 1.7; }
+.entry { display: grid; grid-template-columns: minmax(0, 320px) minmax(0, 1fr); gap: 4px 28px; padding: 12px 0; border-top: 1px solid var(--line); }
+.entry h3 { margin: 0; font-size: 15px; font-weight: 400; line-height: 1.6; overflow-wrap: anywhere; }
+.entry h3 code { color: var(--grass); font-weight: 500; }
+.entry .type { display: block; color: var(--muted); font: 13px/1.6 var(--mono); }
+.entry p { margin: 0; }
+.entry .meta, .entry .meta code { color: var(--muted); font-size: 14px; }
+.list { margin: 0 0 10px; padding-left: 22px; max-width: 46em; }
+.list li { margin-bottom: 8px; }
+article strong { color: var(--strong); font-weight: 600; }
+.note { margin-top: 14px; padding: 12px 18px; background: var(--deep); }
+.file { margin-top: 18px; }
+.file + .import { margin-top: 0; }
+.import + .import { margin-top: 12px; }
+p code, .list code { overflow-wrap: anywhere; }
+.table { margin: 6px 0 10px; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 15px; line-height: 1.55; }
+th, td { min-width: 110px; padding: 10px 20px 10px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+th { color: var(--strong); font-weight: 500; }
+.figure { margin-inline: var(--pad); padding: clamp(12px, 2vw, 28px); border: 1px solid var(--line); overflow-x: auto; }
+.figure svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.related { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.source { color: var(--muted); font-size: 15px; overflow-wrap: anywhere; }
+.pager { display: flex; justify-content: space-between; gap: 24px; margin-top: 40px; padding-top: 18px; border-top: 1px solid var(--line); }
+.pager a { display: block; font-size: 17px; }
+.pager [rel='next'] { text-align: right; }
+.pager small { display: block; color: var(--muted); font-size: 14px; }
+
+@media (max-width: 1100px) {
+  .split { grid-template-columns: minmax(0, 1fr); }
+  .code { min-height: 0; }
+  .scroll { position: static; max-height: 460px; }
+}
+
+@media (max-width: 800px) {
+  #menu { position: sticky; inset: 0 auto auto; z-index: 2; width: auto; max-height: 100dvh; }
+  #menu:not(.open) #menu-body { display: none; }
+  #menu-toggle { display: block; }
+  .brand { padding-block: 8px; }
+  #menu-toggle { background: var(--deep); color: var(--strong); }
+  main { margin-left: 0; }
+  #menu { border-right: 0; border-bottom: 1px solid var(--line); }
+  #demo { margin-inline: 0; border-inline: 0; }
+  .intro { align-items: flex-start; }
+  .intro svg { width: 56px; height: 56px; }
+  h1 { font-size: 30px; }
+  table:has(th:nth-child(3)) { min-width: 620px; }
+  button { min-height: 44px; }
+  #docs-lang-toggle button { min-height: 44px; min-width: 40px; }
+  #menu li > * { padding-block: 9px; }
+  .entry { grid-template-columns: minmax(0, 1fr); }
+  .pg-highlight, .pg-editor { font-size: 16px; line-height: 24px; }
+}

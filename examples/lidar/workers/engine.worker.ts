@@ -38,8 +38,10 @@ runEngineWorker({
     initialDimension: 'lidar',
     workerCount: 2,
     chunkSize: CHUNK,
-    renderDistance: 9,
-    verticalRenderDistance: WORLD_CHUNKS_Y,
+    // Mini voxels: um raio por pixel sai mais barato do que malhar meio milhao deles.
+    chunkRenderer: 'raymarch',
+    renderDistance: 14,
+    verticalRenderDistance: WORLD_CHUNKS_Y - 1,
     chunkYRange: [0, WORLD_CHUNKS_Y - 1],
     surfacePinRange: null,
     fluidSimulation: 'none',
