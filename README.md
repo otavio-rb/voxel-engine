@@ -179,7 +179,7 @@ Cada página trata de um módulo. As que têm demonstração mostram o resultado
 8. [Fluidos](https://voxel-engine-js.vercel.app/docs/choose-fluid/): autômato celular e simulação por volume
 9. [Imagem](https://voxel-engine-js.vercel.app/docs/mesh-or-raymarch/): malha, raymarch, sombras e efeitos
 10. [Desempenho](https://voxel-engine-js.vercel.app/docs/measure/): medir e ajustar
-11. [Aplicações](https://voxel-engine-js.vercel.app/docs/lidar/): lidar, tomografia, relevo real, gêmeo digital e [simulação de fluidos](https://voxel-engine-js.vercel.app/docs/fluid-lab/)
+11. [Aplicações](https://voxel-engine-js.vercel.app/docs/lidar/): lidar, tomografia, [Avenida Paulista](https://voxel-engine-js.vercel.app/docs/real-places/), gêmeo digital e [simulação de fluidos](https://voxel-engine-js.vercel.app/docs/fluid-lab/)
 
 ## Comandos do repositório
 

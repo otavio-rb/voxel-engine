@@ -4,93 +4,151 @@ import { code, t, table } from '../write';
 export const APPLICATIONS: ModulePage[] = [
   {
     id: 'lidar',
-    lead: t('Um drone mede milhões de pontos no terreno. Agrupados em voxels, eles viram um mapa que se percorre e se mede.', 'A drone measures millions of points on the ground. Grouped into voxels, they become a map you can explore and measure.'),
+    lead: t('Um laser mede o lugar milhões de vezes por minuto, e cada eco vira um ponto. Agrupados em mini voxels, os pontos viram um mundo em 3D.', 'A laser measures the place millions of times per minute, and each echo becomes a point. Grouped into mini voxels, the points become a 3D world.'),
     demo: {
-      hint: t('Um levantamento fictício. Mude o tamanho do voxel, troque a cor e clique para ler a altitude.', 'A fictitious survey. Change the voxel size, switch the colour and click to read the altitude.'),
+      hint: t('O Palácio de Belas-Artes de São Francisco, escaneado por avião. Veja o laser montar o lugar, e clique para medir.', 'The Palace of Fine Arts in San Francisco, scanned from a plane. Watch the laser build the place, and click to measure.'),
       code: code(`
-// «1. Os pontos: x, y, altitude e classe, em metros.|1. The points: x, y, altitude and class, in metres.»
-const CLASSES = { 2: ['«chão|ground»', 0xa58a62], 5: ['«árvore|tree»', 0x3f8f3a], 6: ['«prédio|building»', 0xc9553d] };
-const pontos = [];
-const chaoEm = (x, y) => 4 + Math.sin(x * 0.09) * 2.5 + Math.cos(y * 0.07) * 2.5;
-for (let i = 0; i < 90000; i++) {
-  const x = Math.random() * 46, y = Math.random() * 46;
-  const predio = x > 8 && x < 19 && y > 10 && y < 22;
-  const arvore = !predio && Math.hypot((x % 12) - 6, (y % 14) - 7) < 2.6 && y > 24;
-  if (predio) pontos.push([x, y, 15 + Math.random() * 0.2, 6]);
-  else if (arvore) pontos.push([x, y, chaoEm(x, y) + 3 + Math.random() * 3.5, 5]);
-  else pontos.push([x, y, chaoEm(x, y), 2]);
-}
+// «1. Um arquivo LAS de verdade. Os pontos vêm na ordem em que o laser os mediu.|1. A real LAS file. The points come in the order the laser measured them.»
+const nuvem = parseLas(await download('/geo/palace-of-fine-arts.las.gz'));
+const { count, positions, classes, intensities, angles, passes } = nuvem;
+const LADO = 0.25;  // «metros por voxel|metres per voxel»
 
-// «2. Um bloco por classe e um por faixa de altitude.|2. One block per class and one per altitude band.»
-for (const [classe, [name, color]] of Object.entries(CLASSES)) blockRegistry.register({ id: 50 + Number(classe), name, color });
-for (let i = 0; i < 12; i++) {
-  blockRegistry.register({ id: 60 + i, name: 'band ' + i, color: new THREE.Color().setHSL(0.62 - i * 0.052, 0.75, 0.52).getHex() });
-}
-
-const N = 48;
-const cena = voxelScene({ size: N, sky: false, target: [23, 5, 23], distance: 66, fill: () => {} });
-
-// «3. Agrupa: divide pelo tamanho do voxel e arredonda para baixo.|3. Group: divide by the voxel size and round down.»
-let tamanho = 1, porAltura = true;
-const agrupar = () => {
-  cena.chunk.blocks.fill(AIR);
-  let voxels = 0;
-  for (const [x, y, altitude, classe] of pontos) {
-    const vx = Math.floor(x / tamanho), vy = Math.floor(altitude / tamanho), vz = Math.floor((46 - y) / tamanho);
-    if (cena.chunk.getBlock(vx, vy, vz) === AIR) voxels++;
-    cena.chunk.setBlock(vx, vy, vz, porAltura ? 60 + Math.min(11, Math.floor(altitude / 1.5)) : 50 + classe);
+// «2. Os blocos: quatro tons por classe, do eco fraco ao forte, e uma escala de altura.|2. The blocks: four shades per class, from weak to strong echo, and a height scale.»
+const CLASSES = { 2: 0x9a9384, 5: 0x64824f, 6: 0xc4ab90, 9: 0x4a86b8 };
+Object.values(CLASSES).forEach((cor, c) => {
+  for (let tom = 0; tom < 4; tom++) {
+    const color = new THREE.Color(cor).multiplyScalar(0.6 + tom * 0.18).getHex();
+    blockRegistry.register({ id: 1 + c * 4 + tom, name: 'c' + c + tom, color });
   }
-  cena.rebuild();
-  cena.controls.target.set(23 / tamanho, 5 / tamanho, 23 / tamanho);
-  hud(pontos.length + ' «pontos|points» · ' + voxels + ' voxels');
-};
-slider('«voxel (m)|voxel (m)»', { min: 1, max: 4, value: 1, step: 0.5 }, (valor) => { tamanho = valor; agrupar(); });
-buttons({ '«Altitude ou classe|Altitude or class»': () => { porAltura = !porAltura; agrupar(); } });
+});
+for (let i = 0; i < 24; i++) {
+  blockRegistry.register({ id: 30 + i, name: 'h' + i, color: new THREE.Color().setHSL(0.66 - i * 0.028, 0.7, 0.5).getHex() });
+}
 
-// «4. O clique volta do voxel para a medida.|4. The click goes back from the voxel to the measurement.»
-const clicar = (evento) => {
-  const area = canvas.getBoundingClientRect();
+const [X, Y, Z] = [22, 168, 1.6];  // «o canto do levantamento, em metros|the corner of the survey, in metres»
+const lugar = (i) => [
+  Math.floor((positions[i * 3] - X) / LADO),       // «leste vira x|east becomes x»
+  Math.floor((positions[i * 3 + 2] - Z) / LADO) + 24,  // «altitude vira y|altitude becomes y»
+  Math.floor((Y - positions[i * 3 + 1]) / LADO)    // «norte vira -z|north becomes -z»
+];
+const tipos = Object.keys(CLASSES).map(Number);
+let porAltura = false;
+const bloco = (i) => porAltura
+  ? 30 + Math.min(23, Math.floor(positions[i * 3 + 2] / 2.2))
+  : 1 + tipos.indexOf(classes[i]) * 4 + (intensities[i] >> 14);
+
+// «3. Um mundo vazio, em volta do lugar.|3. An empty world, around the place.»
+const cena = worldSandbox({
+  center: [256, 128, 332], lookAt: [250, 80, 320], distance: 470, shaders: 'low',
+  world: {
+    chunkRenderer: 'raymarch', voxelsPerBlock: 4, chunkSize: 64,
+    renderDistance: 7, verticalRenderDistance: 4, chunkYRange: [0, 4],
+    raymarchLook: { sunShadowBlocks: 25, softSky: true }
+  },
+  generator: { id: 'vazio', generate() {} }
+});
+const { world, controls } = cena;
+controls.enablePan = false;
+controls.maxDistance = 520;
+
+// «4. Os raios do laser, no ângulo em que cada ponto foi medido.|4. The laser rays, at the angle each point was measured.»
+const RAIOS = 60;
+const lasers = new THREE.LineSegments(
+  new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(RAIOS * 6), 3)),
+  new THREE.LineBasicMaterial({ color: 0x7ee787, transparent: true, opacity: 0.35 })
+);
+lasers.frustumCulled = false;
+cena.add(lasers);
+
+// «5. A cada quadro, mais um trecho da varredura entra no mundo.|5. On every frame, another stretch of the scan enters the world.»
+// «São 149 colunas de 5 chunks. Só dá para escrever em chunk carregado.|There are 149 columns of 5 chunks. You can only write to a loaded chunk.»
+while (world.getLoadedChunkCount() < 745) {
+  hud('«preparando o mundo|preparing the world»: ' + Math.round(world.getLoadedChunkCount() / 7.45) + '%');
+  await sleep(50);
+}
+
+let feitos = 0;
+const mudaram = new Set();
+const escrever = (de, ate, apagar) => {
+  for (let i = de; i < ate; i++) world.setBlockFast(...lugar(i), apagar ? AIR : bloco(i), mudaram);
+  world.flushDirtyChunks(mudaram);
+  mudaram.clear();
+};
+cena.onFrame((ms) => {
+  lasers.visible = feitos < count;
+  if (feitos === count) return;
+  const ate = Math.min(count, feitos + Math.ceil(ms * 45));
+  escrever(feitos, ate);
+  for (let r = 0; r < RAIOS; r++) {
+    const i = feitos + Math.floor(((ate - feitos) * r) / RAIOS), [x, y, z] = lugar(i);
+    const rumo = passes[i] % 2 ? 1 : -1;  // «as passadas ímpares voam para o norte|odd passes fly north»
+    const inclina = Math.tan((angles[i] * Math.PI) / 180) * -rumo;
+    lasers.geometry.attributes.position.array.set([x, y, z, x + inclina * 400, y + 400, z], r * 6);
+  }
+  lasers.geometry.attributes.position.needsUpdate = true;
+  feitos = ate;
+  hud('«passada|pass» ' + passes[ate - 1] + ' · ' + ate.toLocaleString() + ' «voxels de|voxels of» ' + LADO * 100 + ' cm');
+});
+
+buttons({
+  '«Altura ou classe|Height or class»': () => { porAltura = !porAltura; escrever(0, feitos); },
+  '«Escanear de novo|Scan again»': () => { escrever(0, feitos, true); feitos = 0; }
+});
+
+// «6. O clique volta do voxel para a medida.|6. The click goes back from the voxel to the measurement.»
+canvas.onclick = (evento) => {
+  const area = canvas.getBoundingClientRect(), olho = cena.camera;
   const direcao = new THREE.Vector3(
     ((evento.clientX - area.left) / area.width) * 2 - 1, 1 - ((evento.clientY - area.top) / area.height) * 2, 0.5
-  ).unproject(cena.camera).sub(cena.camera.position).normalize();
-  const acerto = raycastVoxel(cena.world, cena.camera.position, direcao, 300);
-  if (acerto) hud('altitude ' + (acerto.point.y * tamanho).toFixed(1) + ' m · x ' + (acerto.point.x * tamanho).toFixed(1) + ' m');
+  ).unproject(olho).sub(olho.position).normalize();
+  const acerto = raycastVoxel(world, olho.position, direcao, 1200);
+  if (acerto) hud('altitude: ' + (Z + (acerto.point.y - 24) * LADO).toFixed(2) + ' m');
 };
-canvas.addEventListener('click', clicar);
-onStop(() => canvas.removeEventListener('click', clicar));`)
+onStop(() => { canvas.onclick = null; });`)
     },
-    when: t('Para inspecionar terrenos, obras, linhas de energia ou florestas. O exemplo completo abre um arquivo seu: [abrir o visualizador de lidar](/examples/lidar/).', 'To inspect land, construction sites, power lines or forests. The full example opens a file of yours: [open the lidar viewer](/examples/lidar/).'),
+    when: t('Para inspecionar terrenos, obras, patrimônio histórico, linhas de energia ou florestas. O visualizador completo abre um arquivo seu e deixa voar por dentro dele: [abrir o visualizador de lidar](/examples/lidar/).', 'To inspect land, construction sites, heritage buildings, power lines or forests. The full viewer opens a file of yours and lets you fly through it: [open the lidar viewer](/examples/lidar/).'),
     sections: [
       {
-        title: t('O exemplo completo', 'The full example'),
+        title: t('O que você está vendo', 'What you are looking at'),
         list: [
-          t('Abre **LAS** de 1.0 a 1.4 sem compressão, e texto **XYZ** ou **CSV** com `x y z classe`.', 'Opens uncompressed **LAS** from 1.0 to 1.4, and **XYZ** or **CSV** text with `x y z class`.'),
-          t('Sem arquivo, usa um levantamento fictício de 220 × 220 metros, com 345.819 pontos.', 'Without a file, it uses a fictitious survey of 220 × 220 metres, with 345,819 points.'),
-          t('O voxel vai de 50 cm a 5 metros. A cor mostra altitude ou classe.', 'The voxel goes from 50 cm to 5 metres. The colour shows altitude or class.'),
-          t('Um clique mostra a coordenada e a distância até o clique anterior.', 'A click shows the coordinate and the distance to the previous click.')
+          t('**Os pontos são reais.** São 590.309 pontos do levantamento público da USGS de 2023, um por mini voxel de 25 cm.', '**The points are real.** There are 590,309 points from the 2023 public USGS survey, one per 25 cm mini voxel.'),
+          t('**A ordem também.** O avião passou quatro vezes. Os voxels aparecem na sequência em que o laser os mediu, com o ângulo de cada raio, só que mais devagar.', '**So is the order.** The plane made four passes. The voxels appear in the sequence the laser measured them, with the angle of each ray, only slower.'),
+          t('**Os buracos fazem parte.** O laser vem de cima: ele quase não alcança o que está embaixo da cúpula, e a água do lago não devolve o eco.', '**The gaps are part of it.** The laser comes from above: it hardly reaches what is under the dome, and the lake water does not return the echo.'),
+          t('**A separação entre construção e árvore é nossa.** O arquivo original só marca chão e água. O resto foi separado com as plantas do OpenStreetMap e o jeito como o laser se espalha nas folhas.', '**The split between building and tree is ours.** The original file only marks ground and water. The rest was split with the OpenStreetMap footprints and the way the laser scatters in leaves.')
         ]
       },
-      table('Os arquivos dele', 'Its files', [t('Arquivo', 'File'), t('Papel', 'Role')], [
-        [t('`pointCloud.ts`'), t('Lê LAS e texto. Não conhece a engine', 'Reads LAS and text. It does not know the engine')],
+      {
+        title: t('E com um drone?', 'And with a drone?'),
+        intro: t('O arquivo é o mesmo: o drone também entrega LAS. Ele voa mais baixo, então mede mais pontos por metro e vê melhor as paredes, em uma área menor.', 'The file is the same: a drone also delivers LAS. It flies lower, so it measures more points per metre and sees walls better, over a smaller area.')
+      },
+      table('O visualizador completo', 'The full viewer', [t('Arquivo', 'File'), t('Papel', 'Role')], [
+        [t('`pointCloud.ts`'), t('Lê LAS de 1.0 a 1.4 e texto XYZ ou CSV. Não conhece a engine', 'Reads LAS from 1.0 to 1.4 and XYZ or CSV text. It does not know the engine')],
         [t('`voxelVolume.ts`'), t('Agrupa pontos em voxels e volta do voxel para a coordenada', 'Groups points into voxels and goes back from voxel to coordinate')],
         [t('`content.ts`'), t('Os blocos de cada cor e o gerador', 'The blocks of each colour and the generator')],
         [t('`plugin.ts`'), t('Recebe o arquivo, distribui o volume aos workers e trata o clique', 'Receives the file, hands the volume to the workers and handles the click')]
-      ], t('Todos em `examples/lidar`.', 'All in `examples/lidar`.')),
+      ], t('Todos em `examples/lidar`. Lá os voxels vão de 25 cm a 5 metros.', 'All in `examples/lidar`. There the voxels go from 25 cm to 5 metres.')),
       {
-        title: t('Com um levantamento real', 'With a real survey'),
+        title: t('Com um levantamento seu', 'With a survey of yours'),
         list: [
           t('**Coordenadas grandes.** UTM tem sete dígitos. Mantenha os pontos em 64 bits até subtrair a origem.', '**Large coordinates.** UTM has seven digits. Keep the points in 64 bits until you subtract the origin.'),
-          t('**Densidade.** Com um voxel menor que a distância entre os pontos, o chão fica furado. Comece com o dobro dela.', '**Density.** With a voxel smaller than the distance between points, the ground gets holes. Start with twice that distance.'),
+          t('**Densidade.** Com um voxel menor que a distância entre os pontos, o chão fica furado. Com 16 pontos por metro quadrado, 25 cm já é o limite.', '**Density.** With a voxel smaller than the distance between points, the ground gets holes. With 16 points per square metre, 25 cm is already the limit.'),
           t('**Eixos.** O levantamento usa Z para cima, e a engine usa Y. Leste vira X, altitude vira Y, e norte vira -Z.', '**Axes.** The survey uses Z up, and the engine uses Y. East becomes X, altitude becomes Y, and north becomes -Z.'),
           t('**LAZ.** O formato comprimido não é lido. Converta antes: `pdal translate entrada.laz saida.las`.', '**LAZ.** The compressed format is not read. Convert it first: `pdal translate input.laz output.las`.')
+        ]
+      },
+      {
+        title: t('Onde achar dados abertos', 'Where to find open data'),
+        list: [
+          t('[Prefeitura de São Paulo](https://registry.opendata.aws/pmsp-lidar/): a cidade inteira. É a base da página da [Avenida Paulista](real-places).', '[City of São Paulo](https://registry.opendata.aws/pmsp-lidar/): the whole city. It is the base of the [Avenida Paulista](real-places) page.'),
+          t('[USGS 3DEP](https://registry.opendata.aws/usgs-lidar/): boa parte dos Estados Unidos, em domínio público.', '[USGS 3DEP](https://registry.opendata.aws/usgs-lidar/): much of the United States, in the public domain.')
         ]
       }
     ],
     cautions: [
       t('**A medida tem a precisão do voxel.** Para um laudo, meça na nuvem original.', '**The measurement has the precision of the voxel.** For a report, measure in the original cloud.'),
-      t('**O exemplo guarda tudo na memória do navegador.** Para bilhões de pontos, corte em pedaços e use o [carregamento assíncrono](async-voxels).', '**The example keeps everything in browser memory.** For billions of points, cut it into pieces and use [asynchronous loading](async-voxels).')
+      t('**Um voxel por ponto cabe na memória até alguns milhões.** Acima disso, corte em pedaços e use o [carregamento assíncrono](async-voxels).', '**One voxel per point fits in memory up to a few million.** Beyond that, cut it into pieces and use [asynchronous loading](async-voxels).')
     ],
-    related: ['async-voxels', 'raycast-voxel', 'real-places', 'repository-examples'],
+    related: ['real-places', 'mesh-or-raymarch', 'async-voxels', 'raycast-voxel'],
     source: 'examples/lidar'
   },
   {
@@ -154,56 +212,115 @@ slider('«limite|threshold»', { min: 0, max: 800, value: 300, step: 20 }, (valo
   },
   {
     id: 'real-places',
-    lead: t('Uma grade de altitudes vira relevo, e uma cota vira água. Também dá para trazer cidades inteiras em 3D.', 'A grid of altitudes becomes terrain, and a level becomes water. You can also bring in whole cities in 3D.'),
+    lead: t('Um trecho real da avenida, com o MASP e o Parque Trianon, em voxels de 50 cm. Tudo está salvo em um arquivo de 0,7 MB: nada é buscado no Google.', 'A real stretch of the avenue, with MASP and Parque Trianon, in 50 cm voxels. Everything is saved in a 0.7 MB file: nothing is fetched from Google.'),
     demo: {
-      hint: t('Uma grade fictícia, com uma altitude por coluna. Suba o nível da água.', 'A fictitious grid, with one altitude per column. Raise the water level.'),
+      hint: t('São 400 × 400 metros. Arraste para girar, troque a vista e clique em um prédio para ver o nome e a altura.', 'It is 400 × 400 metres. Drag to rotate, switch the view and click a building to see its name and height.'),
       code: code(`
-const N = 48;
-
-// «A grade: uma altitude, em metros, por coluna. Aqui ela é inventada; a sua vem de um arquivo.|The grid: one altitude, in metres, per column. Here it is made up; yours comes from a file.»
-const metros = new Float32Array(N * N);
-for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-  const vale = Math.abs(x - 24 - Math.sin(z * 0.16) * 7);
-  const morro = 16 * Math.exp(-((x - 38) ** 2 + (z - 14) ** 2) / 70);
-  metros[z * N + x] = 2 + vale * 0.42 + morro + Math.sin(x * 0.5) * Math.cos(z * 0.45);
+// «1. O arquivo salvo: um cabeçalho em JSON e uma tabela por camada, com um número por coluna.|1. The saved file: a JSON header and one table per layer, with one number per column.»
+const arquivo = await download('/geo/paulista.voxels.gz');
+const fim = 4 + new DataView(arquivo).getUint32(0, true);
+const mapa = JSON.parse(new TextDecoder().decode(arquivo.slice(4, fim)));
+const N = mapa.size[0], dados = { N };
+let posicao = fim;
+for (const camada of mapa.layers) {
+  const [nome, tipo] = camada.split(':');
+  dados[nome] = new (tipo === 'u16' ? Uint16Array : Uint8Array)(arquivo, posicao, N * N);
+  posicao += dados[nome].byteLength;
 }
+mapa.blocks.forEach(([name, color], i) => blockRegistry.register({ id: i + 1, name, color }));
 
-const cena = voxelScene({ size: N, sky: false, target: [24, 6, 24], distance: 74, fill: () => {} });
+// «2. O gerador lê a coluna e empilha: chão, vão livre e o que está em cima.|2. The generator reads the column and stacks: ground, open span and what is above it.»
+const { world, camera, controls } = worldSandbox({
+  shaders: 'low',
+  center: [N / 2, 160, N / 2],
+  world: {
+    chunkRenderer: 'raymarch', voxelsPerBlock: 2, chunkSize: 64,
+    renderDistance: 9, verticalRenderDistance: 8, chunkYRange: [0, 8],
+    raymarchLook: { sunShadowBlocks: 60, softSky: true }
+  },
+  generator: {
+    id: 'paulista',
+    data: dados,
+    generate(ctx) {
+      const { N, ground, base, top, floor, body, roof, building } = DATA;
+      for (let z = Math.max(0, ctx.startZ); z < Math.min(N, ctx.endZ); z++)
+        for (let x = Math.max(0, ctx.startX); x < Math.min(N, ctx.endX); x++) {
+          const i = z * N + x;
+          const poe = (de, ate, id) => {
+            for (let y = Math.max(de, ctx.startY); y < Math.min(ate, ctx.endY); y++) ctx.setBlock(x, y, z, id);
+          };
+          poe(0, ground[i] - 1, 1);
+          poe(ground[i] - 1, ground[i], floor[i]);
+          if (!body[i]) continue;
+          poe(base[i], top[i] - 1, body[i]);
+          poe(top[i] - 1, top[i], roof[i]);
 
-const desenhar = (cota) => {
-  let alagadas = 0;
-  cena.chunk.blocks.fill(AIR);
-  for (let z = 0; z < N; z++) for (let x = 0; x < N; x++) {
-    const topo = Math.floor(metros[z * N + x]);
-    const cor = topo > 15 ? BLOCKS.snow : topo > 10 ? BLOCKS.stone : topo > 4 ? BLOCKS.grass : BLOCKS.sand;
-    for (let y = 0; y <= Math.max(topo, cota); y++) cena.chunk.setBlock(x, y, z, y <= topo ? cor : BLOCKS.water);
-    if (cota > topo) alagadas++;
+          // «As linhas dos andares, só na casca. São desenho: o laser não vê as janelas.|The floor lines, only on the shell. They are drawn: the laser does not see the windows.»
+          if (!building[i] || roof[i] === body[i]) continue;
+          const casca = Math.min(top[i - 1] ?? 0, top[i + 1] ?? 0, top[i - N] ?? 0, top[i + N] ?? 0);
+          for (let y = Math.max(casca, base[i]); y < top[i] - 3; y++)
+            if (y % 6 > 3) poe(y, y + 1, body[i] + 1);
+        }
+    }
   }
-  cena.rebuild();
-  hud('«área alagada|flooded area»: ' + alagadas + ' m²');
+});
+
+// «3. Vistas prontas, e o clique que devolve o nome e a altura.|3. Ready views, and the click that returns the name and the height.»
+const ver = (de, para) => { camera.position.set(...de); controls.target.set(...para); };
+const vistas = {
+  'MASP': () => ver([300, 180, 508], [388, 108, 412]),
+  '«A avenida|The avenue»': () => ver([610, 230, 700], [330, 80, 370]),
+  '«Do alto|From above»': () => ver([760, 420, 820], [390, 60, 410])
 };
-slider('«nível da água (m)|water level (m)»', { min: 0, max: 18, value: 5, step: 1 }, desenhar);`)
+buttons(vistas);
+vistas.MASP();
+controls.autoRotate = false;
+controls.maxDistance = 600;
+controls.enablePan = false;
+
+const credito = '© OpenStreetMap, «Prefeitura de São Paulo|City of São Paulo»';
+canvas.onclick = (evento) => {
+  const area = canvas.getBoundingClientRect();
+  const direcao = new THREE.Vector3(
+    ((evento.clientX - area.left) / area.width) * 2 - 1, 1 - ((evento.clientY - area.top) / area.height) * 2, 0.5
+  ).unproject(camera).sub(camera.position).normalize();
+  const acerto = raycastVoxel(world, camera.position, direcao, 2000);
+  if (!acerto) return;
+  const i = acerto.blockPos.z * N + acerto.blockPos.x;
+  const nome = mapa.names[dados.building[i]] || mapa.blocks[(dados.body[i] || dados.floor[i]) - 1][0];
+  hud(nome + ' · ' + ((dados.top[i] - dados.ground[i]) * mapa.cell).toFixed(1) + ' m · ' + credito);
+};
+onStop(() => { canvas.onclick = null; });
+hud(credito);`)
     },
-    when: t('Para mostrar um terreno conhecido, estudar uma área alagada ou visitar um lugar real.', 'To show a known terrain, study a flooded area or visit a real place.'),
+    when: t('Para mostrar um bairro, um projeto ou um lugar conhecido sem depender de um serviço de mapas a cada visita.', 'To show a neighbourhood, a project or a known place without depending on a map service on every visit.'),
     sections: [
-      { title: t('Relevo em um mundo da engine', 'Terrain in an engine world'), code: [{ label: 'elevation.ts', file: 'heightmap.ts' }], note: t('Mude `seaLevel` e chame `ctx.world.reset()` para refazer o mundo com outra cota.', 'Change `seaLevel` and call `ctx.world.reset()` to rebuild the world with another level.') },
+      table('De onde vem cada coisa', 'Where each thing comes from', [t('O que', 'What'), t('Fonte', 'Source')], [
+        [t('Altura dos prédios, árvores, carros, viaduto e relevo', 'Height of buildings, trees, cars, overpass and terrain'), t('[Lidar da Prefeitura de São Paulo](https://registry.opendata.aws/pmsp-lidar/), de 2017, com licença GPL-3.0', '[Lidar from the City of São Paulo](https://registry.opendata.aws/pmsp-lidar/), from 2017, under the GPL-3.0 licence')],
+        [t('Nomes dos prédios, ruas, faixas e ciclovia', 'Building names, streets, crossings and cycleway'), t('[OpenStreetMap](https://www.openstreetmap.org/copyright), com licença ODbL', '[OpenStreetMap](https://www.openstreetmap.org/copyright), under the ODbL licence')],
+        [t('Cores e linhas dos andares', 'Colours and floor lines'), t('Escolha nossa. O laser mede forma, não cor', 'Our choice. The laser measures shape, not colour')]
+      ]),
       {
-        title: t('Cidades: o geo-voxels', 'Cities: geo-voxels'),
-        intro: t('O exemplo `examples/geo-voxels` busca prédios e ruas no Google Photorealistic 3D Tiles e os converte em voxels de 1 metro. Ele traz a Avenida Paulista, o Parque Trianon, o Cristo Redentor e o Congresso Nacional.', 'The `examples/geo-voxels` example fetches buildings and streets from Google Photorealistic 3D Tiles and converts them into 1 metre voxels. It brings Avenida Paulista, Parque Trianon, Cristo Redentor and the National Congress of Brazil.'),
+        title: t('Buscar uma vez e salvar', 'Fetch once and save'),
         steps: [
-          t('Crie uma chave no Google Cloud com a Map Tiles API ativa.', 'Create a key in Google Cloud with the Map Tiles API enabled.'),
-          t('Escreva-a em um arquivo `.env`, que não vai para o repositório: `VITE_GOOGLE_MAPS_API_KEY=sua-chave`.', 'Write it in an `.env` file, which does not go to the repository: `VITE_GOOGLE_MAPS_API_KEY=your-key`.'),
-          t('Rode `npm run dev` e abra `/examples/geo-voxels/`.', 'Run `npm run dev` and open `/examples/geo-voxels/`.')
+          t('Baixe a área das fontes abertas. Foram 3 milhões de pontos.', 'Download the area from the open sources. It was 3 million points.'),
+          t('Reduza a uma tabela, com um número por coluna do mapa: a altura do chão, onde o objeto começa e onde termina. É o começo separado do chão que deixa o vão do MASP livre.', 'Reduce it to a table, with one number per map column: the ground height, where the object starts and where it ends. Keeping the start apart from the ground is what leaves the span under MASP open.'),
+          t('Comprima e guarde com o projeto. Aqui, `public/geo/paulista.voxels.gz`.', 'Compress it and keep it with the project. Here, `public/geo/paulista.voxels.gz`.')
         ],
-        note: t('Sem chave, ele mostra um volume simples de reserva. O caminho dos dados está em [Carregamento assíncrono](async-voxels#area-inteira).', 'Without a key, it shows a simple fallback volume. The path of the data is in [Asynchronous loading](async-voxels#area-inteira).')
+        note: t('Os scripts que fizeram isso estão em `scripts/geo`, e servem para outro trecho da cidade.', 'The scripts that did this are in `scripts/geo`, and work for another part of the city.')
+      },
+      { title: t('Só relevo', 'Terrain only'), intro: t('Com uma grade de altitudes comum, o gerador é ainda menor:', 'With a plain grid of altitudes, the generator is even smaller:'), code: [{ label: 'elevation.ts', file: 'heightmap.ts' }] },
+      {
+        title: t('E o Google?', 'And Google?'),
+        intro: t('O exemplo [geo-voxels](/examples/geo-voxels/) busca as fotos em 3D do Google Photorealistic 3D Tiles e precisa de uma chave `VITE_GOOGLE_MAPS_API_KEY`. A [política do serviço](https://developers.google.com/maps/documentation/tile/policies) não deixa guardar esse conteúdo, salvo exceções limitadas. Por isso o mapa desta página usa dados abertos.', 'The [geo-voxels](/examples/geo-voxels/) example fetches the 3D photos of Google Photorealistic 3D Tiles and needs a `VITE_GOOGLE_MAPS_API_KEY` key. The [service policy](https://developers.google.com/maps/documentation/tile/policies) does not allow keeping that content, except in limited cases. That is why the map on this page uses open data.')
       }
     ],
     cautions: [
-      t('**A cota é um corte por altura.** A água aparece também em baixadas sem ligação com o rio. Para ela correr, use a [simulação de fluidos](fluid-lab).', '**The level is a cut by height.** Water also shows in hollows with no link to the river. For it to flow, use the [fluid simulation](fluid-lab).'),
-      t('**A chave fica visível no navegador.** Restrinja-a aos seus domínios, defina um limite de uso e confira os termos do Google sobre guardar os dados.', '**The key is visible in the browser.** Restrict it to your domains, set a usage limit and check the Google terms on storing the data.')
+      t('**É a avenida de 2017.** O que mudou depois não aparece, e os carros são os que passavam no dia do voo.', '**It is the avenue of 2017.** What changed later does not show, and the cars are the ones driving by on the day of the flight.'),
+      t('**Mantenha o crédito das fontes na tela.** As duas licenças pedem isso.', '**Keep the credit to the sources on screen.** Both licences ask for it.')
     ],
-    related: ['async-voxels', 'world-generator', 'fluid-lab', 'lidar'],
-    source: 'examples/geo-voxels'
+    related: ['lidar', 'async-voxels', 'world-generator', 'mesh-or-raymarch'],
+    source: 'scripts/geo'
   },
   {
     id: 'digital-twin',
@@ -393,9 +510,9 @@ cena.onFrame((ms) => {
     lead: t('Cinco aplicações completas, que você pode abrir, ler e copiar.', 'Five complete applications that you can open, read and copy.'),
     sections: [
       table('Os exemplos', 'The examples', [t('Exemplo', 'Example'), t('Pasta', 'Folder'), t('O que ensina', 'What it teaches')], [
-        [t('[Lidar](/examples/lidar/)'), t('`examples/lidar`'), t('Dados reais, medidas e volume enviado aos workers. Ver [Lidar de drone](lidar)', 'Real data, measurements and a volume sent to the workers. See [Drone lidar](lidar)')],
+        [t('[Lidar](/examples/lidar/)'), t('`examples/lidar`'), t('Dados reais, medidas e volume enviado aos workers. Ver [Lidar](lidar)', 'Real data, measurements and a volume sent to the workers. See [Lidar](lidar)')],
         [t('[Laboratório de fluidos](/examples/fluid-lab/)', '[Fluid lab](/examples/fluid-lab/)'), t('`examples/fluid-lab`'), t('Simulação fora de um mundo. Ver [Simulação de fluidos](fluid-lab)', 'Simulation outside a world. See [Fluid simulation](fluid-lab)')],
-        [t('[Geo-voxels](/examples/geo-voxels/)'), t('`examples/geo-voxels`'), t('Lugares reais, com carregamento assíncrono. Ver [Relevo e lugares reais](real-places)', 'Real places, with asynchronous loading. See [Real terrain and places](real-places)')],
+        [t('[Geo-voxels](/examples/geo-voxels/)'), t('`examples/geo-voxels`'), t('Lugares reais, com carregamento assíncrono. Ver [Avenida Paulista](real-places)', 'Real places, with asynchronous loading. See [Avenida Paulista](real-places)')],
         [t('[Tiny-voxels](/examples/tiny-voxels/)'), t('`examples/tiny-voxels`'), t('Voxels de 4 cm, raymarch, escultura e fluidos', '4 cm voxels, raymarch, sculpting and fluids')],
         [t('[Jogo](/)', '[Game](/)'), t('`examples/game`'), t('Dimensões, clima, criaturas, interface e várias pessoas no mesmo mundo', 'Dimensions, weather, creatures, interface and several people in the same world')]
       ]),

@@ -43,7 +43,10 @@ const NAMES: Record<string, string> = {
   metros: 'metres', vale: 'valley', morro: 'hill', cota: 'waterLevel', alagadas: 'flooded', CORES: 'COLOURS', salas: 'rooms',
   sala: 'room', graus: 'degrees', ar: 'airOn', interna: 'inner', receber: 'receive', celula: 'cell', barragem: 'dam',
   soloEm: 'soilAt', romper: 'breakDam', criar: 'create', solo: 'soil', dique: 'wallMesh', fundura: 'depth', lamina: 'column',
-  inteiro: 'intact', erro: 'error'
+  inteiro: 'intact', erro: 'error',
+  nuvem: 'cloud', tipos: 'kinds', RAIOS: 'RAYS', rumo: 'heading', inclina: 'slope', feitos: 'done', mudaram: 'changed',
+  escrever: 'writeRange', apagar: 'erase', arquivo: 'file', fim: 'end', mapa: 'map', posicao: 'offset', camada: 'layer', tipo: 'type',
+  poe: 'fill', casca: 'shell', ver: 'look', vistas: 'views', ate: 'to', para: 'aimAt', tom: 'tone', credito: 'credit'
 };
 const NAME = new RegExp(`(?<![\\w$])(${Object.keys(NAMES).join('|')})(?![\\w$])`, 'g');
 

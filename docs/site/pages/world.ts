@@ -268,7 +268,7 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
           t('No chunk worker, separe essa mensagem dos pedidos da engine.', 'In the chunk worker, tell this message apart from the engine requests.'),
           t('Chame `ctx.world.reset()`. As mensagens chegam em ordem, então os chunks novos já leem o volume novo.', 'Call `ctx.world.reset()`. Messages arrive in order, so new chunks already read the new volume.')
         ],
-        note: t('O [lidar de drone](lidar) funciona assim.', 'The [drone lidar](lidar) works this way.')
+        note: t('O [lidar](lidar) funciona assim.', 'The [lidar](lidar) works this way.')
       },
       {
         title: t('Dados ao vivo', 'Live data'),

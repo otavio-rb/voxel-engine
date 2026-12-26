@@ -149,9 +149,9 @@ export const CHAPTERS: Chapter[] = [
     icon: 'applications',
     title: { pt: 'Aplicações', en: 'Applications' },
     items: [
-      item('lidar', 'Lidar de drone', 'Drone lidar'),
+      item('lidar', 'Lidar', 'Lidar'),
       item('tomography', 'Tomografia', 'Tomography'),
-      item('real-places', 'Relevo e lugares reais', 'Real terrain and places'),
+      item('real-places', 'Avenida Paulista', 'Avenida Paulista'),
       item('digital-twin', 'Gêmeo digital', 'Digital twin'),
       item('fluid-lab', 'Simulação de fluidos', 'Fluid simulation'),
       item('repository-examples', 'Exemplos do repositório', 'Repository examples')

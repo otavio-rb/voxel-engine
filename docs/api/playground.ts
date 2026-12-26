@@ -3,6 +3,7 @@
  * com `new Function` e recebe os modulos reais de `engine/` como parametros, mais os sandboxes
  * de `sandbox.ts`. Usado pela referencia de API e pelas paginas de `docs/site/`.
  */
+import { parseLas } from '../../examples/lidar/pointCloud';
 import * as THREE from 'three';
 
 import { EventEmitter } from '../../engine/core/EventEmitter';
@@ -54,6 +55,7 @@ import {
   createChunkWorkerHandle,
   createFluidWorkerHandle,
   createEngine,
+  download,
   createViewer,
   createVoxelScene,
   createWorld as createWorldSandbox,
@@ -393,6 +395,8 @@ export class Playground {
       engineSandbox: (options?: Parameters<typeof createEngine>[2]) => createEngine(this.stage, handle, options),
       chunkWorker: () => createChunkWorkerHandle(handle),
       fluidWorker: () => createFluidWorkerHandle(handle),
+      download,
+      parseLas,
       voxelMesh,
       voxelObject,
       voxelVolume,

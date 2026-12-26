@@ -9,6 +9,11 @@ export interface PointCloud {
   readonly positions: Float64Array;
   /** Classe ASPRS por ponto (2 = solo, 3 a 5 = vegetacao, 6 = edificacao, 9 = agua). */
   readonly classes: Uint8Array;
+  /** Forca do eco de cada ponto, de 0 a 65535. So o LAS traz. */
+  readonly intensities?: Uint16Array;
+  /** Angulo do laser em graus e numero da passada, para refazer a varredura. So o LAS traz. */
+  readonly angles?: Int8Array;
+  readonly passes?: Uint16Array;
 }
 
 /** Escolhe o leitor pela assinatura do arquivo, e nao pela extensao. */
@@ -37,7 +42,7 @@ export function parseLas(buffer: ArrayBuffer): PointCloud {
   let count = view.getUint32(107, true);
   // O 1.4 guarda a contagem em 64 bits, e zera o campo antigo nos formatos novos.
   if (count === 0 && minorVersion >= 4 && buffer.byteLength >= 255) count = Number(view.getBigUint64(247, true));
-  if (recordLength < 20) throw new Error('Cabeçalho LAS inválido: registro de ponto menor que 20 bytes.');
+  if (recordLength < (rawFormat >= 6 ? 30 : 20)) throw new Error('Cabeçalho LAS inválido: registro de ponto curto demais.');
   if (pointsAt + count * recordLength > buffer.byteLength) {
     throw new Error('Arquivo LAS truncado: há menos pontos do que o cabeçalho declara.');
   }
@@ -49,13 +54,18 @@ export function parseLas(buffer: ArrayBuffer): PointCloud {
 
   const positions = new Float64Array(count * 3);
   const classes = new Uint8Array(count);
+  const intensities = new Uint16Array(count), angles = new Int8Array(count), passes = new Uint16Array(count);
   for (let i = 0, at = pointsAt; i < count; i++, at += recordLength) {
     for (let axis = 0; axis < 3; axis++) {
       positions[i * 3 + axis] = view.getInt32(at + axis * 4, true) * scale[axis] + offset[axis];
     }
     classes[i] = view.getUint8(at + classAt) & classMask;
+    intensities[i] = view.getUint16(at + 12, true);
+    // Do formato 6 em diante o angulo tem 16 bits, em passos de 0,006 grau.
+    angles[i] = rawFormat >= 6 ? Math.round(view.getInt16(at + 18, true) * 0.006) : view.getInt8(at + 16);
+    passes[i] = view.getUint16(at + (rawFormat >= 6 ? 20 : 18), true);
   }
-  return { count, positions, classes };
+  return { count, positions, classes, intensities, angles, passes };
 }
 
 /**
@@ -74,74 +84,5 @@ export function parseXyz(text: string): PointCloud {
     const kind = Number(fields[3]);
     classes.push(Number.isInteger(kind) && kind >= 0 && kind <= 255 ? kind : 0);
   }
-  return { count: classes.length, positions: Float64Array.from(positions), classes: Uint8Array.from(classes) };
-}
-
-/**
- * Levantamento ficticio de 220 x 220 m, com a densidade de um voo de drone: relevo, um corrego,
- * predios, arvores e uma linha de energia. Serve para abrir o exemplo sem ter um arquivo.
- */
-export function sampleSurvey(): PointCloud {
-  const positions: number[] = [];
-  const classes: number[] = [];
-  // Origem parecida com UTM, para a amostra ter coordenadas grandes como as de um arquivo real.
-  const east = 333_000, north = 7_395_000, altitude = 740;
-  let state = 7;
-  const random = () => {
-    state = Math.imul(state, 1664525) + 1013904223;
-    return (state >>> 0) / 4294967296;
-  };
-  const add = (x: number, y: number, z: number, kind: number) => {
-    positions.push(east + x, north + y, altitude + z);
-    classes.push(kind);
-  };
-  const stream = (x: number) => 78 + Math.sin(x / 26) * 14;
-  const ground = (x: number, y: number) => {
-    const relief = 14 + Math.sin(x / 37) * 5 + Math.cos(y / 45) * 6 + Math.sin((x + y) / 19) * 1.5;
-    const bank = Math.min(1, Math.abs(y - stream(x)) / 16);
-    return 3 + (relief - 3) * bank * bank;
-  };
-
-  const buildings = [
-    { x: 30, y: 130, w: 26, d: 18, h: 22 }, { x: 72, y: 140, w: 18, d: 30, h: 34 },
-    { x: 110, y: 128, w: 34, d: 16, h: 12 }, { x: 158, y: 150, w: 22, d: 22, h: 46 },
-    { x: 40, y: 176, w: 40, d: 20, h: 9 }, { x: 120, y: 182, w: 24, d: 20, h: 18 }
-  ];
-  const inBuilding = (x: number, y: number) =>
-    buildings.find((b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.d);
-
-  for (let x = 0; x < 220; x += 0.5) {
-    for (let y = 0; y < 220; y += 0.5) {
-      const px = x + random() * 0.5, py = y + random() * 0.5;
-      if (inBuilding(px, py)) continue;
-      const wet = Math.abs(py - stream(px)) < 4;
-      add(px, py, wet ? 3.6 : ground(px, py) + random() * 0.1, wet ? 9 : 2);
-    }
-  }
-  for (const b of buildings) {
-    const base = ground(b.x + b.w / 2, b.y + b.d / 2);
-    for (let x = 0; x < b.w; x += 0.5) for (let y = 0; y < b.d; y += 0.5) add(b.x + x, b.y + y, base + b.h, 6);
-    for (let z = -4; z < b.h; z += 0.5) {
-      for (let x = 0; x < b.w; x += 0.5) { add(b.x + x, b.y, base + z, 6); add(b.x + x, b.y + b.d - 0.1, base + z, 6); }
-      for (let y = 0; y < b.d; y += 0.5) { add(b.x, b.y + y, base + z, 6); add(b.x + b.w - 0.1, b.y + y, base + z, 6); }
-    }
-  }
-  for (let t = 0; t < 150; t++) {
-    const x = 6 + random() * 208, y = random() * 118;
-    if (Math.abs(y - stream(x)) < 9) continue;
-    const base = ground(x, y), height = 6 + random() * 9, radius = 2 + random() * 2.5;
-    for (let z = 0; z < height - radius; z += 0.4) add(x, y, base + z, 4);
-    for (let i = 0; i < 700; i++) {
-      const a = random() * Math.PI * 2, c = random() * 2 - 1, s = Math.sqrt(1 - c * c);
-      const r = radius * Math.cbrt(random());
-      add(x + Math.cos(a) * s * r, y + Math.sin(a) * s * r, base + height - radius + c * r, 5);
-    }
-  }
-  for (let x = 0; x < 220; x += 0.25) {
-    const sag = ((x % 55) / 55 - 0.5) ** 2 * 14;
-    add(x, 112, 36 + sag, 14);
-  }
-  for (let x = 0; x < 220; x += 55) for (let z = ground(x, 112); z < 40; z += 0.25) add(x, 112, z, 15);
-
   return { count: classes.length, positions: Float64Array.from(positions), classes: Uint8Array.from(classes) };
 }

@@ -13,11 +13,32 @@ const engine = new VoxelEngine({ canvas, worker: new EngineWorker() });
 const number = new Intl.NumberFormat('pt-BR');
 const meters = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
+/** Palacio de Belas-Artes de Sao Francisco, do levantamento publico da USGS. Ver public/geo/README.md. */
+const SAMPLE = '/geo/palace-of-fine-arts.las.gz';
+
 let buffer: ArrayBuffer | null = null;
 
 function load(): void {
+  if (!buffer) return;
   status.textContent = 'Convertendo pontos em voxels…';
   engine.send<LoadRequest>('lidar:load', { buffer, cell: Number(cell.value) });
+}
+
+async function openSample(): Promise<void> {
+  $('source').textContent = 'Palácio de Belas-Artes, São Francisco (USGS)';
+  status.textContent = 'Baixando o levantamento…';
+  const response = await fetch(SAMPLE);
+  if (!response.ok) {
+    status.textContent = 'Não foi possível baixar o levantamento de exemplo.';
+    return;
+  }
+  const bytes = await response.arrayBuffer();
+  // Alguns servidores ja entregam o .gz aberto: decide pela assinatura.
+  const zipped = new DataView(bytes).getUint16(0) === 0x1f8b;
+  buffer = zipped
+    ? await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    : bytes;
+  load();
 }
 
 async function open(file: File): Promise<void> {
@@ -43,11 +64,7 @@ $<HTMLInputElement>('file').addEventListener('change', (e) => {
   const file = (e.target as HTMLInputElement).files?.[0];
   if (file) void open(file);
 });
-$('sample').addEventListener('click', () => {
-  buffer = null;
-  $('source').textContent = 'Levantamento fictício';
-  load();
-});
+$('sample').addEventListener('click', () => void openSample());
 cell.addEventListener('change', load);
 color.addEventListener('change', () => {
   $('legend').hidden = color.value !== 'class';
@@ -71,5 +88,5 @@ for (const { label, color: rgb } of CLASSES) {
 // Em vez de `engine.start`, que tambem poe o jogador no chao perto do ponto inicial: aqui quem
 // posiciona a camera e o plugin, por cima do levantamento.
 engine.sendCommand('/start');
-engine.sendCommand('/shaders', ['off', '--silent']);
-load();
+engine.sendCommand('/shaders', ['low', '--silent']);
+void openSample();

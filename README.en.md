@@ -179,7 +179,7 @@ Each page covers one module. The ones with a demo show the result next to the co
 8. [Fluids](https://voxel-engine-js.vercel.app/docs/choose-fluid/?lang=en): cellular automaton and volume simulation
 9. [Rendering](https://voxel-engine-js.vercel.app/docs/mesh-or-raymarch/?lang=en): mesh, raymarch, shadows and effects
 10. [Performance](https://voxel-engine-js.vercel.app/docs/measure/?lang=en): measuring and tuning
-11. [Applications](https://voxel-engine-js.vercel.app/docs/lidar/?lang=en): lidar, tomography, real terrain, digital twin and [fluid simulation](https://voxel-engine-js.vercel.app/docs/fluid-lab/?lang=en)
+11. [Applications](https://voxel-engine-js.vercel.app/docs/lidar/?lang=en): lidar, tomography, [Avenida Paulista](https://voxel-engine-js.vercel.app/docs/real-places/?lang=en), digital twin and [fluid simulation](https://voxel-engine-js.vercel.app/docs/fluid-lab/?lang=en)
 
 ## Repository commands
 

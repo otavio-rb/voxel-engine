@@ -1,13 +1,13 @@
 import { raycastVoxel, type EnginePlugin } from '@voxel/engine/worker';
 import { Vector3 } from 'three';
 import type { VolumeMessage } from './content';
-import { parsePointCloud, sampleSurvey } from './pointCloud';
+import { parsePointCloud } from './pointCloud';
 import { CHUNK, WORLD_CHUNKS_Y, type ColorMode } from './settings';
 import { toWorld, voxelize, type VoxelizeStats, type VoxelVolume } from './voxelVolume';
 
 export interface LoadRequest {
-  /** Conteudo do arquivo, ou `null` para o levantamento ficticio. */
-  buffer: ArrayBuffer | null;
+  /** Conteudo do arquivo. */
+  buffer: ArrayBuffer;
   cell: number;
 }
 
@@ -32,7 +32,7 @@ export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
   name: 'lidar',
   setup(ctx) {
     let volume: VoxelVolume | null = null;
-    let color: ColorMode = 'height';
+    let color: ColorMode = 'class';
     let last: MeasureEvent | null = null;
 
     /** Entrega o volume aos chunk workers e refaz o mundo. As mensagens chegam em ordem. */
@@ -46,14 +46,14 @@ export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
     ctx.onMessage<LoadRequest>('lidar:load', ({ buffer, cell }) => {
       try {
         const started = performance.now();
-        const cloud = buffer ? parsePointCloud(buffer) : sampleSurvey();
+        const cloud = parsePointCloud(buffer);
         const result = voxelize(cloud, cell, WORLD_CHUNKS_Y * CHUNK);
         volume = result.volume;
         last = null;
         publish();
 
         const [width, height, depth] = volume.geo.size;
-        ctx.player?.teleport(width / 2, height + 25, depth * 0.8, 0, -0.45);
+        ctx.player?.teleport(width * 0.9, height * 0.8, depth * 0.62, 1.2, -0.3);
         ctx.emitToMain<LoadedEvent>('lidar:loaded', {
           ...result.stats, size: volume.geo.size, cell, ms: performance.now() - started
         });

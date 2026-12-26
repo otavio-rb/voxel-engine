@@ -1,0 +1,7 @@
+laspy[lazrs]
+numpy
+pillow
+pyarrow
+pyproj
+scipy
+shapely

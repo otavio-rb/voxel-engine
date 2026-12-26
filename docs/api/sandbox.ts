@@ -195,6 +195,16 @@ export function createViewer(
   };
 }
 
+/** Baixa um arquivo comprimido com gzip. Alguns servidores já o entregam aberto. */
+export async function download(url: string): Promise<ArrayBuffer> {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`${url}: ${response.status}`);
+  const buffer = await response.arrayBuffer();
+  const head = new Uint8Array(buffer, 0, 2);
+  if (head[0] !== 0x1f || head[1] !== 0x8b) return buffer;
+  return new Response(new Blob([buffer]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+}
+
 // ─── Volumes de voxel construídos pela própria engine ───────────────────────
 let inlineId = 0;
 
@@ -603,9 +613,12 @@ export interface WorldSandboxOptions {
    * extrai o código-fonte, que é enviado para cada chunk worker e reconstituído lá (é a
    * thread que gera terreno, não esta — função não atravessa `postMessage`, texto sim).
    * `generate` tem a MESMA assinatura de `WorldGenerator.generate(ctx)`; `BLOCKS` e `GEN`
-   * (a abstração de geração procedural) já existem como variáveis livres no escopo do worker.
+   * (a abstração de geração procedural) já existem como variáveis livres no escopo do worker,
+   * e `DATA` é uma cópia de `data`.
    */
-  generator?: { id: string; generate: (ctx: any) => void };
+  generator?: { id: string; generate: (ctx: any, blocks?: any, gen?: any, data?: any) => void; data?: unknown };
+  /** Centro fixo do carregamento, para um lugar inteiro. Sem ele, os chunks acompanham a camera. */
+  center?: [number, number, number];
 }
 
 export interface WorldSandbox {
@@ -656,7 +669,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     const worker = new Worker(new URL('./workers/chunk.worker.ts', import.meta.url), { type: 'module' });
     // O gerador do leitor precisa existir no worker ANTES do primeiro job.
     if (options.generator) {
-      worker.postMessage({ type: 'docs:generator', id: options.generator.id, code: options.generator.generate.toString() });
+      worker.postMessage({ type: 'docs:generator', id: options.generator.id, code: options.generator.generate.toString(), data: options.generator.data });
     }
     spawnedWorkers.push(worker);
     return worker;
@@ -672,6 +685,9 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     });
   }
 
+  const streaming = options.center ? new THREE.PerspectiveCamera() : camera;
+  if (options.center) streaming.position.set(...options.center);
+
   const world = new ProceduralWorld({
     // O menor mundo que mostra o assunto: uma camada de chunks em volta da camera.
     chunkSize: 16,
@@ -685,7 +701,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     initialDimension: options.generator ? `docs-live-${options.generator.id}` : 'docs-estudio',
     workerCount: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 4) - 1)),
     ...options.world,
-    camera,
+    camera: streaming,
     createChunkWorker
   });
   scene.add(world);
@@ -746,6 +762,14 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
   const skyColor = new THREE.Color();
   const targetTps = options.targetTps ?? 20;
 
+  let raymarchFog: THREE.ShaderMaterial['uniforms'] | null = null;
+  if (options.center) {
+    world.traverse((object) => {
+      const uniforms = ((object as THREE.Mesh).material as THREE.ShaderMaterial | undefined)?.uniforms;
+      if (uniforms?.uFogToSky) raymarchFog = uniforms;
+    });
+  }
+
   const loop = new GameLoop({
     targetTps,
     onFixedUpdate: (deltaMs) => {
@@ -761,6 +785,11 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
       interaction?.update(frameDeltaMs);
       controls?.update();
       for (const cb of frameCbs) cb(frameDeltaMs);
+      // Com o centro fixo tudo esta carregado, e a camera pode ficar longe: sem a nevoa do alcance.
+      if (raymarchFog) {
+        raymarchFog.uFogNear.value = 9e4;
+        raymarchFog.uFogFar.value = 1e5;
+      }
 
       world.renderShadows(renderer, scene);
       player?.applyViewEffects();

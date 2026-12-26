@@ -32,20 +32,21 @@ runChunkWorker({ setup: registerDocsContent });
 const jobHandler = self.onmessage as ((e: MessageEvent) => void) | null;
 
 self.onmessage = (e: MessageEvent) => {
-  const data = e.data as { type?: string; id?: string; code?: string };
+  const data = e.data as { type?: string; id?: string; code?: string; data?: unknown };
 
   if (data?.type === 'docs:generator' && data.id && data.code) {
     try {
       // eslint-disable-next-line no-new-func
-      const generate = new Function('ctx', 'BLOCKS', 'GEN', `"use strict";\nreturn ({${data.code}}).generate(ctx);`) as (
+      const generate = new Function('ctx', 'BLOCKS', 'GEN', 'DATA', `"use strict";\nreturn ({${data.code}}).generate(ctx);`) as (
         ctx: unknown,
         blocks: typeof DOCS_BLOCKS,
-        gen: typeof GEN
+        gen: typeof GEN,
+        data: unknown
       ) => void;
 
       worldGeneratorRegistry.register({
         id: data.id,
-        generate: (ctx) => generate(ctx, DOCS_BLOCKS, GEN)
+        generate: (ctx) => generate(ctx, DOCS_BLOCKS, GEN, data.data)
       });
     } catch (err) {
       console.error('[docs:generator] falhou ao compilar', err);
