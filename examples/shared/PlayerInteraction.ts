@@ -1,7 +1,5 @@
-import { PerspectiveCamera, Vector3 } from 'three';
-import ProceduralWorld from '../world/ProceduralWorld';
-import { raycastVoxel } from '../physics/VoxelRaycaster';
-
+import { raycastVoxel, type ProceduralWorld } from '@voxel/engine/worker';
+import { type PerspectiveCamera, Vector3 } from 'three';
 
 /**
  * Gerencia a interação do jogador com o mundo voxel (seleção, destruição e colocação de blocos).

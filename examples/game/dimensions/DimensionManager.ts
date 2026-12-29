@@ -1,8 +1,7 @@
 import { Vector3, Color } from 'three';
-import { dimensionRegistry } from '@voxel/engine/worker';
-import type { DimensionDefinition, DimensionTravelOptions } from '@voxel/engine/worker';
 import { ProceduralWorld } from '@voxel/engine/worker';
 import { Player } from '@voxel/engine/worker';
+import { gameDimensions, type DimensionTravelOptions, type GameDimension } from '../../shared/gameDimensions';
 import { DimensionalRift } from '../effects/DimensionalRift';
 
 export class DimensionManager {
@@ -29,15 +28,15 @@ export class DimensionManager {
   private riftsByDimension = new Map<string, DimensionalRift[]>();
 
   public onChatMessage?: (text: string) => void;
-  public onWarpEffect?: (dim: DimensionDefinition, isEntering: boolean) => void;
+  public onWarpEffect?: (dim: GameDimension, isEntering: boolean) => void;
   public onAbsorptionProgress?: (progress: number, targetDimId: string, colorHex: number) => void;
 
   constructor() {
     this.savedPositions.set('overworld', new Vector3(0, 42, 0));
   }
 
-  public get currentDimension(): DimensionDefinition {
-    return dimensionRegistry.get(this.currentDimensionId) ?? dimensionRegistry.get('overworld')!;
+  public get currentDimension(): GameDimension {
+    return gameDimensions.get(this.currentDimensionId) ?? gameDimensions.get('overworld')!;
   }
 
   /** Rifts in the current dimension. */
@@ -57,7 +56,7 @@ export class DimensionManager {
     pos: Vector3,
     targetDimId: string = 'nether'
   ): DimensionalRift {
-    const targetDim = dimensionRegistry.get(targetDimId);
+    const targetDim = gameDimensions.get(targetDimId);
     const accentColor = targetDim?.accentColor ?? 0x9c27b0;
 
     const rift = new DimensionalRift({
@@ -104,7 +103,7 @@ export class DimensionManager {
     player: Player,
     options: DimensionTravelOptions = {}
   ): Promise<boolean> {
-    const targetDim = dimensionRegistry.get(targetDimId);
+    const targetDim = gameDimensions.get(targetDimId);
     if (!targetDim) {
       this.onChatMessage?.(`❌ Dimensão "${targetDimId}" não encontrada no registro da engine.`);
       return false;
@@ -255,7 +254,7 @@ export class DimensionManager {
     const span = this.portalInfluenceRadius - this.portalCoreRadius;
     const closeness = Math.min(1, Math.max(0, (this.portalInfluenceRadius - minRiftDist) / span));
     this.approach = closeness;
-    this.approachColor = dimensionRegistry.get(nearestRift.targetDimId)?.accentColor ?? 0x9c27b0;
+    this.approachColor = gameDimensions.get(nearestRift.targetDimId)?.accentColor ?? 0x9c27b0;
     nearestRift.suctionIntensity = closeness;
 
     // Puxão suave, só perto da fenda: o jogador ainda consegue se afastar

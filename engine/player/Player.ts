@@ -160,7 +160,7 @@ export default class Player {
   public voidResetY: number | null;
   private canMove = true;
   private mode: PlayerMode;
-  /** Velocity pushed by effects (black holes, explosions), in blocks per 60 Hz frame. */
+  /** Velocity pushed by effects (wind, explosions), in blocks per 60 Hz frame. */
   public externalVelocity = new Vector3();
   private readonly pendingExternal = new Vector3();
   private shakeIntensity = 0;
@@ -359,7 +359,7 @@ export default class Player {
     this.prevPosition.copy(this.body.position);
     this.stepOffset = this.stepOffsetSpeed = 0;
     this.body.velocity.set(0, 0, 0);
-    // Pushes queued before the teleport (portals, black holes) must not carry over
+    // Pushes queued before the teleport must not carry over
     this.externalVelocity.set(0, 0, 0);
     this.pendingExternal.set(0, 0, 0);
     if (yaw !== undefined || pitch !== undefined) {
@@ -603,7 +603,7 @@ export default class Player {
     }
   }
 
-  /** Free noclip flight used by creative/debug mode. */
+  /** Free noclip flight (mode 'debug'). */
   private tickFlying(): void {
     if (this.gait) return this.tickGaitFlying(this.gait);
     const { forward, right } = this.horizontalAxes();

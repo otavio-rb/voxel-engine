@@ -24,7 +24,7 @@ test('/water, /lava e /spring poem o que dizem, avisam quando nao cabe e nao pre
     const eyes = PLAYER_BODY.eyes * s, dimensions = { width: PLAYER_BODY.width * s, height: PLAYER_BODY.height * s };
     camera.position.set(0.5, FLOOR + eyes, 0.5);
     const world = { getBlock: (x, y, z) => store.getBlock(x, y, z), editSphere: (...a) => editor.editSphere(...a) };
-    const ctx = { world, camera, commands, voxelsPerBlock: s, interaction: { reach: 8 * s }, emitToMain: (_type, { text }) => said.push(text),
+    const ctx = { world, camera, commands, voxelsPerBlock: s, emitToMain: (_type, { text }) => said.push(text),
       player: { body: { position: camera.position, eyeHeight: eyes, dimensions } } };
     new FluidPlugin().setup(ctx);
     const run = (line) => { const [name, ...args] = line.split(' '); commands.execute(name, args, ctx); return said.at(-1); };

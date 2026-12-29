@@ -21,7 +21,7 @@ export interface GlobalBrickMapOptions {
  * ## Por que isso substitui a caixa por chunk
  *
  * O prototipo anterior desenhava uma caixa por chunk, cada uma com a sua textura 3D e o seu
- * clone de material. Com a visao que o tiny-voxels pedia (18 chunks na horizontal, 10 na
+ * clone de material. Com uma visao longa em voxels pequenos (18 chunks na horizontal, 10 na
  * vertical, 40 camadas) isso dava ~28.000 chunks vivos: 28.000 draw calls e mais de 1 GB de
  * VRAM so em texturas de 34^3. Nao existe raymarcher que sobreviva a isso, e nenhum conserto
  * de shader ia mudar o numero -- o custo era a contagem de objetos, nao o tracado do raio.

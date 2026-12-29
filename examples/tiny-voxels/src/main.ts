@@ -100,8 +100,8 @@ class TinyGame implements ActionTarget {
     // Com a entrada bloqueada, `start` comeca a carregar o mundo sem prender o mouse.
     this.engine.setInputBlocked(true);
     this.engine.start();
-    this.engine.setHotbar(this.ui.currentHotbar);
-    this.engine.selectSlot(this.ui.activeSlot);
+    this.engine.send('hotbar:set', this.ui.currentHotbar);
+    this.engine.send('hotbar:slot', this.ui.activeSlot);
 
     this.bindEngine();
     this.bindUI();
@@ -486,6 +486,7 @@ class TinyGame implements ActionTarget {
     this.bindFailures();
     this.engine.on<{ type: number; slot?: number }>('selection_change', ({ type, slot }) => this.ui.updateSelectedBlock(type, slot));
     this.engine.on<{ text: string }>('chat:message', ({ text }) => this.ui.addChatMessage(text));
+    this.engine.on<{ text: string }>('command:output', ({ text }) => this.ui.addChatMessage(text));
     this.engine.on<{ text: string }>('tiny:notice', ({ text }) => this.ui.addChatMessage(text));
     this.engine.on<{ mode: Mode }>('player:mode', ({ mode }) => this.setMode(mode));
     this.engine.on<{ target: number | null; meters: number }>('tiny:stats_update', ({ target, meters }) => {
@@ -520,9 +521,9 @@ class TinyGame implements ActionTarget {
     };
     this.ui.onToggle = focus;
     this.ui.onToggleInventory = focus;
-    this.ui.onUpdateHotbar = (types) => this.engine.setHotbar(types);
+    this.ui.onUpdateHotbar = (types) => this.engine.send('hotbar:set', types);
     this.ui.onOpenMenu = () => this.openMenu();
-    this.ui.onSelectSlot = (slot) => this.engine.selectSlot(slot);
+    this.ui.onSelectSlot = (slot) => this.engine.send('hotbar:slot', slot);
     this.ui.onCommand = (command, args) => this.engine.sendCommand(command, args);
   }
 }

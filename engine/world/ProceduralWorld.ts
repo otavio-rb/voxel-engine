@@ -1350,7 +1350,7 @@ export default class ProceduralWorld extends Group {
     if (this.raymarch) this.raymarch.debugSteps = on;
   }
 
-  /** Called by Player when switching between debug/survival modes. */
+  /** Called by Player when switching between flying and walking. */
   public setDebugMode(debug: boolean): void {
     this.meshes?.setDebugMode(debug);
   }
@@ -1419,7 +1419,7 @@ export default class ProceduralWorld extends Group {
 
   private isDesiredAt(kx: number, ky: number, kz: number, margin: number): boolean {
     // Fora da faixa vertical CONFIGURADA do mundo. Estava fixo em -32..8, os limites do
-    // mundo classico de chunks de 16: num mundo com outra faixa (o tiny-voxels vai de -8 a
+    // mundo classico de chunks de 16: num mundo com outra faixa (de -8 a
     // 49) isso recusava a superficie inteira.
     if (!this.isDesiredLevel(ky)) return false;
 

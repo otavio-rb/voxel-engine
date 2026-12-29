@@ -8,8 +8,7 @@ export {
   type EnginePlugin,
   type EngineWorkerOptions,
   type FixedUpdateEvent,
-  type RenderEvent,
-  type BlockInteractionEvent
+  type RenderEvent
 } from './runtime/EngineRuntime';
 export { CommandRegistry, type CommandHandler, type CommandMeta, type CommandEntry } from './runtime/CommandRegistry';
 
@@ -46,9 +45,7 @@ export {
   DEFAULT_DIMENSION,
   type DimensionDefinition,
   type DimensionAtmosphere,
-  type DimensionPhysics,
-  type DimensionCelestialConfig,
-  type DimensionTravelOptions
+  type DimensionPhysics
 } from './dimension/Dimension';
 export { DimensionRegistry, dimensionRegistry } from './dimension/DimensionRegistry';
 
@@ -111,7 +108,6 @@ export {
 } from './audio/SoundStage';
 export { FallingWater, type FallingWaterOptions, type WaterSource } from './audio/FallingWater';
 export { occlusion, openness } from './audio/acoustics';
-export { default as PlayerInteraction } from './player/PlayerInteraction';
 
 export { default as RNG } from './utils/rng';
 export * from './types';

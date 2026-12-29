@@ -1,7 +1,7 @@
 import { runEngineWorker } from '@voxel/engine/worker';
 import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
-import { CHUNK_RENDERER, DEFAULT_HOTBAR, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
+import { CHUNK_RENDERER, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 import { FOLIAGE, PHONE_WORLD, SETTINGS, WIND, maxFpsOf, workerName } from '../settings';
 
 /** Lado do chunk em voxels: 1,28 m com voxel de 4 cm. */
@@ -135,6 +135,5 @@ runEngineWorker({
   maxFps: maxFpsOf(SETTINGS),
   // Logo acima da planicie, nao 30 m acima dela: com 20 m de visao, cair de alto e
   // atravessar nevoa sem ver nada ate aterrissar. `settleSpawn` ajusta o resto.
-  spawnPoint: { x: 0, y: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK, z: 0 },
-  hotbar: DEFAULT_HOTBAR
+  spawnPoint: { x: 0, y: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK, z: 0 }
 });

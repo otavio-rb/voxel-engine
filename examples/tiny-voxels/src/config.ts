@@ -14,6 +14,9 @@ import { DEFAULT_PLAYER_HEIGHT, SETTINGS } from './settings';
  */
 export const VOXELS_PER_BLOCK: number = SETTINGS.voxels;
 
+/** Alcance da mira, em voxels: esculpir minivoxel exige chegar a 8 m. */
+export const REACH = 8 * VOXELS_PER_BLOCK;
+
 /** Altura media do terreno, em metros (ver content/world/shape.ts). */
 export const SURFACE_BLOCK_Y = 64;
 

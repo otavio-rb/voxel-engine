@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
-import { FOV, RAYMARCH_DEBUG_STEPS } from '../config';
+import { FOV, RAYMARCH_DEBUG_STEPS, REACH } from '../config';
 import { SETTINGS } from '../settings';
 import type { Action } from '../input/actions';
 import { findSpawn } from '../content/world/spawn';
@@ -14,8 +14,8 @@ export class OrbitCameraPlugin implements EnginePlugin {
   private statsTimer = 0;
 
   public setup(ctx: EngineContext): void {
-    const { player, interaction } = ctx;
-    if (!player || !interaction) return;
+    const { player } = ctx;
+    if (!player) return;
     const s = ctx.voxelsPerBlock;
 
     /**
@@ -52,11 +52,8 @@ export class OrbitCameraPlugin implements EnginePlugin {
      * 3. ALTERNADOR DE GRAVIDADE / VOO LIVRE (acao `flight`)
      */
     const toggleGravity = () => {
-      const isFlying = player.getMode() === 'debug';
-      const newMode = isFlying ? 'normal' : 'debug';
-      player.setMode(newMode);
-      const hasGravity = newMode === 'normal';
-      ctx.emitToMain('player:mode', { mode: newMode });
+      const hasGravity = player.getMode() === 'debug';
+      ctx.setFlight(!hasGravity);
       ctx.emitToMain('tiny:notice', {
         text: hasGravity ? 'Modo sobrevivência ativado.' : 'Modo criativo (voo) ativado.'
       });
@@ -91,7 +88,7 @@ export class OrbitCameraPlugin implements EnginePlugin {
       ctx.camera.getWorldPosition(this.rayOrigin);
       ctx.camera.getWorldDirection(this.rayDirection);
 
-      const hit = raycastVoxel(ctx.world, this.rayOrigin, this.rayDirection, interaction.reach);
+      const hit = raycastVoxel(ctx.world, this.rayOrigin, this.rayDirection, REACH);
       ctx.emitToMain('tiny:stats_update', {
         target: hit?.hit ? hit.blockType : null,
         meters: hit?.hit ? hit.distance / s : 0

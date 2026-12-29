@@ -250,7 +250,7 @@ export class BlockRegistry {
       : b.opaque ? 15
       : b.fluid ? 2
       : 1;
-    // Suporta tanto luminance em [0..1] quanto em [0..15] (como usado em tiny-voxels)
+    // Suporta tanto luminance em [0..1] quanto em [0..15]
     const rawLum = b.luminance ?? 0;
     const normLum = rawLum > 1.0 ? rawLum : Math.round(rawLum * 15);
     this.lightEmissionTable[id] = Math.max(0, Math.min(15, Math.round(normLum)));

@@ -431,7 +431,7 @@ export class MeshChunks implements ChunkRenderer {
     };
   }
 
-  /** Called by Player when switching between debug/survival modes. */
+  /** Called by Player when switching between flying and walking. */
   public setDebugMode(debug: boolean): void {
     this.isDebugMode = debug;
     if (debug) {
@@ -441,7 +441,7 @@ export class MeshChunks implements ChunkRenderer {
         if (chunk.waterMesh)  chunk.waterMesh.visible  = true;
       }
     } else {
-      // Force immediate occlusion pass when switching to survival
+      // Force immediate occlusion pass when switching to walking
       this.occlusionDirty = true;
     }
   }

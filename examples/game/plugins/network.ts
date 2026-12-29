@@ -1,4 +1,5 @@
-import type { BlockInteractionEvent, EnginePlugin, FixedUpdateEvent } from '@voxel/engine/worker';
+import type { EnginePlugin, FixedUpdateEvent } from '@voxel/engine/worker';
+import type { BlockInteractionEvent } from '../../shared/blockInteraction';
 import NetworkClient from '../network/NetworkClient';
 import { WORLD_REGENERATED, type WorldRegeneratedEvent } from './dimensions';
 

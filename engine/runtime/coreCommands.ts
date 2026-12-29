@@ -1,7 +1,7 @@
 import { DynamicResolution } from '../render/DynamicResolution';
 import type { EngineContext } from './EngineRuntime';
 
-/** Commands every engine instance understands. Games may override any of them. */
+/** Commands every engine instance understands. Applications may override any of them. */
 export function registerCoreCommands(ctx: EngineContext): void {
   const { commands } = ctx;
 
@@ -19,13 +19,13 @@ export function registerCoreCommands(ctx: EngineContext): void {
     if (query) {
       const entry = ctx.commands.getEntry(query);
       if (!entry || entry.hidden) {
-        ctx.emitToMain('chat:message', { text: `Comando desconhecido: ${query}. Use /help para listar todos.` });
+        ctx.emitToMain('command:output', { text: `Comando desconhecido: ${query}. Use /help para listar todos.` });
         return;
       }
       const header = entry.usage ? `${entry.name} ${entry.usage}` : entry.name;
       const aliases = entry.aliases.length > 0 ? ` (aliases: ${entry.aliases.join(', ')})` : '';
       const desc = entry.description ? ` - ${entry.description}` : '';
-      ctx.emitToMain('chat:message', { text: `${header}${aliases}${desc}` });
+      ctx.emitToMain('command:output', { text: `${header}${aliases}${desc}` });
       return;
     }
 
@@ -38,7 +38,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
       return `${e.name}${aliasSuffix}`;
     });
 
-    ctx.emitToMain('chat:message', {
+    ctx.emitToMain('command:output', {
       text: `Comandos disponiveis (${visible.length}):\n${formatted.join(', ')}\nUse /help <comando> para ver uso e detalhes.`
     });
   }, {
@@ -50,55 +50,22 @@ export function registerCoreCommands(ctx: EngineContext): void {
     const raw = args[0]?.toLowerCase() === 'set' ? args[1] : args[0];
     const phase = raw || 'noon';
     ctx.world.setTime(phase);
-    ctx.emitToMain('chat:message', { text: `Horario definido para: ${phase}.` });
+    ctx.emitToMain('command:output', { text: `Horario definido para: ${phase}.` });
   }, {
     usage: '<day|noon|sunset|night|midnight|stop|start>',
     description: 'Define ou pausa o horario do dia.'
   });
 
-  const setPlayerMode = (ctx: EngineContext, mode: 'debug' | 'normal', silent = false) => {
-    if (!ctx.player) return;
-    ctx.player.setMode(mode);
-    ctx.emitToMain('player:mode', { mode });
-    if (!silent) {
-      ctx.emitToMain('chat:message', {
-        text: mode === 'debug'
-          ? 'Modo criativo (voo) ativado.'
-          : 'Modo sobrevivencia ativado.'
-      });
-    }
-  };
-
-  commands.register(['/fly', '/creative', '/criativo'], (args, ctx) => {
-    setPlayerMode(ctx, 'debug', args.includes('--silent'));
-  }, {
-    description: 'Ativa voo livre / modo criativo (sem colisao).'
-  });
-
-  commands.register(['/walk', '/survival', '/sobrevivencia'], (args, ctx) => {
-    setPlayerMode(ctx, 'normal', args.includes('--silent'));
-  }, {
-    description: 'Ativa modo sobrevivencia com gravidade e colisao.'
-  });
-
-  commands.register(['/gamemode', '/gm'], (args, ctx) => {
-    const modeArg = args[0]?.toLowerCase();
-    if (!modeArg) {
-      const current = ctx.player?.getMode() === 'normal' ? 'survival' : 'creative';
-      ctx.emitToMain('chat:message', { text: `Modo atual: ${current}. Use /gamemode <survival|creative|0|1>.` });
-      return;
-    }
-    if (['0', 's', 'survival', 'sobrevivencia', 'walk', 'normal'].includes(modeArg)) {
-      setPlayerMode(ctx, 'normal');
-    } else if (['1', 'c', 'creative', 'criativo', 'fly', 'debug'].includes(modeArg)) {
-      setPlayerMode(ctx, 'debug');
-    } else {
-      ctx.emitToMain('chat:message', { text: 'Modo invalido. Use: /gamemode <survival|creative|0|1>.' });
-    }
-  }, {
-    usage: '<survival|creative|0|1>',
-    description: 'Alterna entre modo sobrevivencia e modo criativo.'
-  });
+  for (const [name, flying, text] of [
+    ['/fly', true, 'Voo livre, sem colisao.'],
+    ['/walk', false, 'Andando, com gravidade e colisao.']
+  ] as const) {
+    commands.register(name, (args, ctx) => {
+      if (!ctx.player) return;
+      ctx.setFlight(flying);
+      if (!args.includes('--silent')) ctx.emitToMain('command:output', { text });
+    }, { description: text });
+  }
 
   // `/shaders on|off` liga o conjunto; `/shaders <preset>` escolhe quanto custa.
   commands.register('/shaders', (args, ctx) => {
@@ -107,17 +74,17 @@ export function registerCoreCommands(ctx: EngineContext): void {
     if (arg === 'on' || arg === 'off' || arg === undefined) {
       const enabled = arg === 'on';
       ctx.setShadersEnabled(enabled);
-      if (!silent) ctx.emitToMain('chat:message', { text: `Shaders: ${enabled ? 'ativados' : 'desativados'}.` });
+      if (!silent) ctx.emitToMain('command:output', { text: `Shaders: ${enabled ? 'ativados' : 'desativados'}.` });
       return;
     }
     if (arg === 'low' || arg === 'medium' || arg === 'high' || arg === 'ultra') {
       ctx.setShaderQuality(arg);
       ctx.setShadersEnabled(true);
-      if (!silent) ctx.emitToMain('chat:message', { text: `Shaders: preset ${arg}.` });
+      if (!silent) ctx.emitToMain('command:output', { text: `Shaders: preset ${arg}.` });
       return;
     }
     ctx.setShadersEnabled(false);
-    if (!silent) ctx.emitToMain('chat:message', { text: 'Shaders: desativados.' });
+    if (!silent) ctx.emitToMain('command:output', { text: 'Shaders: desativados.' });
   }, {
     usage: '[on|off|low|medium|high|ultra]',
     description: 'Alterna shaders ou seleciona preset de qualidade.'
@@ -126,7 +93,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
   commands.register(['/resolution', '/resolucao'], (args, ctx) => {
     const post = ctx.postProcessor;
     const say = (text: string) => {
-      if (!args.includes('--silent')) ctx.emitToMain('chat:message', { text });
+      if (!args.includes('--silent')) ctx.emitToMain('command:output', { text });
     };
     if (args[0] === 'auto') {
       const min = Number.parseFloat(args[1]);
@@ -359,7 +326,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
       const y = parseFloat(args[1]);
       const z = parseFloat(args[2]);
       if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) {
-        ctx.emitToMain('chat:message', { text: 'Uso: /tp <x> <y> <z> [yaw] [pitch]' });
+        ctx.emitToMain('command:output', { text: 'Uso: /tp <x> <y> <z> [yaw] [pitch]' });
         return;
       }
       player.teleport(
@@ -367,9 +334,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
         args[3] !== undefined ? parseFloat(args[3]) : undefined,
         args[4] !== undefined ? parseFloat(args[4]) : undefined
       );
-      ctx.emitToMain('chat:message', { text: `Teleportado para ${x}, ${y}, ${z}.` });
+      ctx.emitToMain('command:output', { text: `Teleportado para ${x}, ${y}, ${z}.` });
     } else {
-      ctx.emitToMain('chat:message', { text: 'Uso: /tp <x> <y> <z> [yaw] [pitch]' });
+      ctx.emitToMain('command:output', { text: 'Uso: /tp <x> <y> <z> [yaw] [pitch]' });
     }
   }, {
     usage: '<x> <y> <z> [yaw] [pitch]',
@@ -379,7 +346,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
   commands.register('/spawn', (args, ctx) => {
     ctx.teleportToSpawn();
     if (!args.includes('--silent')) {
-      ctx.emitToMain('chat:message', { text: 'Teleportado para o spawn.' });
+      ctx.emitToMain('command:output', { text: 'Teleportado para o spawn.' });
     }
   }, {
     description: 'Teleporta o jogador para o ponto inicial.'
@@ -416,32 +383,32 @@ export function registerCoreCommands(ctx: EngineContext): void {
     if (sub === 'off') {
       ctx.world.fluidMode = 'none';
       ctx.world.fluidCA.enabled = false;
-      ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos desativada.' });
+      ctx.emitToMain('command:output', { text: '💧 Simulação de fluidos desativada.' });
     } else if (sub === 'ca' || sub === 'on') {
       ctx.world.fluidMode = 'cellular_automata';
       ctx.world.fluidCA.enabled = true;
-      ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: Autômato Celular (CA).' });
+      ctx.emitToMain('command:output', { text: '💧 Simulação de fluidos ativa: Autômato Celular (CA).' });
     } else if (sub === 'scalar') {
       ctx.world.fluidMode = 'scalar';
       ctx.world.fluidCA.enabled = false;
-      ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: Escalar (Minecraft clássico).' });
+      ctx.emitToMain('command:output', { text: '💧 Simulação de fluidos ativa: Escalar (Minecraft clássico).' });
     } else if (sub === 'volume') {
       if (!ctx.world.volumeFluids) {
-        ctx.emitToMain('chat:message', { text: '💧 Este mundo não tem o worker de fluido por volume.' });
+        ctx.emitToMain('command:output', { text: '💧 Este mundo não tem o worker de fluido por volume.' });
         return;
       }
       ctx.world.fluidMode = 'volume';
       ctx.world.fluidCA.enabled = false;
-      ctx.emitToMain('chat:message', { text: '💧 Simulação de fluidos ativa: volume conservado.' });
+      ctx.emitToMain('command:output', { text: '💧 Simulação de fluidos ativa: volume conservado.' });
     } else if (sub === 'clear') {
       ctx.world.fluidCA.clear();
-      ctx.emitToMain('chat:message', { text: '💧 Fluidos ativos limpos/adormecidos.' });
+      ctx.emitToMain('command:output', { text: '💧 Fluidos ativos limpos/adormecidos.' });
     } else if (sub === 'wake') {
       const r = args[1] ? parseFloat(args[1]) : 16;
       if (ctx.world.fluidMode === 'volume') {
         const { x, y, z } = ctx.camera.position;
         ctx.world.volumeFluids?.wakeRadius(Math.floor(x), Math.floor(y), Math.floor(z), r * ctx.voxelsPerBlock);
-        ctx.emitToMain('chat:message', { text: `💧 Fluidos acordados em raio de ${r}b!` });
+        ctx.emitToMain('command:output', { text: `💧 Fluidos acordados em raio de ${r}b!` });
         return;
       }
       ctx.world.fluidCA.wakeRadius(
@@ -450,16 +417,16 @@ export function registerCoreCommands(ctx: EngineContext): void {
         Math.floor(ctx.camera.position.z),
         r * ctx.voxelsPerBlock
       );
-      ctx.emitToMain('chat:message', {
+      ctx.emitToMain('command:output', {
         text: `💧 Fluidos acordados em raio de ${r}b! Células ativas: ${ctx.world.fluidCA.activeCount}`
       });
     } else if (ctx.world.fluidMode === 'volume') {
       const { activeBricks, bricks, rushingCells, stepMs } = ctx.world.volumeFluids!.stats;
-      ctx.emitToMain('chat:message', {
+      ctx.emitToMain('command:output', {
         text: `💧 Fluidos: modo=volume | bricks em movimento=${activeBricks} de ${bricks} | voxels correndo=${rushingCells} | passo=${stepMs.toFixed(1)} ms`
       });
     } else {
-      ctx.emitToMain('chat:message', {
+      ctx.emitToMain('command:output', {
         text: `💧 Fluidos: modo=${ctx.world.fluidMode} | células ativas=${ctx.world.fluidCA.activeCount}`
       });
     }

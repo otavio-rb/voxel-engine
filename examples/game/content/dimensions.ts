@@ -1,8 +1,8 @@
-import { dimensionRegistry } from '@voxel/engine/worker';
+import { gameDimensions } from '../../shared/gameDimensions';
 
 export function registerDimensions(): void {
   // ── 1. Overworld (Standard surface dimension) ──────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'overworld',
     name: 'Overworld (Superfície)',
     description: 'Mundo primordial com montanhas, florestas, oceanos e ciclo dia/noite.',
@@ -41,7 +41,7 @@ export function registerDimensions(): void {
   });
 
   // ── 2. The Nether (Subterranean Hellscape) ──────────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'nether',
     name: 'O Nether (Submundo)',
     description: 'Dimensão subterrânea cavernosa com oceanos de lava, teto de rocha e fumaça carmesim.',
@@ -81,7 +81,7 @@ export function registerDimensions(): void {
   });
 
   // ── 3. Lunar Surface (The Moon) ─────────────────────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'lunar',
     name: 'Superfície Lunar (Lua)',
     description: 'Paisagem lunar pontilhada por crateras de impacto, céu negro pontilhado de estrelas e baixa gravidade.',
@@ -120,7 +120,7 @@ export function registerDimensions(): void {
   });
 
   // ── 4. Mercury (Scorched World) ─────────────────────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'mercury',
     name: 'Mercúrio (Planeta Escaldante)',
     description: 'Mundo hiperaquecido com bacias de lava, atmosfera alaranjada e sol gigante incandescente.',
@@ -162,7 +162,7 @@ export function registerDimensions(): void {
   });
 
   // ── 5. Volcanic Biome / World ───────────────────────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'volcanic',
     name: 'Terras Vulcânicas',
     description: 'Caldeiras ativas, rios de lava fervente, colunas de basalto e névoa densa de cinzas.',
@@ -202,7 +202,7 @@ export function registerDimensions(): void {
   });
 
   // ── 6. Astral Void (Deep Space Floating Islands) ────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'astral_void',
     name: 'Vácuo Astral (Ilhas Celestiais)',
     description: 'Ilhas cósmicas flutuando num abismo estelar infinito com microgravidade e cristais estelares.',
@@ -240,7 +240,7 @@ export function registerDimensions(): void {
   });
 
   // ── 7. Cavern (Deep Underground Domain) ─────────────────────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'cavern',
     name: 'Profundezas Cavernosas',
     description: 'Labirinto sem fim de grutas rochosas fechadas e veios minerais subterrâneos.',
@@ -278,7 +278,7 @@ export function registerDimensions(): void {
   });
 
   // ── 8. The Aether (Portal do Céu / Celestial Sky Realm) ─────────────────
-  dimensionRegistry.register({
+  gameDimensions.register({
     id: 'aether',
     name: 'The Aether (Portal do Céu)',
     description: 'O reino celestial oposto ao Nether: ilhas celestiais flutuantes, nuvens aercloud, minérios de gravidade e santuários dourados.',

@@ -1,4 +1,5 @@
-import { VoxelEngine, EngineStats, BlockBreakEvent, BlockPlaceEvent } from '@voxel/engine';
+import { VoxelEngine, EngineStats } from '@voxel/engine';
+import type { BlockInteractionEvent } from '../shared/blockInteraction';
 import EngineWorker from './workers/engine.worker.ts?worker';
 import UI, { UIStats } from './ui/UI';
 import MobileControls from './ui/MobileControls';
@@ -138,8 +139,8 @@ class Game {
       shaders: this.shadersEnabled
     });
 
-    this.engine.setHotbar(this.ui.currentHotbar);
-    this.engine.selectSlot(this.ui.activeSlot);
+    this.engine.send('hotbar:set', this.ui.currentHotbar);
+    this.engine.send('hotbar:slot', this.ui.activeSlot);
 
     this.mobileControls.setVisible(true);
   }
@@ -168,7 +169,7 @@ class Game {
       }
     });
 
-    this.engine.on<{ text: string }>('chat:message', ({ text }) => {
+    const showInChat = ({ text }: { text: string }) => {
       this.ui.addChatMessage(text);
       if (text.includes('Singularidade')) {
         this.playSingularitySound();
@@ -179,7 +180,9 @@ class Game {
       } else if (text.includes('FUSÃO GRAVITACIONAL')) {
         this.playGravitationalWaveSound();
       }
-    });
+    };
+    this.engine.on('chat:message', showInChat);
+    this.engine.on('command:output', showInChat);
 
     this.engine.on('ui:openMenu', () => {
       this.openMenu();
@@ -232,11 +235,11 @@ class Game {
       }
     });
 
-    this.engine.on<BlockBreakEvent>('block:break', ({ position, blockType }) => {
+    this.engine.on<BlockInteractionEvent>('block:break', ({ position, blockType }) => {
       // Evento de bloco quebrado disparado pela engine
     });
 
-    this.engine.on<BlockPlaceEvent>('block:place', ({ position, blockType }) => {
+    this.engine.on<BlockInteractionEvent>('block:place', ({ position, blockType }) => {
       // Evento de bloco colocado disparado pela engine
     });
 
@@ -791,7 +794,7 @@ class Game {
     };
 
     this.ui.onUpdateHotbar = (types: number[]) => {
-      this.engine.setHotbar(types);
+      this.engine.send('hotbar:set', types);
     };
 
     this.ui.onOpenMenu = () => {
@@ -799,11 +802,11 @@ class Game {
     };
 
     this.ui.onSelectSlot = (slot: number) => {
-      this.engine.selectSlot(slot);
+      this.engine.send('hotbar:slot', slot);
     };
 
     this.ui.onSelectBlock = (type: number) => {
-      this.engine.selectBlock(type);
+      this.engine.send('hotbar:block', type);
     };
 
     this.ui.onCommand = (cmd: string, args: string[]) => {

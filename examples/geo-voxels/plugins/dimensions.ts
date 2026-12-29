@@ -1,5 +1,6 @@
 import { Vector3 } from 'three';
-import { dimensionRegistry, type EnginePlugin, type FixedUpdateEvent, type RenderEvent } from '@voxel/engine/worker';
+import { type EnginePlugin, type FixedUpdateEvent, type RenderEvent } from '@voxel/engine/worker';
+import { gameDimensions } from '../../shared/gameDimensions';
 import { DimensionManager } from '../dimensions/DimensionManager';
 import { PortalWarp } from '../effects/PortalWarp';
 import { applyShaderQuality } from '../effects/ShaderQuality';
@@ -61,7 +62,7 @@ export const dimensionsPlugin: EnginePlugin = {
     commands.register(['/dim', '/dimension'], (args) => {
       const sub = args[0]?.toLowerCase();
       if (!sub || sub === 'list') {
-        const listText = dimensionRegistry.getAll()
+        const listText = gameDimensions.getAll()
           .map(d => `• ${d.id}: ${d.name} (${(d.physics.gravity / 0.008).toFixed(2)}G)`)
           .join('\n');
         chat(ctx, `🌌 Dimensões disponíveis na Engine:\n${listText}\nComandos: /dim <id> (ex: /dim nether, /dim lunar, /dim void) ou /portal [id]`);
@@ -95,7 +96,7 @@ export const dimensionsPlugin: EnginePlugin = {
     commands.register('/regen', (args) => {
       ctx.started = true;
       const worldType = args[0]?.toLowerCase();
-      if (worldType && dimensionRegistry.has(worldType)) {
+      if (worldType && gameDimensions.has(worldType)) {
         dimensionManager.travelTo(worldType, world, player, { createReturnPortal: false });
       } else {
         world.reset(worldType ? { worldType } : undefined);

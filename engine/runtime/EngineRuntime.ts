@@ -1,7 +1,6 @@
 import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import ProceduralWorld, { type ProceduralWorldOptions } from '../world/ProceduralWorld';
 import Player, { type PlayerMode, type PlayerOptions } from '../player/Player';
-import PlayerInteraction from '../player/PlayerInteraction';
 import { GameLoop } from '../core/GameLoop';
 import { VoxelParticles } from '../effects/VoxelParticles';
 import { EventEmitter } from '../core/EventEmitter';
@@ -44,8 +43,6 @@ export interface EngineWorkerOptions {
    * jogo com `/resolution`.
    */
   dynamicResolution?: boolean | DynamicResolutionOptions;
-  /** Block IDs bound to the number keys / mouse wheel. */
-  hotbar?: number[];
   spawnPoint?: BlockPosition;
   targetTps?: number;
   /** Maximo de quadros por segundo. Sem limite por padrao; muda em jogo por `ctx.maxFps`. */
@@ -56,7 +53,7 @@ export interface EngineWorkerOptions {
   initialPlayerMode?: PlayerMode;
   /**
    * Optional player physics, dimensions, stepHeight and speed overrides. Pass `false` to run
-   * with no player at all — no body, no hotbar, no first-person input wiring — for
+   * with no player at all — no body, no first-person input wiring — for
    * applications that only need a world and a camera (e.g. a voxel viewer or editor driven
    * by its own camera rig, such as `createOrbitCameraRig`). Defaults to a `Player` being
    * created, which is still the quickest way to get a working first-person rig.
@@ -74,23 +71,17 @@ export interface RenderEvent {
   frameDeltaMs: number;
 }
 
-export interface BlockInteractionEvent {
-  position: BlockPosition;
-  normal: BlockPosition;
-  blockType?: number;
-}
-
 /**
  * Everything a plugin can reach inside the engine worker.
  *
  * Local hooks (subscribe with `ctx.on`): `start`, `fixedUpdate` (FixedUpdateEvent),
  * `render` (RenderEvent), `predraw` / `postdraw` (right before and after the frame is drawn,
  * with view effects applied: camera changes made in `predraw` must be undone in `postdraw`),
- * `shaders` (boolean, after `/shaders on|off`), `keydown` / `keyup` (key string), `block:break` / `block:place`
- * (BlockInteractionEvent).
+ * `shaders` (boolean, after `/shaders on|off`). Input: `keydown` / `keyup` (key string),
+ * `mousedown` / `mouseup` (button), `wheel` (+1 or -1) and `lock` (boolean, pointer captured or released).
  */
 export class EngineContext extends EventEmitter {
-  /** False until `/start`; the simulation and interaction are paused while false. */
+  /** False until `/start`; the simulation is paused while false. */
   public started = false;
   public readonly commands = new CommandRegistry();
   /** Full-screen shader passes applied to every frame; see `ScreenPass`. */
@@ -120,7 +111,6 @@ export class EngineContext extends EventEmitter {
     public readonly world: ProceduralWorld,
     /** Null when `EngineWorkerOptions.player` is `false` — see that option's doc comment. */
     public readonly player: Player | null,
-    public readonly interaction: PlayerInteraction | null,
     public readonly spawnPoint: BlockPosition,
     /** Shared particle pool, simulated by the engine; plugins decide what to emit. */
     public readonly particles: VoxelParticles
@@ -170,6 +160,14 @@ export class EngineContext extends EventEmitter {
     const shadowRes = quality === 'ultra' ? 3072 : 2048;
     this.world.setShadows(quality === 'high' || quality === 'ultra', { resolution: shadowRes });
     this.emit('shaders:quality', quality);
+  }
+
+  /** Free flight without collision, or walking with gravity. Announced to the page as `player:mode`. */
+  public setFlight(enabled: boolean): void {
+    if (!this.player) return;
+    const mode: PlayerMode = enabled ? 'debug' : 'normal';
+    this.player.setMode(mode);
+    this.emitToMain('player:mode', { mode });
   }
 
   public executeCommand(command: string, args: string[] = []): boolean {
@@ -277,7 +275,7 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
     }
     if (!ctx) return;
 
-    const { camera, renderer, player, interaction } = ctx;
+    const { camera, renderer, player } = ctx;
     switch (type) {
       case 'resize':
         camera.aspect = payload.width / payload.height;
@@ -287,7 +285,6 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
         break;
       case 'keydown':
         player?.onKeyDown(payload.key);
-        interaction?.onKeyDown(payload.key);
         ctx.emit('keydown', payload.key);
         break;
       case 'keyup':
@@ -301,40 +298,29 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
         player?.onMouseMove(payload.movementX, payload.movementY);
         break;
       case 'mousedown':
-        interaction?.onMouseDown(payload.button);
+        ctx.emit<number>('mousedown', payload.button);
         break;
       case 'mouseup':
-        interaction?.onMouseUp(payload.button);
+        ctx.emit<number>('mouseup', payload.button);
         break;
       case 'lock_state':
         player?.setLock(payload.isLocked);
-        interaction?.setLock(payload.isLocked);
-        break;
-      case 'select_block':
-        interaction?.setSelectedBlockType(payload.type);
-        break;
-      case 'select_slot':
-        interaction?.selectSlot(payload.index);
-        break;
-      case 'set_hotbar':
-        if (payload?.types && Array.isArray(payload.types)) {
-          interaction?.setHotbar(payload.types);
-        }
+        ctx.emit<boolean>('lock', payload.isLocked);
         break;
       case 'wheel':
-        interaction?.onWheel(payload.direction);
+        ctx.emit<number>('wheel', payload.direction);
         break;
       case 'command': {
         try {
           const handled = ctx.executeCommand(payload.command, payload.args);
           if (!handled && typeof payload.command === 'string' && payload.command.trim().startsWith('/')) {
-            ctx.emitToMain('chat:message', {
+            ctx.emitToMain('command:output', {
               text: `Comando desconhecido: ${payload.command}. Use /help para listar os comandos.`
             });
           }
         } catch (err: any) {
           console.error('[EngineWorker:COMMAND_ERROR]', payload.command, err);
-          ctx.emitToMain('chat:message', {
+          ctx.emitToMain('command:output', {
             text: `Erro ao executar ${payload.command}: ${err?.message || String(err)}`
           });
         }
@@ -466,11 +452,9 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
         scale: playerScale,
         ...(options.player ?? {})
       });
-  const interaction = options.player === false ? null : new PlayerInteraction(camera, world);
-  if (options.hotbar && interaction) interaction.setHotbar(options.hotbar);
 
   const ctx = new EngineContext(
-    renderer, scene, camera, world, player, interaction,
+    renderer, scene, camera, world, player,
     options.spawnPoint ?? { x: 0, y: 40, z: 0 },
     new VoxelParticles(scene, world)
   );
@@ -480,30 +464,6 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       player?.setScale(data.scale);
     }
   });
-
-  if (interaction) {
-    interaction.onBlockDestroyed = (pos, normal, blockType) => {
-      const event: BlockInteractionEvent = {
-        position: { x: pos.x, y: pos.y, z: pos.z },
-        normal: { x: normal.x, y: normal.y, z: normal.z },
-        blockType
-      };
-      ctx.emit('block:break', event);
-      ctx.emitToMain('block:break', event);
-    };
-    interaction.onBlockPlaced = (pos, normal, blockType) => {
-      const event: BlockInteractionEvent = {
-        position: { x: pos.x, y: pos.y, z: pos.z },
-        normal: { x: normal.x, y: normal.y, z: normal.z },
-        blockType
-      };
-      ctx.emit('block:place', event);
-      ctx.emitToMain('block:place', event);
-    };
-    interaction.onSelectionChange = (type, slot) => {
-      self.postMessage({ type: 'selection_change', payload: { type, slot } });
-    };
-  }
 
   ctx.maxFps = options.maxFps ?? null;
   registerCoreCommands(ctx);
@@ -564,7 +524,6 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       if (loop.maxFps !== ctx.maxFps) loop.maxFps = ctx.maxFps;
       if (ctx.started) {
         player?.render(alpha * (1000 / targetTps), frameDeltaMs);
-        interaction?.update(frameDeltaMs);
         world.renderFluids(frameDeltaMs);
         ctx.emit<RenderEvent>('render', { alpha, frameDeltaMs });
         profiler.measure('entidades', () => world.renderEntities(alpha, frameDeltaMs));

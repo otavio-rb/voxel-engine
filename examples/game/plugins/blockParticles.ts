@@ -1,4 +1,5 @@
-import { blockRegistry, type BlockInteractionEvent, type EnginePlugin } from '@voxel/engine/worker';
+import { blockRegistry, type EnginePlugin } from '@voxel/engine/worker';
+import type { BlockInteractionEvent } from '../../shared/blockInteraction';
 
 /** Fragments per axis inside the broken block (4×4×4 = 64, like Minecraft). */
 const GRID = 4;

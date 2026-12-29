@@ -1,7 +1,8 @@
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, blockRegistry, raycastVoxel } from '@voxel/engine/worker';
+import type { BlockInteractionPlugin } from '../../../shared/blockInteraction';
 import { BRUSH_RADII, DEFAULT_BRUSH, brushCenter, keepForward, playerBox, type BrushAction, type BrushSizes } from '../brush';
-import { PLAYER_BODY } from '../config';
+import { PLAYER_BODY, REACH } from '../config';
 import type { SetBrushMessage } from '../types';
 import { applyBody } from './body';
 
@@ -27,12 +28,13 @@ export class SculptorPlugin implements EnginePlugin {
   private readonly look = new Vector3();
   private readonly center = new Vector3();
 
+  constructor(private readonly blocks: BlockInteractionPlugin) {}
+
   public setup(ctx: EngineContext): void {
-    const { interaction, player } = ctx;
+    const { player } = ctx, { interaction } = this.blocks;
     if (!interaction || !player) return;
 
-    // Alcance em blocos: esculpir minivoxel exige chegar longe
-    interaction.reach = 8 * ctx.voxelsPerBlock;
+    interaction.reach = REACH;
 
     const max = BRUSH_RADII[BRUSH_RADII.length - 1];
     ctx.onMessage<SetBrushMessage>('tiny:set_brush', (data) => {
@@ -66,7 +68,7 @@ export class SculptorPlugin implements EnginePlugin {
         solid ? playerBox(player.body) : undefined);
     };
 
-    // Substitui a interacao de 1 voxel da engine por edicao de volume.
+    // Substitui a interacao de 1 voxel por edicao de volume.
     interaction.clickHandler = (button: number) => {
       const hit = aim();
       if (!hit || (button !== 0 && button !== 2)) return true;
@@ -89,7 +91,7 @@ export class SculptorPlugin implements EnginePlugin {
       const hit = aim();
       for (const action of ['carve', 'build'] as const) {
         const lines = outlines[action], radius = this.sizes[action] * ctx.voxelsPerBlock;
-        // Um voxel so ja tem o contorno da engine.
+        // Um voxel so ja tem o contorno da mira.
         lines.visible = hit !== null && radius > 0.5;
         if (!lines.visible) continue;
         lines.position.copy(place(hit!, action));
