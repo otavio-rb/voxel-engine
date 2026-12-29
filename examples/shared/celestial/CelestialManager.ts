@@ -7,6 +7,7 @@ import {
   LineBasicMaterial,
   AdditiveBlending
 } from 'three';
+import { SceneObjects } from '@voxel/engine/worker';
 import { Star, StarOptions } from './Star';
 import { Planet, PlanetOptions } from './Planet';
 import { PlasmaStream } from './PlasmaStream';
@@ -22,8 +23,8 @@ interface PrimaryAttractor {
 }
 
 export class CelestialManager {
-  private stars: Set<Star> = new Set();
-  private planets: Set<Planet> = new Set();
+  private readonly stars: SceneObjects<Star>;
+  private readonly planets: SceneObjects<Planet>;
   private plasmaStreams: Map<string, PlasmaStream> = new Map();
   private readonly scene: Scene;
 
@@ -31,6 +32,8 @@ export class CelestialManager {
 
   constructor(scene: Scene) {
     this.scene = scene;
+    this.stars = new SceneObjects(scene);
+    this.planets = new SceneObjects(scene);
   }
 
   public spawnStar(options: StarOptions, blackHoles?: BlackHole[]): Star {
@@ -64,7 +67,7 @@ export class CelestialManager {
       }
     } else if (this.stars.size > 0) {
       // Se já existe outra estrela, coloca em órbita mútua (sistema binário estável)
-      const existingStar = Array.from(this.stars)[0];
+      const existingStar = [...this.stars][0];
       if (!existingStar.isDisposed) {
         const toOther = new Vector3().subVectors(existingStar.position, star.position);
         const dist = toOther.length();
@@ -85,7 +88,6 @@ export class CelestialManager {
     }
 
     this.stars.add(star);
-    this.scene.add(star);
 
     const posStr = `[${Math.round(star.position.x)}, ${Math.round(star.position.y)}, ${Math.round(star.position.z)}]`;
     this.onChatMessage?.(
@@ -181,8 +183,8 @@ export class CelestialManager {
     }
 
     // 2. Determinar raio orbital seguro e faixa de órbita (planetary lane)
-    const existingPlanets = Array.from(this.planets).filter(
-      (p) => !p.isDisposed && p.position.distanceTo(primary!.position) < 180
+    const existingPlanets = [...this.planets].filter(
+      (p) => p.position.distanceTo(primary!.position) < 180
     );
     const laneIndex = existingPlanets.length;
     // Distância mínima segura: pelo menos 3x o raio da estrela + folga para nunca sobrepor
@@ -249,7 +251,6 @@ export class CelestialManager {
     planet.orbitLine = orbitLine as any;
 
     this.planets.add(planet);
-    this.scene.add(planet);
 
     this.onChatMessage?.(
       `🪐 Planeta (${planet.planetType}) entrou em órbita de ${primary.name}! Raio: ${laneDist.toFixed(1)} blocos | Vel: ${vCirc.toFixed(1)} m/s`
@@ -264,8 +265,8 @@ export class CelestialManager {
     const softening = 1.0;
 
     const activeHoles = blackHoleManager ? blackHoleManager.getBlackHoles().filter((h) => !h.isDisposed && !h.isImploding) : [];
-    const activeStars = Array.from(this.stars).filter((s) => !s.isDisposed);
-    const activePlanets = Array.from(this.planets).filter((p) => !p.isDisposed);
+    const activeStars = [...this.stars];
+    const activePlanets = [...this.planets];
 
     // Sub-stepping para integração orbital ultra-estável (Symplectic Euler em 4 sub-passos)
     const subSteps = 4;
@@ -287,7 +288,6 @@ export class CelestialManager {
             hole.spawnGravitationalWaveRing(starColors.corona);
             hole.mass += star.mass * 0.8;
             star.dispose();
-            this.stars.delete(star);
             this.onChatMessage?.(
               `💥 A estrela foi tragada pelo horizonte de eventos! Os anéis de poeira do buraco negro absorveram sua cor!`
             );
@@ -331,7 +331,6 @@ export class CelestialManager {
           if (dist <= star.radius * 0.95) {
             this.onChatMessage?.(`💥 O planeta (${planet.planetType}) mergulhou na fotosfera estelar e foi incinerado!`);
             planet.dispose();
-            this.planets.delete(planet);
             break;
           }
 
@@ -350,7 +349,6 @@ export class CelestialManager {
           if (dist <= hole.coreRadius * 1.15) {
             this.onChatMessage?.(`🌀 O planeta (${planet.planetType}) cruzou o horizonte de eventos e foi espaguetificado pelo buraco negro!`);
             planet.dispose();
-            this.planets.delete(planet);
             break;
           }
 
@@ -385,13 +383,8 @@ export class CelestialManager {
     }
 
     // ── 4. Atualizar Rotações e Shaders dos Corpos Celestes ─────────────────
-    for (const star of activeStars) {
-      if (!star.isDisposed) star.update(delta);
-    }
-
-    for (const planet of activePlanets) {
-      if (!planet.isDisposed) planet.update(delta);
-    }
+    this.stars.update(dtSeconds);
+    this.planets.update(dtSeconds);
 
     // ── 5. Canibalismo Estelar: Riacho de Plasma (Tidal Disruption Event) ────
     const activeStreamKeys = new Set<string>();
@@ -442,7 +435,6 @@ export class CelestialManager {
           // Se a estrela foi totalmente drenada ou cruzou o horizonte de eventos final:
           if (isDestroyed || dist <= hole.coreRadius * 1.25) {
             star.dispose();
-            this.stars.delete(star);
 
             stream.dispose();
             this.plasmaStreams.delete(streamKey);
@@ -473,7 +465,7 @@ export class CelestialManager {
     }
   }
 
-  public getStars(): ReadonlySet<Star> {
+  public getStars(): Iterable<Star> {
     return this.stars;
   }
 
@@ -483,14 +475,8 @@ export class CelestialManager {
     }
     this.plasmaStreams.clear();
 
-    for (const star of this.stars) {
-      star.dispose();
-    }
     this.stars.clear();
 
-    for (const planet of this.planets) {
-      planet.dispose();
-    }
     this.planets.clear();
 
     this.onChatMessage?.('✨ Todos os corpos celestes foram dissipados.');

@@ -1,6 +1,7 @@
 import { Vector3, Mesh, BoxGeometry, MeshStandardMaterial, Scene } from 'three';
 import ProceduralWorld from '../world/ProceduralWorld';
 import { KinematicBody } from '../physics/AABBPhysics';
+import { releaseObject } from './SceneObject';
 
 export interface EntityDimensions {
   width: number;
@@ -102,22 +103,6 @@ export abstract class Entity {
   }
 
   public dispose(): void {
-    if (this.mesh) {
-      this.mesh.traverse((child) => {
-        if ((child as Mesh).isMesh) {
-          const m = child as Mesh;
-          if (m.geometry) {
-            m.geometry.dispose();
-          }
-          if (m.material) {
-            if (Array.isArray(m.material)) {
-              m.material.forEach((mat) => mat.dispose());
-            } else {
-              m.material.dispose();
-            }
-          }
-        }
-      });
-    }
+    releaseObject(this.mesh);
   }
 }

@@ -8,17 +8,17 @@ import {
   Matrix4,
   Mesh,
   MeshBasicMaterial,
-  Object3D,
   RingGeometry,
   ShaderMaterial,
   Vector3
 } from 'three';
-import type { Player } from '@voxel/engine/worker';
+import { SceneObject, type Player } from '@voxel/engine/worker';
 
 const DEBRIS_COUNT = 32;
 
 export interface TornadoOptions {
   position: Vector3;
+  player: Player;
   radius?: number;
   height?: number;
   lifetime?: number;
@@ -33,10 +33,7 @@ export interface TornadoOptions {
  * - Suction physics: pulls player inward, spins them in the vortex, and lifts them skyward
  * - Complete fallback to unlit materials when shaders are disabled
  */
-export class Tornado {
-  public readonly group = new Object3D();
-  public readonly position: Vector3;
-  public isDisposed = false;
+export class Tornado extends SceneObject {
   public elapsed = 0;
   public lifetime: number;
   public readonly baseRadius: number;
@@ -61,8 +58,9 @@ export class Tornado {
   private roamVelocity = new Vector3();
   private fancy = true;
 
-  constructor(options: TornadoOptions) {
-    this.position = options.position.clone();
+  constructor(private readonly options: TornadoOptions) {
+    super();
+    this.position.copy(options.position);
     this.baseRadius = options.radius ?? 4.0;
     this.height = options.height ?? 175.0;
     this.lifetime = options.lifetime ?? 180.0; // 3 minutes default
@@ -71,8 +69,7 @@ export class Tornado {
     const speed = options.roamSpeed ?? 3.5;
     this.roamVelocity.set(Math.cos(angle) * speed, 0, Math.sin(angle) * speed);
 
-    this.group.name = 'Tornado';
-    this.group.position.copy(this.position);
+    this.name = 'Tornado';
 
     // ── 1. Outer Funnel ──
     // Tapered cylinder: radiusTop=26, radiusBottom=4, height=175
@@ -176,7 +173,7 @@ export class Tornado {
     });
 
     this.funnelMesh = new Mesh(funnelGeom, this.funnelShaderMat);
-    this.group.add(this.funnelMesh);
+    this.add(this.funnelMesh);
 
     // ── 2. Inner Dark Core ──
     const innerGeom = new CylinderGeometry(18, this.baseRadius * 0.6, this.height, 20, 16, true);
@@ -221,7 +218,7 @@ export class Tornado {
     });
 
     this.innerMesh = new Mesh(innerGeom, this.innerShaderMat);
-    this.group.add(this.innerMesh);
+    this.add(this.innerMesh);
 
     // ── 3. Ground Dust Bowl (Expanding ground disc) ──
     const dustBowlGeom = new RingGeometry(this.baseRadius * 0.3, this.baseRadius * 3.5, 32);
@@ -267,7 +264,7 @@ export class Tornado {
     });
 
     this.dustBowlMesh = new Mesh(dustBowlGeom, this.dustBowlShaderMat);
-    this.group.add(this.dustBowlMesh);
+    this.add(this.dustBowlMesh);
 
     // ── 4. Orbiting Debris Voxels (Wood, Dirt, Stone) ──
     const boxGeom = new BoxGeometry(0.8, 0.8, 0.8);
@@ -284,7 +281,7 @@ export class Tornado {
         rotSpeed: 3.0 + Math.random() * 4.0
       });
     }
-    this.group.add(this.debrisMesh);
+    this.add(this.debrisMesh);
   }
 
   public setShaderQuality(fancy: boolean): void {
@@ -300,17 +297,16 @@ export class Tornado {
     }
   }
 
-  public update(dtSeconds: number, player?: Player): void {
+  public update(dtSeconds: number): void {
     this.elapsed += dtSeconds;
     if (this.elapsed >= this.lifetime) {
-      this.isDisposed = true;
+      this.dispose();
       return;
     }
 
     // Wandering motion
     this.position.x += this.roamVelocity.x * dtSeconds;
     this.position.z += this.roamVelocity.z * dtSeconds;
-    this.group.position.copy(this.position);
 
     // Funnel rotation
     this.funnelMesh.rotation.y += 2.8 * dtSeconds;
@@ -349,12 +345,10 @@ export class Tornado {
     this.debrisMesh.instanceMatrix.needsUpdate = true;
 
     // ── Physics Suction on Player ──
-    if (player) {
-      this.applySuction(player, dtSeconds);
-    }
+    this.applySuction(this.options.player);
   }
 
-  private applySuction(player: Player, dtSeconds: number): void {
+  private applySuction(player: Player): void {
     const pPos = player.camera.position;
     const toCenter = new Vector3(this.position.x - pPos.x, 0, this.position.z - pPos.z);
     const dist = toCenter.length();
@@ -387,19 +381,11 @@ export class Tornado {
     }
   }
 
-  public dispose(): void {
-    this.isDisposed = true;
-    this.group.parent?.remove(this.group);
-    this.funnelMesh.geometry.dispose();
-    this.funnelShaderMat.dispose();
-    this.funnelFallbackMat.dispose();
-    this.innerMesh.geometry.dispose();
-    this.innerShaderMat.dispose();
-    this.innerFallbackMat.dispose();
-    this.dustBowlMesh.geometry.dispose();
-    this.dustBowlShaderMat.dispose();
-    this.dustBowlFallbackMat.dispose();
-    this.debrisMesh.geometry.dispose();
-    (this.debrisMesh.material as MeshBasicMaterial).dispose();
+  protected override release(): void {
+    // So um dos dois conjuntos esta em uso.
+    for (const material of [
+      this.funnelShaderMat, this.innerShaderMat, this.dustBowlShaderMat,
+      this.funnelFallbackMat, this.innerFallbackMat, this.dustBowlFallbackMat
+    ]) material.dispose();
   }
 }

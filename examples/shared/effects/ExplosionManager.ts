@@ -1,13 +1,11 @@
 import { Scene, Vector3 } from 'three';
 import { Explosion, ExplosionOptions } from './Explosion';
 import { NuclearExplosion, NuclearExplosionOptions } from './NuclearExplosion';
-import { Player } from '@voxel/engine/worker';
-import { ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 export class ExplosionManager {
-  private explosions: Set<Explosion> = new Set();
-  private nuclearExplosions: Set<NuclearExplosion> = new Set();
-  private readonly scene: Scene;
+  private readonly explosions: SceneObjects<Explosion>;
+  private readonly nuclearExplosions: SceneObjects<NuclearExplosion>;
 
   public onExplosion?: (info: {
     position: Vector3;
@@ -16,7 +14,8 @@ export class ExplosionManager {
   }) => void;
 
   constructor(scene: Scene) {
-    this.scene = scene;
+    this.explosions = new SceneObjects(scene);
+    this.nuclearExplosions = new SceneObjects(scene);
   }
 
   public createExplosion(
@@ -39,7 +38,6 @@ export class ExplosionManager {
     });
 
     this.explosions.add(explosion);
-    this.scene.add(explosion);
 
     // ── 3. Knockback e Tremor no Jogador ─────────────────────────────────────
     const toPlayer = new Vector3().subVectors(player.camera.position, options.position);
@@ -118,7 +116,6 @@ export class ExplosionManager {
     });
 
     this.nuclearExplosions.add(nuke);
-    this.scene.add(nuke);
 
     // 3. Tremor sísmico nuclear e onda de choque de pressão colossal
     const toPlayer = new Vector3().subVectors(player.camera.position, options.position);
@@ -175,42 +172,20 @@ export class ExplosionManager {
   }
 
   public update(delta: number): void {
-    const dtSeconds = delta / 1000;
-
-    for (const exp of this.explosions) {
-      if (exp.isDisposed) {
-        this.explosions.delete(exp);
-        continue;
-      }
-      exp.update(dtSeconds);
-    }
-
-    for (const nuke of this.nuclearExplosions) {
-      if (nuke.isDisposed) {
-        this.nuclearExplosions.delete(nuke);
-        continue;
-      }
-      nuke.update(dtSeconds);
-    }
+    this.explosions.update(delta / 1000);
+    this.nuclearExplosions.update(delta / 1000);
   }
 
-  public getExplosions(): ReadonlySet<Explosion> {
+  public getExplosions(): Iterable<Explosion> {
     return this.explosions;
   }
 
-  public getNuclearExplosions(): ReadonlySet<NuclearExplosion> {
+  public getNuclearExplosions(): Iterable<NuclearExplosion> {
     return this.nuclearExplosions;
   }
 
   public clear(): void {
-    for (const exp of this.explosions) {
-      exp.dispose();
-    }
     this.explosions.clear();
-
-    for (const nuke of this.nuclearExplosions) {
-      nuke.dispose();
-    }
     this.nuclearExplosions.clear();
   }
 

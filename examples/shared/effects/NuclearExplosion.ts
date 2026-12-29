@@ -1,5 +1,4 @@
 import {
-  Group,
   Mesh,
   SphereGeometry,
   CylinderGeometry,
@@ -16,7 +15,7 @@ import {
   DoubleSide,
   AdditiveBlending
 } from 'three';
-import { blockRegistry } from '@voxel/engine/worker';
+import { SceneObject, blockRegistry } from '@voxel/engine/worker';
 
 export interface NuclearExplosionOptions {
   position: Vector3;
@@ -40,11 +39,10 @@ interface SmokeBillow {
   angle: number;
 }
 
-export class NuclearExplosion extends Group {
+export class NuclearExplosion extends SceneObject {
   public readonly craterRadius: number;
   public readonly cloudHeight: number;
   public readonly duration: number;
-  public isDisposed = false;
 
   private elapsedTime = 0;
 
@@ -541,52 +539,5 @@ export class NuclearExplosion extends Group {
         d.mesh.scale.set(shrink, shrink, shrink);
       }
     }
-  }
-
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    if (this.lightningLines) {
-      this.remove(this.lightningLines);
-      this.lightningLines.geometry.dispose();
-      (this.lightningLines.material as LineBasicMaterial).dispose();
-      this.lightningLines = undefined;
-    }
-
-    this.fireballMesh.geometry.dispose();
-    this.fireballMat.dispose();
-
-    this.stemMesh.geometry.dispose();
-    this.stemMat.dispose();
-
-    this.capDomeMesh.geometry.dispose();
-    this.capDomeMat.dispose();
-
-    this.billowGeometry.dispose();
-
-    this.wilsonRingUpper.geometry.dispose();
-    this.shockMatUpper.dispose();
-
-    this.wilsonRingLower.geometry.dispose();
-    this.shockMatLower.dispose();
-
-    this.groundShockwave.geometry.dispose();
-    this.groundShockMat.dispose();
-
-    this.debrisGeometry.dispose();
-    for (const mat of this.debrisMaterialCache.values()) {
-      mat.dispose();
-    }
-    this.debrisMaterialCache.clear();
-
-    for (const d of this.debris) {
-      this.remove(d.mesh);
-    }
-    this.debris.length = 0;
   }
 }

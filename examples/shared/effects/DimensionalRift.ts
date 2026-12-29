@@ -1,5 +1,4 @@
 import {
-  Group,
   Mesh,
   PlaneGeometry,
   RingGeometry,
@@ -17,6 +16,7 @@ import {
   Quaternion,
   Camera
 } from 'three';
+import { SceneObject } from '@voxel/engine/worker';
 
 export interface DimensionalRiftOptions {
   position: Vector3;
@@ -24,7 +24,7 @@ export interface DimensionalRiftOptions {
   accentColor?: number;
 }
 
-export class DimensionalRift extends Group {
+export class DimensionalRift extends SceneObject {
   // 1. Fenda de Plasma Central
   private fissureMesh: Mesh;
   private fissureMaterial: ShaderMaterial;
@@ -53,7 +53,6 @@ export class DimensionalRift extends Group {
 
   private elapsedTime = 0;
   public suctionIntensity = 0.0;
-  public isDisposed = false;
   public readonly targetDimId: string;
   public readonly basePosition: Vector3;
   private readonly parentQuat = new Quaternion();
@@ -405,35 +404,5 @@ export class DimensionalRift extends Group {
     const pulseScale = 0.5 + this.pulseProgress * 5.0;
     this.pulseWaveMesh.scale.set(pulseScale, pulseScale, 1.0);
     (this.pulseWaveMesh.material as MeshBasicMaterial).opacity = Math.max(0, (1.0 - this.pulseProgress) * 0.75);
-  }
-
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    this.fissureMesh.geometry.dispose();
-    this.fissureMaterial.dispose();
-
-    this.accretionMesh.geometry.dispose();
-    this.accretionMaterial.dispose();
-
-    this.haloMesh.geometry.dispose();
-    this.haloMaterial.dispose();
-
-    for (const s of this.shards) {
-      s.geometry.dispose();
-      (s.material as MeshBasicMaterial).dispose();
-    }
-    this.shards = [];
-
-    this.particles.geometry.dispose();
-    (this.particles.material as PointsMaterial).dispose();
-
-    this.pulseWaveMesh.geometry.dispose();
-    (this.pulseWaveMesh.material as MeshBasicMaterial).dispose();
   }
 }

@@ -1,10 +1,10 @@
-import { Group, Vector3 } from 'three';
+import { SceneObject } from '@voxel/engine/worker';
+import { Vector3 } from 'three';
 
-export abstract class CelestialBody extends Group {
+export abstract class CelestialBody extends SceneObject {
   public velocity: Vector3 = new Vector3();
   public mass: number;
   public radius: number;
-  public isDisposed: boolean = false;
 
   constructor(mass: number, radius: number) {
     super();
@@ -43,7 +43,4 @@ export abstract class CelestialBody extends Group {
     const accel = this.getGravitationalAcceleration(otherPos, otherMass, G, softening);
     this.velocity.addScaledVector(accel, dtSeconds);
   }
-
-  public abstract update(delta: number): void;
-  public abstract dispose(): void;
 }

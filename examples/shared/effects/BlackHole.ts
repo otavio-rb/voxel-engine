@@ -1,5 +1,4 @@
 import {
-  Group,
   Mesh,
   SphereGeometry,
   RingGeometry,
@@ -16,12 +15,12 @@ import {
   DoubleSide,
   AdditiveBlending
 } from 'three';
-import { Player } from '@voxel/engine/worker';
-import { ProceduralWorld } from '@voxel/engine/worker';
-import { blockRegistry } from '@voxel/engine/worker';
+import { SceneObject, blockRegistry, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 export interface BlackHoleOptions {
   position: Vector3;
+  player: Player;
+  world: ProceduralWorld;
   radius?: number;          // Raio do horizonte de eventos (default: 3.0)
   influenceRadius?: number; // Raio de atração gravitacional (default: 35.0)
   devourRadius?: number;    // Raio de destruição de voxels (default: 16.0)
@@ -39,7 +38,7 @@ interface DraggedBlock {
   blockType: number;
 }
 
-export class BlackHole extends Group {
+export class BlackHole extends SceneObject {
   public coreRadius: number;
   public baseRadius: number;
   public influenceRadius: number;
@@ -50,7 +49,6 @@ export class BlackHole extends Group {
   public targetScale = 1.0;
   public lifetime: number;
   public isImploding = false;
-  public isDisposed = false;
 
   private elapsedTime = 0;
   private devourTimer = 0;
@@ -300,10 +298,10 @@ export class BlackHole extends Group {
     return mat;
   }
 
-  public update(delta: number, player: Player, world: ProceduralWorld): void {
+  public update(dtSeconds: number): void {
     if (this.isDisposed) return;
 
-    const dtSeconds = delta / 1000;
+    const { player, world } = this.options;
     this.elapsedTime += dtSeconds;
 
     // ── Update Orbital Movement & Position ──────────────────────────────────
@@ -403,7 +401,7 @@ export class BlackHole extends Group {
     // ── Devour Voxel Terrain & Drag Blocks into the Sky ─────────────────────
     const radiusRatio = Math.max(0.6, this.coreRadius / 3.0);
     const devourInterval = Math.max(20, 80 / Math.sqrt(radiusRatio));
-    this.devourTimer += delta;
+    this.devourTimer += dtSeconds * 1000;
     if (this.devourTimer >= devourInterval) {
       this.devourTimer = 0;
       this.devourBlock(world);
@@ -775,51 +773,9 @@ export class BlackHole extends Group {
     other.dispose();
   }
 
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    if (this.mergerWaveMesh) {
-      this.mergerWaveMesh.geometry.dispose();
-      (this.mergerWaveMesh.material as MeshBasicMaterial).dispose();
-      this.mergerWaveMesh = null;
-    }
-
-    for (const b of this.draggedBlocks) {
-      this.remove(b.mesh);
-    }
-    this.draggedBlocks = [];
-
-    this.singularityMesh.geometry.dispose();
-    (this.singularityMesh.material as MeshBasicMaterial).dispose();
-
-    this.photonSphereMesh.geometry.dispose();
-    this.photonMaterial.dispose();
-
-    this.accretionDiskMesh.geometry.dispose();
-    this.verticalDiskMesh.geometry.dispose();
-    this.diskMaterial.dispose();
-
-    this.northJetMesh.geometry.dispose();
-    this.southJetMesh.geometry.dispose();
-    this.jetMaterial.dispose();
-
-    this.particles.geometry.dispose();
-    (this.particles.material as PointsMaterial).dispose();
-
-    if (this.shockwaveMesh) {
-      this.shockwaveMesh.geometry.dispose();
-      (this.shockwaveMesh.material as MeshBasicMaterial).dispose();
-    }
+  protected override release(): void {
+    // Os blocos arrastados dividem estes, e podem nao estar em cena agora.
     this.blockGeometry.dispose();
-
-    for (const mat of this.materialCache.values()) {
-      mat.dispose();
-    }
-    this.materialCache.clear();
+    for (const material of this.materialCache.values()) material.dispose();
   }
 }

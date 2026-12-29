@@ -303,10 +303,9 @@ export class Star extends CelestialBody {
     return false;
   }
 
-  public update(delta: number): void {
+  public update(dtSeconds: number): void {
     if (this.isDisposed) return;
 
-    const dtSeconds = delta / 1000;
     this.elapsedTime += dtSeconds;
 
     // Atualiza shaders
@@ -356,32 +355,5 @@ export class Star extends CelestialBody {
       arr[i * 3 + 2] = Math.sin(f.angle) * f.dist;
     }
     attr.needsUpdate = true;
-  }
-
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    this.photosphereMesh.geometry.dispose();
-    this.photosphereMat.dispose();
-
-    this.coronaMesh.geometry.dispose();
-    this.coronaMat.dispose();
-
-    this.flares.geometry.dispose();
-    (this.flares.material as PointsMaterial).dispose();
-
-    if (this.northJetMesh) {
-      this.northJetMesh.geometry.dispose();
-      (this.northJetMesh.material as MeshBasicMaterial).dispose();
-    }
-    if (this.southJetMesh) {
-      this.southJetMesh.geometry.dispose();
-      (this.southJetMesh.material as MeshBasicMaterial).dispose();
-    }
   }
 }

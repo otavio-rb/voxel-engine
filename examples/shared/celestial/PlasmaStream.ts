@@ -1,5 +1,4 @@
 import {
-  Group,
   Mesh,
   TubeGeometry,
   CubicBezierCurve3,
@@ -13,13 +12,13 @@ import {
   AdditiveBlending,
   DoubleSide
 } from 'three';
+import { SceneObject } from '@voxel/engine/worker';
 import { Star } from './Star';
 import { BlackHole } from '../effects/BlackHole';
 
-export class PlasmaStream extends Group {
+export class PlasmaStream extends SceneObject {
   public readonly star: Star;
   public readonly blackHole: BlackHole;
-  public isDisposed = false;
 
   private elapsedTime = 0;
   private tubeMesh: Mesh;
@@ -201,22 +200,5 @@ export class PlasmaStream extends Group {
       posArr[i * 3 + 2] = p.z + (Math.random() - 0.5) * jitter;
     }
     posAttr.needsUpdate = true;
-  }
-
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    if (this.tubeGeometry) {
-      this.tubeGeometry.dispose();
-    }
-    this.tubeMaterial.dispose();
-
-    this.particles.geometry.dispose();
-    (this.particles.material as PointsMaterial).dispose();
   }
 }

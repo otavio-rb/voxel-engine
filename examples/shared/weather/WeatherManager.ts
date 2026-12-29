@@ -1,5 +1,5 @@
 import { Color, PerspectiveCamera, Scene, Vector2, Vector3 } from 'three';
-import type { EngineContext, Player, ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, type EngineContext, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 import { WeatherPass } from './WeatherPass';
 import { WeatherParticles } from './WeatherParticles';
 import { Tornado } from './Tornado';
@@ -28,7 +28,7 @@ export class WeatherManager {
 
   private weatherPass: WeatherPass;
   private particles: WeatherParticles;
-  private tornadoes: Tornado[] = [];
+  private readonly tornadoes: SceneObjects<Tornado>;
 
   private lightningTimer = 0;
   private lightningDecay = 0;
@@ -45,6 +45,7 @@ export class WeatherManager {
     private readonly world: ProceduralWorld,
     private readonly player: Player
   ) {
+    this.tornadoes = new SceneObjects(scene);
     this.weatherPass = new WeatherPass();
     this.ctx.postProcessor.add(this.weatherPass);
 
@@ -112,7 +113,7 @@ export class WeatherManager {
     this.ctx.emitToMain('weather:changed', { weather: type, label: preset.label });
 
     // Auto-spawn tornadoes during severe tornado weather
-    if (type === 'tornado' && this.tornadoes.length === 0) {
+    if (type === 'tornado' && this.tornadoes.size === 0) {
       this.spawnTornadoAhead(36);
     }
   }
@@ -212,15 +213,8 @@ export class WeatherManager {
     }
 
     // ── 7. Update Active Tornadoes ──
-    for (let i = this.tornadoes.length - 1; i >= 0; i--) {
-      const tornado = this.tornadoes[i];
-      tornado.setLightningFlash(this.lightningDecay);
-      tornado.update(dtSeconds, this.player);
-      if (tornado.isDisposed) {
-        tornado.dispose();
-        this.tornadoes.splice(i, 1);
-      }
-    }
+    for (const tornado of this.tornadoes) tornado.setLightningFlash(this.lightningDecay);
+    this.tornadoes.update(dtSeconds);
 
     // ── 8. Update Atmospheric Lightning Flash ──
     if (this.fancyShaders && this.ctx.shadersEnabled) {
@@ -281,10 +275,9 @@ export class WeatherManager {
   }
 
   public spawnTornado(position: Vector3, radius = 4.0, height = 180.0): Tornado {
-    const tornado = new Tornado({ position, radius, height });
+    const tornado = new Tornado({ position, radius, height, player: this.player });
     tornado.setShaderQuality(this.fancyShaders && this.ctx.shadersEnabled);
-    this.tornadoes.push(tornado);
-    this.scene.add(tornado.group);
+    this.tornadoes.add(tornado);
     chat(this.ctx, `🌪️ Tornado formado em [${Math.round(position.x)}, ${Math.round(position.y)}, ${Math.round(position.z)}]!`);
     return tornado;
   }
@@ -298,8 +291,7 @@ export class WeatherManager {
   }
 
   public clearTornadoes(): void {
-    for (const t of this.tornadoes) t.dispose();
-    this.tornadoes.length = 0;
+    this.tornadoes.clear();
     chat(this.ctx, '🌪️ Tornados dissipados.');
   }
 

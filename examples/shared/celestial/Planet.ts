@@ -7,9 +7,9 @@ import {
   Vector3,
   Color,
   DoubleSide,
-  Line,
-  Material
+  Line
 } from 'three';
+import { releaseObject } from '@voxel/engine/worker';
 import { CelestialBody } from './CelestialBody';
 
 export type PlanetType = 'earth' | 'gas_giant' | 'lava' | 'ice';
@@ -172,10 +172,9 @@ export class Planet extends CelestialBody {
     }
   }
 
-  public update(delta: number): void {
+  public update(dtSeconds: number): void {
     if (this.isDisposed) return;
 
-    const dtSeconds = delta / 1000;
     this.elapsedTime += dtSeconds;
     this.surfaceMat.uniforms.uTime.value = this.elapsedTime;
 
@@ -186,29 +185,10 @@ export class Planet extends CelestialBody {
     }
   }
 
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    if (this.orbitLine) {
-      if (this.orbitLine.parent) {
-        this.orbitLine.parent.remove(this.orbitLine);
-      }
-      this.orbitLine.geometry.dispose();
-      (this.orbitLine.material as Material).dispose();
-      this.orbitLine = undefined;
-    }
-
-    this.surfaceMesh.geometry.dispose();
-    this.surfaceMat.dispose();
-
-    if (this.ringMesh) {
-      this.ringMesh.geometry.dispose();
-      (this.ringMesh.material as MeshBasicMaterial).dispose();
-    }
+  protected override release(): void {
+    if (!this.orbitLine) return;
+    this.orbitLine.removeFromParent();
+    releaseObject(this.orbitLine);
+    this.orbitLine = undefined;
   }
 }

@@ -1,5 +1,4 @@
 import {
-  Group,
   Mesh,
   CylinderGeometry,
   SphereGeometry,
@@ -14,6 +13,7 @@ import {
   BufferAttribute,
   LineBasicMaterial
 } from 'three';
+import { SceneObject } from '@voxel/engine/worker';
 
 export type BeamType = 'lightning' | 'laser' | 'orbital' | 'kamehameha';
 
@@ -27,12 +27,11 @@ export interface BeamOptions {
   radius?: number;         // Raio da explosão no ponto de impacto (default: 4.5, kamehameha: 12.0)
 }
 
-export class Beam extends Group {
+export class Beam extends SceneObject {
   public readonly origin = new Vector3();
   public readonly target = new Vector3();
   public readonly type: BeamType;
   public readonly duration: number;
-  public isDisposed = false;
   public elapsedTime = 0;
 
   public get progress(): number {
@@ -426,48 +425,6 @@ export class Beam extends Group {
       const ringScale = 1.0 + progress * 2.5;
       this.impactRing.scale.set(ringScale, ringScale, 1.0);
       (this.impactRing.material as MeshBasicMaterial).opacity = opacity;
-    }
-  }
-
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    if (this.coreMesh) {
-      this.coreMesh.geometry.dispose();
-      (this.coreMesh.material as MeshBasicMaterial).dispose();
-    }
-    if (this.glowMesh) {
-      this.glowMesh.geometry.dispose();
-      (this.glowMesh.material as MeshBasicMaterial).dispose();
-    }
-    if (this.outerGlowMesh) {
-      this.outerGlowMesh.geometry.dispose();
-      (this.outerGlowMesh.material as MeshBasicMaterial).dispose();
-    }
-    if (this.originSphere) {
-      this.originSphere.geometry.dispose();
-      (this.originSphere.material as MeshBasicMaterial).dispose();
-    }
-    if (this.headSphere) {
-      this.headSphere.geometry.dispose();
-      (this.headSphere.material as MeshBasicMaterial).dispose();
-    }
-    if (this.lightningLines) {
-      this.lightningLines.geometry.dispose();
-      (this.lightningLines.material as LineBasicMaterial).dispose();
-    }
-    if (this.impactRing) {
-      this.impactRing.geometry.dispose();
-      (this.impactRing.material as MeshBasicMaterial).dispose();
-    }
-    for (const ring of this.surgeRings) {
-      ring.geometry.dispose();
-      (ring.material as MeshBasicMaterial).dispose();
     }
   }
 }

@@ -59,6 +59,8 @@ function fallbackFor(shader: ShaderMaterial, d: Drawable): Material {
     : d.isLine ? new LineBasicMaterial(common)
     : new MeshBasicMaterial(common);
   fallbacks.set(shader, simple);
+  // Quem descarta o efeito so alcanca o material em uso.
+  simple.addEventListener('dispose', () => shader.dispose());
   return simple;
 }
 

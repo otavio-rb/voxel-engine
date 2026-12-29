@@ -1,12 +1,10 @@
 import { Scene, Vector3, Mesh, SphereGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide } from 'three';
 import { Beam, BeamOptions, BeamType } from './Beam';
 import { ExplosionManager } from './ExplosionManager';
-import { Player } from '@voxel/engine/worker';
-import { ProceduralWorld } from '@voxel/engine/worker';
-import { raycastVoxel } from '@voxel/engine/worker';
+import { SceneObjects, raycastVoxel, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 export class BeamManager {
-  private beams: Set<Beam> = new Set();
+  private readonly beams: SceneObjects<Beam>;
   private readonly scene: Scene;
 
   private chargingPlayer: Player | null = null;
@@ -29,6 +27,7 @@ export class BeamManager {
 
   constructor(scene: Scene) {
     this.scene = scene;
+    this.beams = new SceneObjects(scene);
   }
 
   public fireBeam(
@@ -39,7 +38,6 @@ export class BeamManager {
   ): Beam {
     const beam = new Beam(options);
     this.beams.add(beam);
-    this.scene.add(beam);
 
     const radius = options.radius ?? (options.type === 'orbital' ? 10.0 : 5.0);
     const power = options.type === 'orbital' ? 2.5 : options.type === 'lightning' ? 1.5 : 1.1;
@@ -278,7 +276,6 @@ export class BeamManager {
     });
 
     this.beams.add(beam);
-    this.scene.add(beam);
 
     this.onBeamFired?.({
       type: 'kamehameha',
@@ -321,21 +318,12 @@ export class BeamManager {
       this.chargingPlayer.addCameraShake(0.015 + ratio * 0.05);
     }
 
-    for (const beam of this.beams) {
-      if (beam.isDisposed) {
-        this.beams.delete(beam);
-        continue;
-      }
-      beam.update(dtSeconds);
-    }
+    this.beams.update(dtSeconds);
   }
 
   public clear(): void {
     this.cleanupChargeVisuals();
     this.chargingPlayer = null;
-    for (const beam of this.beams) {
-      beam.dispose();
-    }
     this.beams.clear();
   }
 

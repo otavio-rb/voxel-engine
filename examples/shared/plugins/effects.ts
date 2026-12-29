@@ -18,7 +18,7 @@ export const effectsPlugin: EnginePlugin = {
     const { scene, camera, world, player, commands } = ctx;
     if (!player) return;
 
-    const blackHoleManager = new BlackHoleManager(scene);
+    const blackHoleManager = new BlackHoleManager(scene, player, world);
     blackHoleManager.onChatMessage = (text) => chat(ctx, text);
     blackHoleManager.onMerger = (pos, newRadius) => {
       ctx.emitToMain('blackhole:merger', { x: pos.x, y: pos.y, z: pos.z, radius: newRadius });
@@ -48,7 +48,7 @@ export const effectsPlugin: EnginePlugin = {
     let tick = 0;
 
     ctx.on<FixedUpdateEvent>('fixedUpdate', ({ deltaMs }) => {
-      blackHoleManager.update(deltaMs, player, world);
+      blackHoleManager.update(deltaMs);
       celestialManager.update(deltaMs, blackHoleManager);
       explosionManager.update(deltaMs);
       beamManager.update(deltaMs);

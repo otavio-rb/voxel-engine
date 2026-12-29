@@ -1,5 +1,4 @@
 import {
-  Group,
   Mesh,
   SphereGeometry,
   RingGeometry,
@@ -11,7 +10,7 @@ import {
   AdditiveBlending,
   ShaderMaterial
 } from 'three';
-import { blockRegistry } from '@voxel/engine/worker';
+import { SceneObject, blockRegistry } from '@voxel/engine/worker';
 
 export interface ExplosionOptions {
   position: Vector3;
@@ -29,10 +28,9 @@ interface VoxelDebris {
   angularVelocity: Vector3;
 }
 
-export class Explosion extends Group {
+export class Explosion extends SceneObject {
   public readonly radius: number;
   public readonly power: number;
-  public isDisposed = false;
 
   private elapsedTime = 0;
   private readonly maxDuration: number;
@@ -261,31 +259,5 @@ export class Explosion extends Group {
         d.mesh.scale.set(shrink, shrink, shrink);
       }
     }
-  }
-
-  public dispose(): void {
-    if (this.isDisposed) return;
-    this.isDisposed = true;
-
-    if (this.parent) {
-      this.parent.remove(this);
-    }
-
-    this.fireballMesh.geometry.dispose();
-    this.fireMat.dispose();
-
-    this.shockwaveMesh.geometry.dispose();
-    this.shockMat.dispose();
-
-    this.debrisGeometry.dispose();
-    for (const mat of this.debrisMaterialCache.values()) {
-      mat.dispose();
-    }
-    this.debrisMaterialCache.clear();
-
-    for (const d of this.debris) {
-      this.remove(d.mesh);
-    }
-    this.debris.length = 0;
   }
 }

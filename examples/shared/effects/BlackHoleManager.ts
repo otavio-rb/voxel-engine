@@ -1,16 +1,14 @@
 import { Scene, Vector3 } from 'three';
 import { BlackHole, BlackHoleOptions } from './BlackHole';
-import { Player } from '@voxel/engine/worker';
-import { ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 export class BlackHoleManager {
-  private blackHoles: Set<BlackHole> = new Set();
-  private readonly scene: Scene;
+  private readonly blackHoles: SceneObjects<BlackHole>;
   public onChatMessage?: (text: string) => void;
   public onMerger?: (pos: Vector3, newRadius: number) => void;
 
-  constructor(scene: Scene) {
-    this.scene = scene;
+  constructor(scene: Scene, private readonly player: Player, private readonly world: ProceduralWorld) {
+    this.blackHoles = new SceneObjects(scene);
   }
 
   public spawn(options: {
@@ -20,6 +18,8 @@ export class BlackHoleManager {
   }): BlackHole {
     const hole = new BlackHole({
       position: options.position,
+      player: this.player,
+      world: this.world,
       radius: options.radius ?? 3.0,
       lifetime: options.lifetime ?? 45,
       onSpaghettify: () => {
@@ -32,7 +32,7 @@ export class BlackHoleManager {
 
     // Se já existem outros buracos negros no espaço, inicializa um momento orbital mútuo (sistema binário)
     for (const other of this.blackHoles) {
-      if (other.isDisposed || other.isImploding) continue;
+      if (other.isImploding) continue;
 
       const diff = new Vector3().subVectors(hole.position, other.position);
       const dist = diff.length();
@@ -54,7 +54,6 @@ export class BlackHoleManager {
     }
 
     this.blackHoles.add(hole);
-    this.scene.add(hole);
 
     const posStr = `[${Math.round(options.position.x)}, ${Math.round(options.position.y)}, ${Math.round(options.position.z)}]`;
     const lifeStr = (options.lifetime ?? 45) > 0 ? `${options.lifetime ?? 45}s` : 'Permanente';
@@ -67,12 +66,12 @@ export class BlackHoleManager {
     return hole;
   }
 
-  public update(delta: number, player: Player, world: ProceduralWorld): void {
+  public update(delta: number): void {
     const dtSeconds = delta / 1000;
     const G = 32.0; // Constante gravitacional entre singularidades
 
     // ── 1. Interação N-Corpos entre Múltiplos Buracos Negros ───────────────
-    const activeHoles = Array.from(this.blackHoles).filter((h) => !h.isDisposed && !h.isImploding);
+    const activeHoles = [...this.blackHoles].filter((h) => !h.isImploding);
     const mergers: Array<{ primary: BlackHole; absorbed: BlackHole }> = [];
 
     for (let i = 0; i < activeHoles.length; i++) {
@@ -125,9 +124,8 @@ export class BlackHoleManager {
       const oldR2 = absorbed.coreRadius;
 
       primary.mergeWith(absorbed);
-      this.blackHoles.delete(absorbed);
 
-      player.addCameraShake(1.1);
+      this.player.addCameraShake(1.1);
       this.onChatMessage?.(
         `🌀 FUSÃO GRAVITACIONAL! Duas singularidades (r=${oldR1.toFixed(1)} e r=${oldR2.toFixed(1)}) colapsaram em uma singularidade supermassiva de raio ${primary.coreRadius.toFixed(1)}!`
       );
@@ -135,13 +133,7 @@ export class BlackHoleManager {
     }
 
     // ── 3. Atualizar cada singularidade individualmente ────────────────────
-    for (const hole of this.blackHoles) {
-      if (hole.isDisposed) {
-        this.blackHoles.delete(hole);
-        continue;
-      }
-      hole.update(delta, player, world);
-    }
+    this.blackHoles.update(dtSeconds);
   }
 
   public clear(): void {

@@ -58,6 +58,7 @@ export { DimensionRegistry, dimensionRegistry } from './dimension/DimensionRegis
 
 export { Entity, type EntityDimensions } from './entities/Entity';
 export { EntityManager } from './entities/EntityManager';
+export { SceneObject, SceneObjects, releaseObject } from './entities/SceneObject';
 export { EntityRegistry, entityRegistry, type EntityFactory } from './entities/EntityRegistry';
 export { VoxelEntity, type VoxelEntityOptions, type EntityBehavior } from './entities/VoxelEntity';
 export {
