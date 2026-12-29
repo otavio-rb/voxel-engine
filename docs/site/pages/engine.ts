@@ -16,7 +16,7 @@ const { engine } = engineSandbox({
     chunkSize: 16,
     renderDistance: 3   // «em chunks; experimente 1 ou 6|in chunks; try 1 or 6»
   },
-  hotbar: [BLOCKS.grass, BLOCKS.stone],
+  materials: [BLOCKS.grass, BLOCKS.stone],  // «só desta página: as teclas 1 e 2|only on this page: keys 1 and 2»
   playerScale: 1,       // «0.3 deixa o jogador pequeno|0.3 makes the player small»
   targetTps: 60
 });
@@ -42,11 +42,11 @@ buttons({
         e('plugins', 'EnginePlugin[]', '[]', 'O seu código, na ordem em que deve ser iniciado.', 'Your code, in the order it should start.'),
         e('world', 'object', '', 'Tamanho, alcance e desenho do mundo. Ver [Opções do mundo](world-options).', 'Size, range and drawing of the world. See [World options](world-options).'),
         e('spawnPoint', '{ x, y, z }', '{ x: 0, y: 40, z: 0 }', 'Onde o jogador nasce. A engine procura o chão seco mais próximo e o põe em cima. Com `exact: true` no ponto, ela espera aquela coluna carregar e só procura em volta se não houver chão.', 'Where the player starts. The engine looks for the nearest dry ground and places the player on it. With `exact: true` in the point, it waits for that column to load and only looks around if there is no ground.'),
-        e('hotbar', 'number[]', '', 'Os blocos das teclas 1 a 9.', 'The blocks of keys 1 to 9.'),
         e('initialPlayerMode', "'debug' | 'normal'", "'debug'", '`debug` voa sem colisão e `normal` anda.', '`debug` flies without collision and `normal` walks.'),
         e('player', 'object | false', '', 'Medidas e velocidades do [jogador](player). `false` cria um mundo sem jogador, em que a câmera é sua.', 'Measures and speeds of the [player](player). `false` creates a world without a player, where the camera is yours.'),
         e('playerScale', 'number', '1', 'Tamanho do jogador em relação ao normal.', 'Player size relative to normal.'),
         e('targetTps', 'number', '60', 'Passos de simulação por segundo.', 'Simulation steps per second.'),
+        e('maxFps', 'number | null', 'null', 'Máximo de quadros por segundo: a taxa da tela dividida por um inteiro que não passe dele. Muda durante o uso por `ctx.maxFps`.', 'Maximum frames per second: the screen rate divided by an integer that does not exceed it. Change it while running through `ctx.maxFps`.'),
         e('dynamicResolution', 'boolean | object', 'false', 'Baixa a resolução quando a GPU passa do tempo. Ver [DynamicResolution](dynamic-resolution).', 'Lowers the resolution when the GPU runs over time. See [DynamicResolution](dynamic-resolution).')
       ])
     ],
@@ -93,7 +93,6 @@ plugin(\`
         e('world', 'ProceduralWorld', '', 'O [mundo](procedural-world): leitura, edição, dimensão e hora.', 'The [world](procedural-world): reading, editing, dimension and time of day.'),
         e('scene, camera, renderer', '', '', 'Os objetos do Three.js. Ver [Objetos Three.js](three-objects).', 'The Three.js objects. See [Three.js objects](three-objects).'),
         e('player', 'Player | null', '', 'O [jogador](player), ou `null` com `player: false`.', 'The [player](player), or `null` with `player: false`.'),
-        e('interaction', 'PlayerInteraction | null', '', 'A mira e os [cliques](player-interaction).', 'Aiming and [clicks](player-interaction).'),
         e('commands', 'CommandRegistry', '', 'Os [comandos](command-registry).', 'The [commands](command-registry).'),
         e('particles', 'VoxelParticles', '', 'As [partículas](voxel-particles) já ligadas à cena.', 'The [particles](voxel-particles), already attached to the scene.'),
         e('shaders, cinematicPass', '', '', 'Os [efeitos de imagem](shader-pipeline) e o ajuste de cor.', 'The [image effects](shader-pipeline) and the colour grading.'),
@@ -105,6 +104,8 @@ plugin(\`
         e('onMessage(name, handler)', '() => void', '', 'Recebe o que a página enviou com `engine.send(name, data)`.', 'Receives what the page sent with `engine.send(name, data)`.'),
         e('emitToMain(event, payload?)', 'void', '', 'Envia à página, que recebe em `engine.on(event)`.', 'Sends to the page, which receives it in `engine.on(event)`.'),
         e('executeCommand(command, args?)', 'boolean', '', 'Executa um comando. `false` quando ele não existe.', 'Runs a command. `false` when it does not exist.'),
+        e('switchDimension(dimension, position)', 'void', '', 'Troca de [dimensão](dimension-registry) e leva o jogador, com a gravidade dela.', 'Switches [dimension](dimension-registry) and takes the player along, with its gravity.'),
+        e('setFlight(flying)', 'void', '', 'Alterna entre voar e andar.', 'Switches between flying and walking.'),
         e('teleportToSpawn()', 'void', '', 'Leva o jogador ao ponto inicial da dimensão.', 'Takes the player to the starting point of the dimension.'),
         e('setShaderQuality(quality)', 'void', '', 'Escolhe o nível dos efeitos e das sombras.', 'Chooses the level of effects and shadows.'),
         e('setShadersEnabled(enabled)', 'void', '', 'Liga e desliga os efeitos.', 'Turns the effects on and off.')
@@ -114,7 +115,10 @@ plugin(\`
         [t('`fixedUpdate`'), t('`deltaMs`, `dtScale`'), t('A cada passo da simulação. Lógica e física entram aqui', 'Every simulation step. Logic and physics go here')],
         [t('`render`'), t('`alpha`, `frameDeltaMs`'), t('Uma vez por quadro. Animação entra aqui', 'Once per frame. Animation goes here')],
         [t('`predraw`, `postdraw`'), t('Nenhum', 'None'), t('Logo antes e logo depois do desenho', 'Right before and right after drawing')],
-        [t('`block:break`, `block:place`'), t('`position`, `normal`, `blockType`'), t('O jogador editou o mundo', 'The player edited the world')],
+        [t('`mousedown`, `mouseup`'), t('O botão: 0 é o esquerdo e 2 o direito', 'The button: 0 is left and 2 is right'), t('Clique, com o ponteiro preso', 'Click, with the pointer locked')],
+        [t('`wheel`'), t('`1` ou `-1`', '`1` or `-1`'), t('Roda do mouse', 'Mouse wheel')],
+        [t('`lock`'), t('`true` ou `false`', '`true` or `false`'), t('O ponteiro foi preso ou solto', 'The pointer was locked or released')],
+        [t('`voxel:edit`'), t('`action`, `position`, `normal`, `material`, `radius`'), t('Uma [VoxelTool](voxel-tool) editou o mundo', 'A [VoxelTool](voxel-tool) edited the world')],
         [t('`keydown`, `keyup`'), t('A tecla', 'The key'), t('Teclado', 'Keyboard')],
         [t('`shaders`, `shaders:quality`'), t('Ligado ou não, e o nível', 'On or off, and the level'), t('Os efeitos mudaram', 'The effects changed')]
       ])
@@ -183,21 +187,20 @@ run('/«voar|jump»');`)
     ],
     cautions: [
       t('**Os argumentos chegam como texto.** Converta com `Number` e confira o resultado.', '**Arguments arrive as text.** Convert them with `Number` and check the result.'),
-      t('**Para responder, use `ctx.emitToMain(\'chat:message\', { text })`.** O retorno da função é ignorado.', '**To answer, use `ctx.emitToMain(\'chat:message\', { text })`.** The return value of the function is ignored.')
+      t('**Para responder, use `ctx.emitToMain(\'command:output\', { text })`.** O retorno da função é ignorado.', '**To answer, use `ctx.emitToMain(\'command:output\', { text })`.** The return value of the function is ignored.')
     ],
     related: ['built-in-commands', 'engine-context', 'events'],
     source: 'engine/runtime/CommandRegistry.ts'
   },
   {
     id: 'built-in-commands',
-    lead: t('Os comandos que toda engine já entende. Execute da página com `engine.sendCommand(\'/time\', [\'noon\'])`. A resposta chega em `chat:message`.', 'The commands every engine already understands. Run them from the page with `engine.sendCommand(\'/time\', [\'noon\'])`. The answer arrives in `chat:message`.'),
+    lead: t('Os comandos que toda engine já entende. Execute da página com `engine.sendCommand(\'/time\', [\'noon\'])`. A resposta chega em `command:output`.', 'The commands every engine already understands. Run them from the page with `engine.sendCommand(\'/time\', [\'noon\'])`. The answer arrives in `command:output`.'),
     sections: [
       table('Mundo e jogador', 'World and player', COMMAND, [
         [t('`/help`, `/ajuda`'), t('`[comando]`', '`[command]`'), t('Lista os comandos, ou explica um', 'Lists the commands, or explains one')],
         [t('`/time`'), t('`day`, `noon`, `sunset`, `night`, `midnight`, `stop`, `start`, ou um ângulo em radianos', '`day`, `noon`, `sunset`, `night`, `midnight`, `stop`, `start`, or an angle in radians'), t('Muda a hora, ou para e retoma a simulação do mundo', 'Changes the time of day, or stops and resumes the world simulation')],
-        [t('`/fly`, `/creative`, `/criativo`'), t('Nenhum', 'None'), t('Voa, sem colisão', 'Flies, without collision')],
-        [t('`/walk`, `/survival`, `/sobrevivencia`'), t('Nenhum', 'None'), t('Anda, com gravidade e colisão', 'Walks, with gravity and collision')],
-        [t('`/gamemode`, `/gm`'), t('`survival`, `creative`, `0` ou `1`', '`survival`, `creative`, `0` or `1`'), t('Alterna entre os dois modos', 'Switches between the two modes')],
+        [t('`/fly`'), t('Nenhum', 'None'), t('Voa, sem colisão', 'Flies, without collision')],
+        [t('`/walk`'), t('Nenhum', 'None'), t('Anda, com gravidade e colisão', 'Walks, with gravity and collision')],
         [t('`/tp`'), t('`<x> <y> <z> [yaw] [pitch]`'), t('Teleporta. Os ângulos são em radianos', 'Teleports. Angles are in radians')],
         [t('`/spawn`'), t('Nenhum', 'None'), t('Volta ao ponto inicial', 'Goes back to the starting point')],
         [t('`/regen`'), t('`[gerador ou dimensão]`', '`[generator or dimension]`'), t('Refaz o mundo, ou abre outro', 'Rebuilds the world, or opens another')],

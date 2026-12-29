@@ -27,6 +27,8 @@ export interface MeasureEvent {
 
 /** Ate onde o clique alcanca, em voxels. */
 const MEASURE_REACH = 600;
+/** Ate onde o voxel na mira ganha contorno. */
+const OUTLINE_REACH = 8;
 
 export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
   name: 'lidar',
@@ -67,20 +69,29 @@ export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
       publish();
     });
 
-    if (!ctx.interaction) return;
     const direction = new Vector3();
-    // Devolver `true` diz a engine que o clique foi tratado, e nada e quebrado nem colocado.
-    ctx.interaction.clickHandler = (button) => {
-      if (!volume || button !== 0) return true;
-      ctx.camera.getWorldDirection(direction);
-      const hit = raycastVoxel(ctx.world, ctx.camera.position, direction, MEASURE_REACH);
-      if (!hit) return true;
+    const aim = (reach: number) => raycastVoxel(ctx.world, ctx.camera.position, ctx.camera.getWorldDirection(direction), reach);
+
+    ctx.on<number>('mousedown', (button) => {
+      const hit = volume && button === 0 ? aim(MEASURE_REACH) : null;
+      if (!volume || !hit) return;
 
       const at = toWorld(volume.geo, hit.blockPos.x, hit.blockPos.y, hit.blockPos.z);
       const distance = last && Math.hypot(at.east - last.east, at.north - last.north, at.altitude - last.altitude);
       last = { ...at, distance };
       ctx.emitToMain<MeasureEvent>('lidar:measure', last);
-      return true;
-    };
+    });
+
+    let locked = false;
+    ctx.on<boolean>('lock', (isLocked) => {
+      locked = isLocked;
+      if (!locked) ctx.world.clearBlockOutline();
+    });
+    ctx.on('render', () => {
+      if (!locked) return;
+      const hit = aim(OUTLINE_REACH);
+      if (hit) ctx.world.setBlockOutline(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, false);
+      else ctx.world.clearBlockOutline();
+    });
   }
 });

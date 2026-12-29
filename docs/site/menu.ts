@@ -94,6 +94,7 @@ export const CHAPTERS: Chapter[] = [
       item('voxel-light', 'Luz dos voxels', 'Voxel light'),
       mod('dimension-registry', 'dimensionRegistry'),
       mod('sky', 'Sky'),
+      mod('environment', 'Environment'),
       item('thread-types', 'Tipos entre threads', 'Types between threads')
     ]
   },
@@ -104,8 +105,9 @@ export const CHAPTERS: Chapter[] = [
       mod('kinematic-body', 'KinematicBody'),
       mod('raycast-voxel', 'raycastVoxel'),
       mod('player', 'Player'),
-      mod('player-interaction', 'PlayerInteraction'),
+      mod('voxel-tool', 'VoxelTool'),
       item('entities', 'Entidades', 'Entities'),
+      mod('bodies-within', 'bodiesWithin'),
       mod('voxel-particles', 'VoxelParticles')
     ]
   },
@@ -134,7 +136,8 @@ export const CHAPTERS: Chapter[] = [
       mod('shadow-map', 'ShadowMap'),
       mod('post-processor', 'PostProcessor'),
       mod('dynamic-resolution', 'DynamicResolution'),
-      item('three-objects', 'Objetos Three.js', 'Three.js objects')
+      item('three-objects', 'Objetos Three.js', 'Three.js objects'),
+      mod('scene-object', 'SceneObject')
     ]
   },
   {

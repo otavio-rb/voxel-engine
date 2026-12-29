@@ -1,6 +1,8 @@
 import { Vector3 } from 'three';
 import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
-import { RAYMARCH_DEBUG_STEPS } from '../config';
+import { FOV, RAYMARCH_DEBUG_STEPS, REACH } from '../config';
+import { SETTINGS } from '../settings';
+import type { Action } from '../input/actions';
 import { findSpawn } from '../content/world/spawn';
 import { applyBody } from './body';
 
@@ -12,8 +14,8 @@ export class OrbitCameraPlugin implements EnginePlugin {
   private statsTimer = 0;
 
   public setup(ctx: EngineContext): void {
-    const { player, interaction } = ctx;
-    if (!player || !interaction) return;
+    const { player } = ctx;
+    if (!player) return;
     const s = ctx.voxelsPerBlock;
 
     /**
@@ -31,27 +33,27 @@ export class OrbitCameraPlugin implements EnginePlugin {
 
     /**
      * 2. TAMANHO DO PERSONAGEM & STEP ASSIST NATIVO DA ENGINE
-     * As medidas ficam em config.ts (PLAYER_BODY): portas, escadas e tuneis do mundo servem nele.
-     * Passo e pulo ficam nos valores da engine, os mesmos do jogo de blocos.
-     * - Step-assist: sobe degraus de até 0,4 m automaticamente, e desce colado ao chao.
+     * Corpo e movimento saem da altura, em config.ts (`playerBody`); a pausa troca a altura.
      */
-    applyBody(player);
-    player.body.followGround = true;
-    player.flySpeed = 0.35 * s;
+    applyBody(player, SETTINGS.playerHeight);
+    // Crescer debaixo de um teto baixo deixaria a cabeca dentro dele: espera haver espaco.
+    let wanted = 0;
+    ctx.onMessage<number>('tiny:height', (height) => { if (height >= 0.3 && height <= 3) wanted = height; });
+    ctx.on('fixedUpdate', () => {
+      if (wanted && applyBody(player, wanted)) wanted = 0;
+      player.setFov(ctx.camera.aspect < 1 ? FOV.tall : FOV.wide);
+    });
 
     // Nasce na margem de um lago, em chao livre, olhando para a agua.
     Object.assign(ctx.spawnPoint, findSpawn(ctx.world.params.seed, s), { exact: true });
     ctx.teleportToSpawn();
 
     /**
-     * 3. ALTERNADOR DE GRAVIDADE / VOO LIVRE (Tecla F ou Botão no HUD)
+     * 3. ALTERNADOR DE GRAVIDADE / VOO LIVRE (acao `flight`)
      */
     const toggleGravity = () => {
-      const isFlying = player.getMode() === 'debug';
-      const newMode = isFlying ? 'normal' : 'debug';
-      player.setMode(newMode);
-      const hasGravity = newMode === 'normal';
-      ctx.emitToMain('player:mode', { mode: newMode });
+      const hasGravity = player.getMode() === 'debug';
+      ctx.setFlight(!hasGravity);
       ctx.emitToMain('tiny:notice', {
         text: hasGravity ? 'Modo sobrevivência ativado.' : 'Modo criativo (voo) ativado.'
       });
@@ -67,11 +69,11 @@ export class OrbitCameraPlugin implements EnginePlugin {
     };
     ctx.commands.register('/ddasteps', toggleDebug, { description: 'Mostra quantos passos cada raio da tela deu.' });
 
-    ctx.on<string>('keydown', (key) => {
-      const k = key.toLowerCase();
-      if (k === 'f') toggleGravity();
-      if (k === 'g') toggleDebug();
-      if (k === 'v') {
+    // Teclado, toque e controle chegam aqui pela mesma mensagem (ver input/actions.ts).
+    ctx.onMessage<Action>('tiny:action', (action) => {
+      if (action === 'flight') toggleGravity();
+      if (action === 'steps') toggleDebug();
+      if (action === 'bobbing') {
         player.viewBobbing = !player.viewBobbing;
         ctx.emitToMain('tiny:notice', { text: `Balanço de passo ${player.viewBobbing ? 'ligado' : 'desligado'}.` });
       }
@@ -86,7 +88,7 @@ export class OrbitCameraPlugin implements EnginePlugin {
       ctx.camera.getWorldPosition(this.rayOrigin);
       ctx.camera.getWorldDirection(this.rayDirection);
 
-      const hit = raycastVoxel(ctx.world, this.rayOrigin, this.rayDirection, interaction.reach);
+      const hit = raycastVoxel(ctx.world, this.rayOrigin, this.rayDirection, REACH);
       ctx.emitToMain('tiny:stats_update', {
         target: hit?.hit ? hit.blockType : null,
         meters: hit?.hit ? hit.distance / s : 0

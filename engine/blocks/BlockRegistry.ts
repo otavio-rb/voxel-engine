@@ -35,7 +35,38 @@ export interface FluidReactionRule {
   particleColor?: number;
 }
 
+/**
+ * Agua em regime constante: a celula esta cheia, e o que entra nela e o que sai.
+ *
+ * Por isso nao precisa ser refeita a cada passo. O automato guarda para onde ela corre e so volta
+ * a olhar quando algo em volta muda. Ver `FluidVolume.steady`.
+ */
+export interface FluidCurrent {
+  /** O fluido comum de que ela e feita, e no que vira quando deixa de correr. */
+  fluid: number;
+  /**
+   * `run` corre para o lado; `still` e a mesma agua, parada por falta de quem a alimente; `source`
+   * alimenta sem ser alimentada; `fall` desce; `drop` e uma porcao solta, que cai de verdade.
+   */
+  role: 'run' | 'still' | 'source' | 'fall' | 'drop';
+  /** `run` e `still`: direcao no plano, de 0 a 7, em oitavos de volta a partir de +X para +Z. */
+  heading?: number;
+  /** `run` -> a sua `still`, e o contrario. */
+  twin?: number;
+  /** `run` e `source`: as oito `run`, por direcao, para abrir um canal novo. */
+  runs?: readonly number[];
+  /** O que nasce no ar abaixo dela, e no degrau ao lado. */
+  below?: number;
+  ledge?: number;
+  /** `fall`: solta porcoes deste id no ar em volta, enquanto houver alguem por perto. */
+  pours?: number;
+  /** Quanto espuma, de 0 a 1. So para o desenho. */
+  foam?: number;
+}
+
 export interface FluidBlockConfig {
+  /** Trecho de agua corrente em regime constante. */
+  current?: FluidCurrent;
   /** Viscosity in simulation ticks (1 = flows every tick like water, 3 = flows every 3rd tick like lava). */
   viscosity?: number;
   /** True if this block acts as a continuous fluid source/spring. */
@@ -91,7 +122,29 @@ export interface BlockConfig {
   surfaceType?: BlockSurfaceType;
   /** Explicit surface roughness (0.03 to 1.0) for GGX specular lighting. */
   roughness?: number;
+  /**
+   * Planta que se mexe com o vento do mundo (`world.wind`). So no raymarch, e so no DESENHO: o
+   * voxel guardado, a colisao e a mira ficam onde estao.
+   *
+   *  'leaves'  folha de copa: os bricks que so tem folha balancam, e os que tem tronco ficam.
+   *  'grass'   capim: sai junto com o chao que o segura, e construir em cima dele o substitui.
+   *  'plant'   planta pequena: tambem sai junto com o chao.
+   */
+  sway?: BlockSway;
+  /**
+   * Quanto o vento desloca este voxel no desenho, de 0 (preso) a 1 (quase um voxel numa rajada).
+   * O cubo continua reto: a planta verga porque o de cima cede mais que o de baixo.
+   */
+  bend?: number;
+  /** So no raymarch: ocupa meio voxel de largura, como dois cubos menores empilhados. Para hastes finas. */
+  stalk?: boolean;
 }
+
+export type BlockSway = 'leaves' | 'grass' | 'plant';
+export const SWAY_LEAVES = 1;
+export const SWAY_GRASS = 2;
+export const SWAY_PLANT = 3;
+const SWAY_ID: Record<BlockSway, number> = { leaves: SWAY_LEAVES, grass: SWAY_GRASS, plant: SWAY_PLANT };
 
 /** Capacidade da tabela indexada de propriedades de blocos (0..1023 cabem em Int16Array). */
 const BLOCK_TABLE_SIZE = 1024;
@@ -142,6 +195,7 @@ export class BlockRegistry {
   private readonly colorTable = new Uint32Array(BLOCK_TABLE_SIZE);
   private readonly surfaceTypeTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly viscosityTable = new Uint8Array(BLOCK_TABLE_SIZE);
+  private readonly swayTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly springEmitsTable = new Int16Array(BLOCK_TABLE_SIZE).fill(-1);
   private readonly meshBuilderTable: Array<MicrovoxelMeshBuilder | undefined> = new Array(BLOCK_TABLE_SIZE);
 
@@ -196,7 +250,7 @@ export class BlockRegistry {
       : b.opaque ? 15
       : b.fluid ? 2
       : 1;
-    // Suporta tanto luminance em [0..1] quanto em [0..15] (como usado em tiny-voxels)
+    // Suporta tanto luminance em [0..1] quanto em [0..15]
     const rawLum = b.luminance ?? 0;
     const normLum = rawLum > 1.0 ? rawLum : Math.round(rawLum * 15);
     this.lightEmissionTable[id] = Math.max(0, Math.min(15, Math.round(normLum)));
@@ -207,6 +261,7 @@ export class BlockRegistry {
     this.surfaceTypeTable[id] = SURFACE_TYPE_ID[surf] ?? 0;
     this.viscosityTable[id] = Math.max(1, b.fluidConfig?.viscosity ?? (b.fluid && !b.swimmable ? 3 : 1));
     this.springEmitsTable[id] = b.fluidConfig?.emitsFluidId ?? -1;
+    this.swayTable[id] = b.sway ? SWAY_ID[b.sway] : 0;
     this.meshBuilderTable[id] = b.meshBuilder;
   }
 
@@ -256,6 +311,15 @@ export class BlockRegistry {
 
   public getFluidReactions(id: number): Record<number, FluidReactionRule> | undefined {
     return this.blocks.get(id)?.fluidConfig?.reactions;
+  }
+
+  public getFluidCurrent(id: number): FluidCurrent | undefined {
+    return this.blocks.get(id)?.fluidConfig?.current;
+  }
+
+  /** Celula que precisa estar na simulacao para fazer efeito: nascente, ou borda que solta agua. */
+  public isFluidEmitter(id: number): boolean {
+    return this.isSpring(id) || this.getFluidCurrent(id)?.pours !== undefined;
   }
 
   public getSurfaceTypeId(id: number): number {
@@ -321,6 +385,17 @@ export class BlockRegistry {
     if (id < 0) return false;
     const block = this.blocks.get(id);
     return block ? !block.air && !block.fluid : false;
+  }
+
+  /** 0, ou `SWAY_LEAVES`, `SWAY_GRASS` e `SWAY_PLANT`. */
+  public getSway(id: number): number {
+    return id < 0 ? 0 : this.swayTable[id];
+  }
+
+  /** Se o desenho deste voxel sai do lugar ou nao enche a celula: ver `bend` e `stalk`. */
+  public isLoose(id: number): boolean {
+    const block = id < 0 ? undefined : this.blocks.get(id);
+    return block !== undefined && ((block.bend ?? 0) > 0 || block.stalk === true);
   }
 
   public getColor(id: number): number {

@@ -85,6 +85,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/" aria-current="page"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +95,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +125,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -182,7 +185,7 @@
     <article>
       <section>
         <h2 id="quando-usar"><span data-lang="pt">Quando usar</span><span data-lang="en" lang="en" hidden>When to use it</span></h2>
-        <p data-lang="pt">O mundo cria o dele. Você usa <code>world.getSky()</code> para mudar a hora ou o tempo, e a <a href="/docs/dimension-registry/">dimensão</a> para mudar as cores.</p><p data-lang="en" lang="en" hidden>The world creates its own. You use <code>world.getSky()</code> to change the hour or the weather, and the <a href="/docs/dimension-registry/">dimension</a> to change the colours.</p>
+        <p data-lang="pt">O mundo cria o dele. Você usa <code>world.getSky()</code> para mudar a hora, o <a href="/docs/environment/">Environment</a> para nuvens e neblina, e a <a href="/docs/dimension-registry/">dimensão</a> para mudar as cores.</p><p data-lang="en" lang="en" hidden>The world creates its own. You use <code>world.getSky()</code> to change the hour, <a href="/docs/environment/">Environment</a> for clouds and fog, and the <a href="/docs/dimension-registry/">dimension</a> to change the colours.</p>
       </section>
       <section>
         <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
@@ -194,8 +197,7 @@
         <p class="file"><code>plugin.ts</code></p><pre class="import" tabindex="0"><code>ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">setTime</span><span class="tok-pun">(</span><span class="tok-str">'sunrise'</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
 <span class="tok-kw">const</span> sky <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">getSky</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-sky<span class="tok-pun">.</span>weatherCloudDensity <span class="tok-pun">=</span> <span class="tok-num">0.9</span><span class="tok-pun">;</span>
-sky<span class="tok-pun">.</span>weatherDaylightFactor <span class="tok-pun">=</span> <span class="tok-num">0.5</span><span class="tok-pun">;</span></code></pre>
+ctx<span class="tok-pun">.</span><span class="tok-fn">on</span><span class="tok-pun">(</span><span class="tok-str">'render'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span> lamp<span class="tok-pun">.</span>visible <span class="tok-pun">=</span> sky<span class="tok-pun">.</span>daylight <span class="tok-pun">&lt;</span> <span class="tok-num">0.4</span><span class="tok-pun">;</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre>
       </section>
       <section>
         <h2 id="hora"><span data-lang="pt">Hora</span><span data-lang="en" lang="en" hidden>Time</span></h2>
@@ -211,25 +213,6 @@ sky<span class="tok-pun">.</span>weatherDaylightFactor <span class="tok-pun">=</
         <div class="entry">
           <h3><code>daylight</code><span class="type">number</span></h3>
           <div><p data-lang="pt">Só leitura: a claridade, de 0,2 à noite a 1 de dia.</p><p data-lang="en" lang="en" hidden>Read only: the brightness, from 0.2 at night to 1 by day.</p></div>
-        </div>
-      </section>
-      <section>
-        <h2 id="tempo"><span data-lang="pt">Tempo</span><span data-lang="en" lang="en" hidden>Weather</span></h2>
-        <div class="entry">
-          <h3><code>weatherCloudDensity</code><span class="type">number</span></h3>
-          <div><p data-lang="pt">Nuvens, de 0 a 1. Acima de 0,85, escondem o sol e a lua.</p><p data-lang="en" lang="en" hidden>Clouds, from 0 to 1. Above 0.85, they hide the sun and the moon.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>0</code></p></div>
-        </div>
-        <div class="entry">
-          <h3><code>weatherDaylightFactor</code><span class="type">number</span></h3>
-          <div><p data-lang="pt">Multiplica a luz do dia.</p><p data-lang="en" lang="en" hidden>Multiplies daylight.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>1</code></p></div>
-        </div>
-        <div class="entry">
-          <h3><code>weatherSkyColor, weatherCloudColor</code><span class="type">Color | null</span></h3>
-          <div><p data-lang="pt">Cor que se mistura ao céu e às nuvens.</p><p data-lang="en" lang="en" hidden>Colour mixed into the sky and the clouds.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>null</code></p></div>
-        </div>
-        <div class="entry">
-          <h3><code>weatherLightningFlash</code><span class="type">number</span></h3>
-          <div><p data-lang="pt">Clarão de raio, de 0 a 1.</p><p data-lang="en" lang="en" hidden>Lightning flash, from 0 to 1.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>0</code></p></div>
         </div>
       </section>
       <section>
@@ -259,17 +242,17 @@ sky<span class="tok-pun">.</span>weatherDaylightFactor <span class="tok-pun">=</
         <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
         <ul class="list">
           <li><span data-lang="pt"><strong><code>world.setTime('stop')</code> para o mundo todo</strong>, com fluidos e entidades. Para fixar só a hora, use uma dimensão com <code>hasDayNightCycle: false</code>, ou escreva <code>dayTime</code> a cada quadro.</span><span data-lang="en" lang="en" hidden><strong><code>world.setTime('stop')</code> stops the whole world</strong>, fluids and entities included. To fix only the hour, use a dimension with <code>hasDayNightCycle: false</code>, or write <code>dayTime</code> on every frame.</span></li>
-          <li><span data-lang="pt"><strong>Neblina e chão molhado ficam no mundo</strong>, em <code>setWeatherFog</code> e <code>setWetness</code>.</span><span data-lang="en" lang="en" hidden><strong>Fog and wet ground live in the world</strong>, in <code>setWeatherFog</code> and <code>setWetness</code>.</span></li>
+          <li><span data-lang="pt"><strong>Neblina e chão molhado ficam no mundo</strong>, em <code>setEnvironment</code> e <code>setWetness</code>.</span><span data-lang="en" lang="en" hidden><strong>Fog and wet ground live in the world</strong>, in <code>setEnvironment</code> and <code>setWetness</code>.</span></li>
         </ul>
       </section>
       <section>
         <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
-        <p class="related"><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a><a href="/docs/shadow-map/"><span>ShadowMap</span></a><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a></p>
+        <p class="related"><a href="/docs/environment/"><span>Environment</span></a><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a><a href="/docs/shadow-map/"><span>ShadowMap</span></a></p>
         <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/world/Sky.ts" target="_blank" rel="noreferrer">engine/world/Sky.ts</a></p>
       </section>
       <nav class="pager">
         <a rel="prev" href="/docs/dimension-registry/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span>dimensionRegistry</span></a>
-        <a rel="next" href="/docs/thread-types/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a>
+        <a rel="next" href="/docs/environment/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span>Environment</span></a>
       </nav>
     </article>
   </main>

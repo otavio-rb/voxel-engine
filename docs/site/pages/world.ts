@@ -176,7 +176,7 @@ editar({ x: 6, y: 12, z: 6 });`)
         title: t('Guardar as edições', 'Keeping the edits'),
         intro: t('Quando um chunk sai do alcance, as edições dele se perdem, e o gerador recria o original na volta. A engine não tem salvamento. Para mantê-las:', 'When a chunk leaves the range, its edits are lost, and the generator recreates the original on return. The engine has no saving. To keep them:'),
         steps: [
-          t('Guarde cada mudança em um mapa por chunk. Os [eventos](events) `block:break` e `block:place` e o retorno de `editSphere` trazem o que é preciso.', 'Store each change in a map per chunk. The `block:break` and `block:place` [events](events) and the return of `editSphere` bring what is needed.'),
+          t('Guarde cada mudança em um mapa por chunk. O [evento](events) `voxel:edit` e o retorno de `editSphere` trazem o que é preciso.', 'Store each change in a map per chunk. The `voxel:edit` [event](events) and the return of `editSphere` bring what is needed.'),
           t('No evento `chunk:ready`, reaplique as mudanças daquele chunk com `setBlockFast`.', 'On the `chunk:ready` event, reapply the changes of that chunk with `setBlockFast`.'),
           t('Grave o mapa no IndexedDB ou em um servidor.', 'Save the map in IndexedDB or on a server.')
         ],
@@ -188,7 +188,7 @@ editar({ x: 6, y: 12, z: 6 });`)
       t('**`setBlockFast` não acorda a água em volta.** Se o lote abrir passagem, chame `world.fluidCA.wakeRadius(x, y, z, radius)`.', '**`setBlockFast` does not wake the water around it.** If the batch opens a passage, call `world.fluidCA.wakeRadius(x, y, z, radius)`.'),
       t('**Escrever em um chunk que não carregou não faz nada.** `isColumnLoaded` diz se ele já está lá.', '**Writing to a chunk that has not loaded does nothing.** `isColumnLoaded` tells whether it is there.')
     ],
-    related: ['procedural-world', 'raycast-voxel', 'player-interaction', 'async-voxels'],
+    related: ['procedural-world', 'raycast-voxel', 'voxel-tool', 'async-voxels'],
     source: 'engine/world/WorldEditor.ts'
   },
   {
@@ -429,8 +429,7 @@ cena.onFrame((ms) => {
         e('generatorId', 'string', '!', 'O `id` de um [gerador](world-generator) registrado no chunk worker.', 'The `id` of a [generator](world-generator) registered in the chunk worker.'),
         e('physics', 'DimensionPhysics', '!', '`gravity` por passo, e 0,008 é a normal. Também guarda `friction` e `jumpForce`.', '`gravity` per step, and 0.008 is normal. It also stores `friction` and `jumpForce`.'),
         e('atmosphere', 'DimensionAtmosphere', '!', 'As cores e a luz, na tabela abaixo.', 'The colours and the light, in the table below.'),
-        e('spawnPoint', '{ x, y, z, yaw?, pitch? }', '', 'Onde o jogador começa.', 'Where the player starts.'),
-        e('description, accentColor, coordinateScale', '', '', 'Dados para a sua interface. A engine só os guarda.', 'Data for your interface. The engine only stores them.')
+        e('spawnPoint', '{ x, y, z, yaw?, pitch? }', '', 'Onde o jogador começa.', 'Where the player starts.')
       ]),
       api('Campos da atmosfera', 'Atmosphere fields', [
         e('daySkyColor, nightSkyColor, horizonColor', 'number', '!', 'Cores do céu.', 'Sky colours.'),
@@ -445,7 +444,7 @@ cena.onFrame((ms) => {
       ])
     ],
     cautions: [
-      t('**A gravidade da dimensão não chega sozinha ao jogador.** Chame `ctx.player.setGravity(...)` depois da troca, como no exemplo.', '**The gravity of the dimension does not reach the player by itself.** Call `ctx.player.setGravity(...)` after switching, as in the example.'),
+      t('**`world.switchDimension` troca só o mundo.** Use `ctx.switchDimension`, como no exemplo, para levar também o jogador e a gravidade. `friction` e `jumpForce` ficam guardados para a sua aplicação ler.', '**`world.switchDimension` switches only the world.** Use `ctx.switchDimension`, as in the example, to take the player and the gravity along. `friction` and `jumpForce` are stored for your application to read.'),
       t('**Para mostrar dados, use luz neutra:** sem ciclo de dia e com luz ambiente branca. A cor de um voxel não deve mudar com a hora.', '**To show data, use neutral light:** no day cycle and white ambient light. The colour of a voxel should not change with the hour.')
     ],
     related: ['sky', 'voxel-light', 'world-generator', 'procedural-world'],
@@ -477,26 +476,19 @@ cena.onFrame(() => {
   hud('daylight ' + cena.sky.daylight.toFixed(2));
 });`)
     },
-    when: t('O mundo cria o dele. Você usa `world.getSky()` para mudar a hora ou o tempo, e a [dimensão](dimension-registry) para mudar as cores.', 'The world creates its own. You use `world.getSky()` to change the hour or the weather, and the [dimension](dimension-registry) to change the colours.'),
+    when: t('O mundo cria o dele. Você usa `world.getSky()` para mudar a hora, o [Environment](environment) para nuvens e neblina, e a [dimensão](dimension-registry) para mudar as cores.', 'The world creates its own. You use `world.getSky()` to change the hour, [Environment](environment) for clouds and fog, and the [dimension](dimension-registry) to change the colours.'),
     runsIn: ENGINE_WORKER,
     entry: from('Sky'),
     sections: [
       { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `ctx.world.setTime('sunrise');
 
 const sky = ctx.world.getSky();
-sky.weatherCloudDensity = 0.9;
-sky.weatherDaylightFactor = 0.5;` }] },
+ctx.on('render', () => { lamp.visible = sky.daylight < 0.4; });` }] },
       api('Hora', 'Time', [
         e('setTime(phase)', 'void', '', "`'dawn'`, `'noon'`, `'dusk'`, `'midnight'`, os nomes em português, ou um ângulo em texto, como `'1.5'`.", "`'dawn'`, `'noon'`, `'dusk'`, `'midnight'`, the Portuguese names, or an angle as text, such as `'1.5'`."),
         e('dayTime', 'number', 'Math.PI / 2', 'A hora, em radianos. 0 é o nascer do sol, π é o pôr do sol.', 'The hour, in radians. 0 is sunrise, π is sunset.'),
         e('daylight', 'number', '', 'Só leitura: a claridade, de 0,2 à noite a 1 de dia.', 'Read only: the brightness, from 0.2 at night to 1 by day.')
       ], t('Um dia completo dura cerca de 17 minutos, e essa velocidade não tem opção.', 'A full day lasts about 17 minutes, and there is no option for that speed.')),
-      api('Tempo', 'Weather', [
-        e('weatherCloudDensity', 'number', '0', 'Nuvens, de 0 a 1. Acima de 0,85, escondem o sol e a lua.', 'Clouds, from 0 to 1. Above 0.85, they hide the sun and the moon.'),
-        e('weatherDaylightFactor', 'number', '1', 'Multiplica a luz do dia.', 'Multiplies daylight.'),
-        e('weatherSkyColor, weatherCloudColor', 'Color | null', 'null', 'Cor que se mistura ao céu e às nuvens.', 'Colour mixed into the sky and the clouds.'),
-        e('weatherLightningFlash', 'number', '0', 'Clarão de raio, de 0 a 1.', 'Lightning flash, from 0 to 1.')
-      ]),
       api('Objetos', 'Objects', [
         e('directional', 'DirectionalLight', '', 'A luz do sol. Ela ilumina os seus [objetos Three.js](three-objects).', 'The sunlight. It lights your [Three.js objects](three-objects).'),
         e('ambient', 'AmbientLight', '', 'A luz ambiente.', 'The ambient light.'),
@@ -507,10 +499,59 @@ sky.weatherDaylightFactor = 0.5;` }] },
     ],
     cautions: [
       t("**`world.setTime('stop')` para o mundo todo**, com fluidos e entidades. Para fixar só a hora, use uma dimensão com `hasDayNightCycle: false`, ou escreva `dayTime` a cada quadro.", "**`world.setTime('stop')` stops the whole world**, fluids and entities included. To fix only the hour, use a dimension with `hasDayNightCycle: false`, or write `dayTime` on every frame."),
-      t('**Neblina e chão molhado ficam no mundo**, em `setWeatherFog` e `setWetness`.', '**Fog and wet ground live in the world**, in `setWeatherFog` and `setWetness`.')
+      t('**Neblina e chão molhado ficam no mundo**, em `setEnvironment` e `setWetness`.', '**Fog and wet ground live in the world**, in `setEnvironment` and `setWetness`.')
     ],
-    related: ['dimension-registry', 'voxel-light', 'shadow-map', 'procedural-world'],
+    related: ['environment', 'dimension-registry', 'voxel-light', 'shadow-map'],
     source: 'engine/world/Sky.ts'
+  },
+  {
+    id: 'environment',
+    lead: t('O que muda no ar por cima da dimensão: nuvens, luz, neblina e agitação da água.', 'What changes in the air on top of the dimension: clouds, light, fog and water agitation.'),
+    demo: {
+      hint: t('Arraste de céu limpo para encoberto.', 'Drag from clear sky to overcast.'),
+      code: code(`
+const cena = voxelScene({
+  size: 16, target: [8, 8, 8], distance: 20,
+  fill(ctx) {
+    for (let x = 4; x < 12; x++) for (let y = 4; y < 12; y++) for (let z = 4; z < 12; z++) ctx.setBlock(x, y, z, BLOCKS.snow);
+  }
+});
+cena.controls.autoRotate = false;
+cena.camera.position.set(26, 5, 16);
+
+const «limpo|clear» = clearEnvironment();
+const «encoberto|overcast» = { ...«limpo|clear», cloudCover: 0.9, cloudColor: new THREE.Color(0x7c8594), daylight: 0.5 };
+
+slider('«encoberto|overcast»', { min: 0, max: 1, value: 0.5, step: 0.05 }, (valor) => {
+  // «Em um mundo completo: ctx.world.setEnvironment(...).|In a full world: ctx.world.setEnvironment(...).»
+  cena.sky.environment = blendEnvironment(«limpo|clear», «encoberto|overcast», valor);
+});`)
+    },
+    when: t('Para clima, fumaça, poeira ou qualquer mudança passageira. O que é permanente vai na [dimensão](dimension-registry).', 'For weather, smoke, dust or any passing change. What is permanent goes in the [dimension](dimension-registry).'),
+    runsIn: ENGINE_WORKER,
+    entry: from('blendEnvironment, clearEnvironment, type Environment'),
+    sections: [
+      { title: t('Exemplo', 'Example'), intro: t('O comando `/overcast` fecha e abre o céu em cinco segundos.', 'The `/overcast` command closes and opens the sky over five seconds.'), code: [{ label: 'environment.plugin.ts', file: 'environment.plugin.ts' }] },
+      api('Funções', 'Functions', [
+        e('world.setEnvironment(environment)', 'void', '', 'Aplica e mantém até a próxima chamada. `null` volta à dimensão.', 'Applies it and keeps it until the next call. `null` goes back to the dimension.'),
+        e('blendEnvironment(from, to, t)', 'Environment', '', 'Um ponto da passagem entre dois estados: 0 é o primeiro e 1, o segundo.', 'A point of the transition between two states: 0 is the first and 1 the second.'),
+        e('clearEnvironment()', 'Environment', '', 'Um estado que não muda nada.', 'A state that changes nothing.')
+      ]),
+      api('Campos', 'Fields', [
+        e('cloudCover', 'number', '0', 'Nuvens, de 0 a 1. Acima de 0,85, escondem o sol e a lua.', 'Clouds, from 0 to 1. Above 0.85, they hide the sun and the moon.'),
+        e('cloudColor, skyColor', 'Color | null', 'null', 'Cor que se mistura às nuvens e ao céu.', 'Colour mixed into the clouds and the sky.'),
+        e('fogNear, fogFar', 'number | null', 'null', 'Começo e fim da neblina, em blocos.', 'Start and end of the fog, in blocks.'),
+        e('fogColor', 'Color | null', 'null', 'A cor da neblina.', 'The colour of the fog.'),
+        e('daylight', 'number', '1', 'Multiplica a luz do sol e a ambiente.', 'Multiplies the sunlight and the ambient light.'),
+        e('flash', 'number', '0', 'Clarão no céu inteiro, de 0 a 1.', 'Flash across the whole sky, from 0 to 1.'),
+        e('waterRoughness', 'number', '0', 'Agitação da superfície da água, de 0 a 1.', 'Agitation of the water surface, from 0 to 1.')
+      ], t('Com `null`, vale o valor da dimensão.', 'With `null`, the value of the dimension applies.'))
+    ],
+    cautions: [
+      t('**Um campo `null` de um dos lados não se mistura:** vale o do destino desde o começo. Dê valor aos dois para uma passagem suave.', '**A field that is `null` on one side does not blend:** the destination applies from the start. Give both a value for a smooth transition.')
+    ],
+    related: ['sky', 'dimension-registry', 'procedural-world', 'engine-context'],
+    source: 'engine/world/Environment.ts'
   },
   {
     id: 'thread-types',

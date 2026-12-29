@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { AIR, blockRegistry } from '../blocks/BlockRegistry';
+import { AIR, SWAY_GRASS, SWAY_PLANT, blockRegistry } from '../blocks/BlockRegistry';
 import type FluidCellularAutomata from '../physics/FluidCellularAutomata';
 import WaterSimulator, { type WorldWaterAccess } from '../physics/WaterSimulator';
 import type { ChunkDataResult } from '../types';
@@ -213,12 +213,12 @@ export class WorldEditor {
           const idx = ly * s * s + lz * s + lx;
           const currentType = chunk.data.blocks[idx];
 
-          // 'destroy' remove solidos; 'fill' so ocupa vazio; 'paint' so troca material
+          // 'destroy' remove solidos e plantas; 'fill' ocupa vazio e capim; 'paint' so troca material
           // de quem ja existe. Assim o pincel nunca empareda o jogador por acidente nem
           // apaga o relevo quando a intencao era repintar.
           const applies =
-            mode === 'destroy' ? blockRegistry.isSolid(currentType)
-            : mode === 'fill'  ? currentType < 0
+            mode === 'destroy' ? blockRegistry.isSolid(currentType) || blockRegistry.getSway(currentType) !== 0
+            : mode === 'fill'  ? currentType < 0 || blockRegistry.getSway(currentType) === SWAY_GRASS
             : currentType >= 0 && currentType !== newType;
           if (!applies) continue;
 
@@ -231,6 +231,7 @@ export class WorldEditor {
       }
     }
 
+    if (mode === 'destroy') this.dropPlants(changed, modifiedChunks);
     this.renderer.editsDone();
 
     // Notifica o simulador de fluidos para acordar os voxels colocados ou perturbados
@@ -263,6 +264,23 @@ export class WorldEditor {
     }
 
     return changed;
+  }
+
+  /** Tira o capim e as plantas que ficaram no ar em cima do que foi quebrado. */
+  private dropPlants(changed: Array<{ pos: Vector3; blockType: number }>, modified: Map<string, LoadedChunk>): void {
+    const s = this.chunkSize;
+    for (let i = 0; i < changed.length; i++) {
+      const { x, y, z } = changed[i].pos, above = this.store.getBlock(x, y + 1, z);
+      const sway = blockRegistry.getSway(above);
+      if (sway !== SWAY_GRASS && sway !== SWAY_PLANT) continue;
+      const key = this.store.keyForBlock(x, y + 1, z), chunk = this.store.loaded.get(key);
+      if (!chunk) continue;
+      modified.set(key, chunk);
+      const lx = x - chunk.data.startX, ly = y + 1 - chunk.data.startY, lz = z - chunk.data.startZ;
+      this.voxelWritten(chunk, this.store.write(chunk, lx, ly, lz, AIR, 0), lx, ly, lz);
+      // Entra na lista, e a volta seguinte olha o que havia em cima dele.
+      changed.push({ pos: new Vector3(x, y + 1, z), blockType: above });
+    }
   }
 
   public setBlockAndWaterAt(bx: number, by: number, bz: number, type: number, level: number): void {

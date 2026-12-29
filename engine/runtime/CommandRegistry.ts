@@ -17,8 +17,8 @@ export interface CommandEntry extends CommandMeta {
 }
 
 /**
- * Chat-style commands (`/tp 0 40 0`) executed inside the engine worker.
- * Registering an existing name replaces its handler, so games can override core commands.
+ * Slash commands (`/tp 0 40 0`) executed inside the engine worker.
+ * Registering an existing name replaces its handler, so applications can override core commands.
  */
 export class CommandRegistry {
   private readonly handlers = new Map<string, CommandHandler>();

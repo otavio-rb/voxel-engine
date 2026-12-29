@@ -9,7 +9,8 @@ export async function loadEngine(t, ...paths) {
   const server = await createServer({
     root, configFile: false,
     resolve: { alias: [
-      { find: /^@voxel\/engine\/(chunk-)?worker$/, replacement: `${root.replace(/\\/g, '/')}/engine/$1worker.ts` }
+      { find: /^@voxel\/engine\/(chunk-)?worker$/, replacement: `${root.replace(/\\/g, '/')}/engine/$1worker.ts` },
+      { find: /^@voxel\/engine$/, replacement: `${root.replace(/\\/g, '/')}/engine/index.ts` }
     ] }, appType: 'custom', logLevel: 'error',
     server: { middlewareMode: true, hmr: false, watch: null, ws: false }, optimizeDeps: { noDiscovery: true }
   });
@@ -27,6 +28,8 @@ export function fakeRenderer() {
     writes: [],
     createTexture: () => ({}),
     deleteTexture() {},
+    getParameter: () => 2048,
+    getError: () => 0,
     texStorage3D(_target, _levels, format, w, h, d) {
       const n = CHANNELS[format];
       Object.assign(bound, { format, w, h, d, n, data: new Uint32Array(w * h * d * n) });
@@ -76,13 +79,14 @@ export function gpuReader(renderer, map, isWet = () => false) {
         flag(2) !== (wet ? 1 : 0)) {
       throw new Error(`regiao discorda do brick ${bx},${by},${bz}`);
     }
-    if (cell === 0) return -1;
+    // Ar: vazio, ou a margem para dentro da qual o vento empurra uma folha ou uma planta.
+    if (cell === 0 || cell === 0x08000000 || cell === 0x02000000) return -1;
     if (cell >= 0x80000000) {
       if (wet !== isWet(cell & 0xff)) throw new Error('marca de agua errada num brick uniforme');
       return cell & 0xff;
     }
 
-    const [sx, sy, sz] = [cell & 1023, (cell >>> 10) & 1023, (cell >>> 20) & 255];
+    const [sx, sy, sz] = [cell & 255, (cell >>> 8) & 255, (cell >>> 16) & 127];
     const [vx, vy, vz] = [x & 7, y & 7, z & 7];
     const vbit = ((vz & 3) << 4) | ((vy & 3) << 2) | (vx & 3);
     const word = at(masks, sx * 2 + (vy >> 2), sy * 2 + (vz >> 2), sz, (vx >> 2) * 2 + (vbit >> 5));

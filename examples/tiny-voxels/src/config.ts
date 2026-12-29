@@ -1,39 +1,55 @@
+import { DEFAULT_PLAYER_HEIGHT, SETTINGS } from './settings';
+
 /**
  * Escala do mundo, compartilhada entre a pagina e os workers.
  *
- * **1 metro = 25 voxels = 4 cm por voxel.** Mais fino que os 10 cm do Teardown.
+ * 1 metro = 12 voxels de 8,3 cm, ou 25 de 4 cm. Os dois sao mais finos que os 10 cm do Teardown.
  *
  * ## O que esse numero custa
  *
  * A distancia de visao custa VOXELS, nao metros: resolucao linear 2x mais fina sao 8x mais voxels
  * por volume, e o alcance paga. Com 4 cm se enxerga 30 m; com 8,3 cm (12 voxels por metro), 62 m.
- * Este numero e o unico lugar a mexer: o gerador e as distancias estao escritos em metros.
+ * O gerador e as distancias estao escritos em metros, entao trocar este numero basta: quem escolhe e
+ * settings.ts, onde esta tambem o padrao do PC (`DESKTOP_VOXELS`).
  */
-export const VOXELS_PER_BLOCK = voxelsPerMeter();
+export const VOXELS_PER_BLOCK: number = SETTINGS.voxels;
 
-/** `VITE_VOXELS_PER_METER=12` troca o tamanho do voxel sem editar codigo. */
-function voxelsPerMeter(): number {
-  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-  const asked = Math.round(Number(env?.VITE_VOXELS_PER_METER));
-  return asked >= 8 && asked <= 32 ? asked : 25;
-}
+/** Alcance da mira, em voxels: esculpir minivoxel exige chegar a 8 m. */
+export const REACH = 8 * VOXELS_PER_BLOCK;
 
 /** Altura media do terreno, em metros (ver content/world/shape.ts). */
 export const SURFACE_BLOCK_Y = 64;
 
 /**
- * O corpo do personagem, em METROS: o unico lugar a mexer, vale para qualquer tamanho de voxel.
- *
- * Mais baixo que o do jogo de blocos (1,8 e 1,62): com grama e pedra em escala real, olhar de
- * 1,62 parece alto demais. `crouch` e quanto os olhos descem ao agachar.
+ * O personagem inteiro, corpo e movimento, a partir da ALTURA dele em metros: o unico lugar a
+ * mexer, e vale para qualquer tamanho de voxel. Velocidade, passo, pulo e balanco crescem junto,
+ * entao o chao passa pelos olhos no mesmo ritmo em qualquer altura.
  */
-export const PLAYER_BODY = { height: 1.55, eyes: 1.4, width: 0.43, crouch: 0.07, step: 0.4 };
-
+export function playerBody(height: number) {
+  const eyes = height * 0.9;
+  return {
+    height, eyes, width: height * 0.3,
+    /** Quanto os olhos descem ao agachar. */
+    crouch: eyes * 0.2,
+    /** Degrau que se sobe andando. As escadas do castelo tem 33 cm: menos que isso prenderia nelas. */
+    step: Math.max(0.36, height * 0.34),
+    gait: {
+      walk: eyes * 2.2, run: eyes * 4.2, crouch: eyes * 1.1, swim: eyes * 1.7, fly: 7,
+      start: 0.09, stop: 0.07, air: 0.45,
+      jump: eyes * 0.75, gravity: 20,
+      step: eyes * 0.45, stepPerSpeed: 0.17,
+      bobUp: eyes * 0.009, bobSide: eyes * 0.007, runBob: 1.7,
+      eyeLag: eyes * 0.5, eyeEase: 14, runFov: 1.05
+    }
+  };
+}
 /**
- * Escala do personagem inteiro, corpo e movimento. Com 1, passo, pulo e gravidade sao os do jogo
- * de blocos, em metros. No chat, `/scale 0.9` experimenta outro valor.
+ * Campo de visao vertical, em graus. Os 75 da engine esticam o chao perto dos pes e encolhem o
+ * que esta na frente, e o personagem parece mais alto do que e. Em pe, o celular precisa deles.
  */
-export const DEFAULT_PLAYER_SCALE = 1;
+export const FOV = { wide: 66, tall: 75 };
+/** Ver `playerHeight` em settings.ts, que o jogador troca na pausa. */
+export const PLAYER_BODY = playerBody(DEFAULT_PLAYER_HEIGHT);
 
 import { TinyBlockType } from './content/blocks';
 

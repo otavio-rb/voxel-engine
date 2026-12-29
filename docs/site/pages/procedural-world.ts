@@ -131,7 +131,7 @@ demo.onFrame((ms) => {
       entries: [
         { name: 'setRenderDistance(distance)', type: 'void', desc: { pt: 'Muda o alcance horizontal, em chunks.', en: 'Changes the horizontal range, in chunks.' } },
         { name: 'reset(params?)', type: 'void', desc: { pt: 'Apaga tudo e gera de novo. Aceita `seed`, `worldType` e `terrain`.', en: 'Clears everything and generates again. Accepts `seed`, `worldType` and `terrain`.' } },
-        { name: 'switchDimension(dimension, position?)', type: 'void', desc: { pt: 'Troca gerador, céu e neblina, e recarrega. Ver [dimensionRegistry](dimension-registry).', en: 'Swaps generator, sky and fog, and reloads. See [dimensionRegistry](dimension-registry).' } },
+        { name: 'switchDimension(dimension, position?)', type: 'void', desc: { pt: 'Troca gerador, céu e neblina, e recarrega. Não mexe no jogador: em um plugin, use `ctx.switchDimension`. Ver [dimensionRegistry](dimension-registry).', en: 'Swaps generator, sky and fog, and reloads. It does not touch the player: in a plugin, use `ctx.switchDimension`. See [dimensionRegistry](dimension-registry).' } },
         { name: 'isColumnLoaded(x, y, z)', type: 'boolean', desc: { pt: 'Se o chunk daquele voxel já chegou.', en: 'Whether the chunk holding that voxel has arrived.' } },
         { name: 'tick(deltaMs)', type: 'void', desc: { pt: 'Um passo do mundo. A engine já chama. Chame você só em um mundo criado à mão.', en: 'One step of the world. The engine already calls it. Call it yourself only in a world created by hand.' } }
       ]
@@ -154,7 +154,7 @@ demo.onFrame((ms) => {
       entries: [
         { name: 'setTime(phase)', type: 'void', desc: { pt: "Muda a hora do dia. `'stop'` pausa o mundo todo, com fluidos e entidades, e `'start'` retoma.", en: "Changes the time of day. `'stop'` pauses the whole world, fluids and entities included, and `'start'` resumes." } },
         { name: 'getSky()', type: 'Sky', desc: { pt: 'O céu em uso. Ver [Sky](sky).', en: 'The sky in use. See [Sky](sky).' } },
-        { name: 'setWeatherFog(near, far, color)', type: 'void', desc: { pt: 'Começo e fim da neblina, em blocos, e a cor. Com `null` na cor, vale a do céu.', en: 'Start and end of the fog, in blocks, and its colour. With `null` as the colour, the sky colour is used.' } },
+        { name: 'setEnvironment(environment)', type: 'void', desc: { pt: 'Nuvens, luz, neblina e agitação da água por cima da dimensão. `null` desfaz. Ver [Environment](environment).', en: 'Clouds, light, fog and water agitation on top of the dimension. `null` undoes it. See [Environment](environment).' } },
         { name: 'setWetness(amount)', type: 'void', desc: { pt: 'De 0, seco, a 1, encharcado. Escurece o chão e dá brilho.', en: 'From 0, dry, to 1, soaked. Darkens the ground and makes it shine.' } },
         { name: 'setShadows(enabled, options?)', type: 'void', desc: { pt: 'Liga a sombra do sol. Ver [ShadowMap](shadow-map).', en: 'Turns on sun shadows. See [ShadowMap](shadow-map).' } }
       ]

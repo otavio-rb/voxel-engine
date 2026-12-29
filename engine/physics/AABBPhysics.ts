@@ -211,7 +211,7 @@ export class KinematicBody {
         const downResult = this.sweepAxes(world, 0, -actualUp + dy, 0, false);
         const steppedDistSq = horizResult.x * horizResult.x + horizResult.z * horizResult.z;
 
-        if (steppedDistSq > flatDistSq + 0.001) {
+        if (steppedDistSq > flatDistSq + (this.followGround ? 1e-6 : 0.001)) {
           return {
             x: horizResult.x,
             y: actualUp + downResult.y,

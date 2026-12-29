@@ -34,7 +34,10 @@ import { classifyBiome } from '../../engine/world/generation/biomes';
 import { applySurfaceLayers, scatterOres } from '../../engine/world/generation/surfaceLayers';
 import { cellHash2, cellHash3, ridgeNoise2D } from '../../engine/world/generation/noise';
 import Player, { MOVEMENT, scaleMovement } from '../../engine/player/Player';
-import PlayerInteraction from '../../engine/player/PlayerInteraction';
+import { VoxelTool } from '../../engine/world/VoxelTool';
+import { blendEnvironment, clearEnvironment } from '../../engine/world/Environment';
+import { SceneObject, SceneObjects } from '../../engine/entities/SceneObject';
+import { bodiesWithin } from '../../engine/physics/bodies';
 import Sky from '../../engine/world/Sky';
 import RNG from '../../engine/utils/rng';
 import { PostProcessor, FULLSCREEN_VERTEX, bindSceneUniforms } from '../../engine/render/PostProcessor';
@@ -456,7 +459,12 @@ export class Playground {
       cellHash3,
       ridgeNoise2D,
       Player,
-      PlayerInteraction,
+      VoxelTool,
+      blendEnvironment,
+      clearEnvironment,
+      SceneObject,
+      SceneObjects,
+      bodiesWithin,
       Sky,
       Entity,
       EntityManager,

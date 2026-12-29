@@ -157,6 +157,17 @@ test('agua: fica no atlas e fora da mascara, com a marca no brick; lava conta co
   blocks[index(28, 25, 3)] = 60;
   for (const x of [20, 28]) map.uploadBrick('c', 0, 0, 0, blocks, (0 * 4 + 3) * 4 + (x >> 3));
   assertChunk(read, blocks, 0, 0, 0);
+
+  // Agua andando no meio do ar: um lote de bricks so dela, sem dizer que ha solido novo.
+  for (let step = 0; step < 6; step++) {
+    for (let y = 24; y < 32; y++) for (let z = 0; z < S; z++) for (let x = 16; x < S; x++) blocks[index(x, y, z)] = (x + y + z + step) % 5 < 2 ? 60 : -1;
+    const locals = [];
+    for (let z = 0; z < 4; z++) for (const x of [2, 3]) locals.push((z * 4 + 3) * 4 + x);
+    renderer.gl.writes.length = 0;
+    map.uploadBricks('c', 0, 0, 0, blocks, locals);
+    assertChunk(read, blocks, 0, 0, 0);
+    if (step > 0) assert.equal(renderer.gl.writes.length, locals.length, 'so o atlas, uma vez por brick');
+  }
 });
 
 test('luzes: refazer os bricks editados da no mesmo que varrer o chunk', async (t) => {

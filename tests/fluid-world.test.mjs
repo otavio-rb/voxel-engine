@@ -8,7 +8,7 @@ const S = 32, STONE = 1, WATER = 2;
  * O lado do mundo e o worker de verdade, ligados por um canal com atraso aleatorio. O worker e a
  * mesma funcao que roda no navegador; so o relogio e o canal sao de mentira.
  */
-async function setup(t, seed, block) {
+async function setup(t, seed, block, scale = 1) {
   const [{ ChunkStore }, { VolumeFluids }, { runFluidWorker }, { blockRegistry }] = await loadEngine(t,
     '/engine/world/ChunkStore.ts', '/engine/world/VolumeFluids.ts', '/engine/runtime/FluidRuntime.ts',
     '/engine/blocks/BlockRegistry.ts');
@@ -36,7 +36,7 @@ async function setup(t, seed, block) {
   const store = new ChunkStore(S, true, true);
   const seen = [];
   const renderer = { voxelChanged: (...a) => seen.push(a), rebuild() {}, editsDone() {} };
-  const fluids = new VolumeFluids(store, renderer, () => worker);
+  const fluids = new VolumeFluids(store, renderer, () => worker, scale);
 
   const addChunk = (cx, cy, cz) => {
     const [startX, startY, startZ] = [cx * S, cy * S, cz * S];
@@ -94,8 +94,8 @@ async function setup(t, seed, block) {
 
 const bowl = (x, y, z) => y < 4 || x < 2 || z < 2 || x > 61 || z > 29 ? STONE : -1;
 
-test('o mundo e a simulacao, com atraso entre eles, conservam o volume', async (t) => {
-  const { addChunk, edit, levels, settle, tick } = await setup(t, 1, bowl);
+for (const scale of [1, 12, 25]) test(`o mundo e a simulacao, com atraso entre eles, conservam o volume, a ${scale} voxels por metro`, async (t) => {
+  const { addChunk, edit, levels, settle, tick } = await setup(t, 1, bowl, scale);
   addChunk(0, 0, 0);
   addChunk(1, 0, 0);
   for (let x = 25; x < 37; x++) for (let z = 10; z < 20; z++) for (let y = 15; y < 22; y++) edit(x, y, z, WATER);
@@ -106,8 +106,8 @@ test('o mundo e a simulacao, com atraso entre eles, conservam o volume', async (
   assert.equal(levels(), total);
 });
 
-test('editar solidos no meio da agua em movimento: o que foi posto fica, e ninguem inventa agua', async (t) => {
-  const { store, addChunk, edit, levels, settle, tick, rnd } = await setup(t, 2, bowl);
+for (const scale of [1, 25]) test(`editar solidos no meio da agua em movimento: o que foi posto fica, e ninguem inventa agua, a ${scale}`, async (t) => {
+  const { store, addChunk, edit, levels, settle, tick, rnd } = await setup(t, 2, bowl, scale);
   addChunk(0, 0, 0);
   addChunk(1, 0, 0);
   let expected = 0;

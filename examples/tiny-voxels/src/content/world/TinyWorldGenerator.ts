@@ -1,16 +1,20 @@
 import type { ChunkContext, WorldGenerator } from '@voxel/engine/chunk-worker';
 import { TinyBlockType } from '../blocks';
+import { SETTINGS } from '../../settings';
 import { TONE as T } from './palette';
-import { CellCache, Dice, eachCell, hash2, hash3, value2 } from './noise';
+import { CellCache, Dice, eachCell, hash2, hash3, smoothstep, value2 } from './noise';
 import { WorldShape, type Column, type Pond } from './shape';
 import { Plan, type Canvas } from './plan';
 import { TREE_CELL, TREE_REACH, growTree, treeChance } from './trees';
 import { PROP_CELL, PROP_REACH, SPROUT_CELL, growProp, growSprout, sproutReach, type Speck } from './props';
 import { bridgeOver, buildingAt, raise, type Building } from './buildings';
+import { FLOW_CHURN, FLOW_RUN, FLOW_SOURCE, dressFall, inFallView, wetTone, type Fall } from './falls';
+import { CHURN, FALL, LIP, RUN, SOURCE, isWater } from '../currents';
 import { carveCaves, gatherCaves, sealOf, type CaveArea } from './caves';
 
 const WATER = TinyBlockType.ClearWater;
 const NONE = -1e9;
+const TUFTS = SETTINGS.grass === 'voxels';
 
 interface Sprout { x: number; y: number; z: number; specks: Speck[] }
 
@@ -29,10 +33,12 @@ interface Tile {
   caves: CaveArea;
   low: number;
   high: number;
+  /** Hastes que atravessam o chao do chunk que comeca nesta altura: ver `stubsAt`. */
+  stubs: Map<number, Uint8Array>;
 }
 
-const FIELDS = 10;
-const shared: Column = { ground: 0, water: 0, shore: 0, path: 0, rock: 0, site: 0, biome: { garden: 0, forest: 0, meadow: 0, rocky: 0 } };
+const FIELDS = 13;
+const shared: Column = { ground: 0, water: 0, drop: 0, flow: 0, wet: 0, shore: 0, path: 0, rock: 0, site: 0, biome: { garden: 0, forest: 0, meadow: 0, rocky: 0 } };
 
 /**
  * Uma coluna guardada. Devolve sempre o MESMO objeto: vale ate a proxima leitura.
@@ -43,6 +49,7 @@ function readColumn(tile: Tile, i: number): Column {
   const v = tile.columns, k = i * FIELDS, b = shared.biome;
   shared.ground = v[k]; shared.water = v[k + 1]; shared.shore = v[k + 2]; shared.path = v[k + 3]; shared.rock = v[k + 4]; shared.site = v[k + 5];
   b.garden = v[k + 6]; b.forest = v[k + 7]; b.meadow = v[k + 8]; b.rocky = v[k + 9];
+  shared.drop = v[k + 10]; shared.flow = v[k + 11]; shared.wet = v[k + 12];
   return shared;
 }
 
@@ -64,6 +71,7 @@ export class TinyWorldGenerator implements WorldGenerator {
   private s = 0;
   private trees!: CellCache<Plan | null>;
   private props!: CellCache<Plan | null>;
+  private readonly dressings = new Map<Fall, Plan[]>();
   private readonly tiles = new Map<string, Tile>();
 
   public generate(ctx: ChunkContext): void {
@@ -73,15 +81,50 @@ export class TinyWorldGenerator implements WorldGenerator {
     if (startY > tile.high) return;
 
     const canvas: Canvas = { blocks: ctx.blocks, size, x0: startX, y0: startY, z0: startZ, salt: ctx.worldParams.seed };
+    this.draw(canvas, tile);
+    this.plant(canvas, tile, this.stubsAt(canvas, tile));
+    for (const p of tile.sprouts) for (const [dx, dy, dz, id] of p.specks) {
+      const x = p.x + dx - startX, y = p.y + dy - startY, z = p.z + dz - startZ;
+      if (x >= 0 && y >= 0 && z >= 0 && x < size && y < size && z < size) put(canvas.blocks, (y * size + z) * size + x, id);
+    }
+
+    const { blocks, waterLevels } = ctx;
+    for (let i = 0; i < blocks.length; i++) if (isWater(blocks[i])) waterLevels[i] = 255;
+  }
+
+  /** O chunk sem o capim e as flores. */
+  private draw(canvas: Canvas, tile: Tile): void {
+    const s = this.s;
     this.fillGround(canvas, tile);
     carveCaves(canvas, s, tile.caves, tile.seal);
     for (const p of tile.caves.plans) if (p.touches(canvas)) p.draw(canvas);
     for (const b of tile.buildings) raise(canvas, s, b);
     for (const p of tile.plans) if (p.touches(canvas)) p.draw(canvas);
-    this.plant(canvas, tile);
+  }
 
-    const { blocks, waterLevels } = ctx;
-    for (let i = 0; i < blocks.length; i++) if (blocks[i] === WATER) waterLevels[i] = 255;
+  /**
+   * As hastes que atravessam o chao deste chunk, vindas do de baixo (`TRUNK` e `TIP` por coluna).
+   * So o de baixo sabe se o pe tinha terra e se nada barrou a haste. Se ele ainda nao foi gerado
+   * aqui, e desenhado num rascunho: sem isso sobrariam pontas soltas no ar.
+   */
+  private stubsAt(c: Canvas, tile: Tile): Uint8Array | null {
+    if (!TUFTS) return null;
+    const known = tile.stubs.get(c.y0);
+    if (known) return known;
+    if (!this.crosses(c, tile)) return null;
+    const below: Canvas = { ...c, y0: c.y0 - c.size, blocks: new Int16Array(c.size ** 3).fill(-1) };
+    this.draw(below, tile);
+    this.plant(below, tile, this.stubsAt(below, tile));
+    return tile.stubs.get(c.y0)!;
+  }
+
+  private crosses(c: Canvas, tile: Tile): boolean {
+    const { size, x0, y0, z0, salt } = c, n = size + 2;
+    for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
+      const base = tile.top[(z + 1) * n + x + 1] + 1 - y0;
+      if (base <= 0 && base > -this.s && base + bladeAt(x + x0, z + z0, this.s, readColumn(tile, z * size + x), salt) > 0) return true;
+    }
+    return false;
   }
 
   private reset(ctx: ChunkContext): void {
@@ -89,6 +132,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     const s = this.s = ctx.voxelsPerBlock, seed = ctx.worldParams.seed;
     const shape = this.shape = new WorldShape(ctx.simplex, seed);
     this.tiles.clear();
+    this.dressings.clear();
     this.trees = new CellCache((cx, cz) => treeIn(shape, s, cx, cz), 256);
     this.props = new CellCache((cx, cz) => propIn(shape, s, cx, cz), 1024);
   }
@@ -119,7 +163,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       high = Math.max(high, top[z * n + x], water[z * n + x]);
       if (x > 0 && z > 0 && x <= size && z <= size) {
         const b = c.biome;
-        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, b.garden, b.forest, b.meadow, b.rocky], ((z - 1) * size + x - 1) * FIELDS);
+        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, b.garden, b.forest, b.meadow, b.rocky, c.drop, c.flow, c.wet], ((z - 1) * size + x - 1) * FIELDS);
         seal[(z - 1) * size + x - 1] = sealOf(near, c.shore, px, pz);
       }
     }
@@ -135,6 +179,12 @@ export class TinyWorldGenerator implements WorldGenerator {
     eachCell(mx0, mz0, mx1, mz1, TREE_CELL, TREE_REACH, (cx, cz) => add(this.trees.get(cx, cz)));
     eachCell(mx0, mz0, mx1, mz1, PROP_CELL, PROP_REACH, (cx, cz) => add(this.props.get(cx, cz)));
 
+    for (const f of near.falls) {
+      let plans = this.dressings.get(f);
+      if (!plans) this.dressings.set(f, plans = dressFall(f, s, (x, z) => shape.column(x, z)));
+      plans.forEach(add);
+    }
+
     const buildings = [...near.sites.map(buildingAt), ...near.ponds.map(bridgeOver).filter((b): b is Building => b !== null)]
       .filter(b => b.x + b.half > mx0 && b.x - b.half < mx1 && b.z + b.half > mz0 && b.z - b.half < mz1);
     for (const b of buildings) high = Math.max(high, Math.ceil((b.y + b.high) * s));
@@ -144,7 +194,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       const sprout = this.sproutIn(cx, cz);
       if (sprout) sprouts.push(sprout);
     });
-    return { top, water, columns, seal, plans, sprouts, buildings, caves: gatherCaves(shape, s, mx0, mz0, mx1, mz1), low, high };
+    return { top, water, columns, seal, plans, sprouts, buildings, caves: gatherCaves(shape, s, mx0, mz0, mx1, mz1), low, high, stubs: new Map() };
   }
 
   private sproutIn(cx: number, cz: number): Sprout | null {
@@ -168,7 +218,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       const from = Math.min(size - 1, Math.max(h, w) - y0);
       for (let y = from; y >= 0; y--) {
         const wy = y + y0, i = (y * size + z) * size + x;
-        if (wy > h) { blocks[i] = WATER; continue; }
+        if (wy > h) { blocks[i] = col.flow ? current(col, s, wy, w) : WATER; continue; }
         const d = h - wy;
         blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, salt)
           : (wy >> 3) >= ((h - soilDepth) >> 3) && col.rock < 0.5 ? T.soilMid : T.stoneMid;
@@ -177,31 +227,61 @@ export class TinyWorldGenerator implements WorldGenerator {
   }
 
   /** Capim, folhas caidas e plantas pequenas: sempre por ultimo, e so no ar. */
-  private plant(c: Canvas, tile: Tile): void {
-    const { size, x0, y0, z0, blocks, salt } = c, n = size + 2, s = this.s;
+  private plant(c: Canvas, tile: Tile, from: Uint8Array | null): void {
+    const { size, x0, y0, z0, blocks, salt } = c, n = size + 2, s = this.s, stubs = new Uint8Array(size * size);
     for (let z = 0; z < size; z++) for (let x = 0; x < size; x++) {
       const k = (z + 1) * n + x + 1, h = tile.top[k] + 1;
-      if (h >= y0 + size || h + s < y0 || tile.water[k] >= h) continue;
+      if (h > y0 + size || h + s < y0 || tile.water[k] >= h) continue;
       const wx = x + x0, wz = z + z0, col = readColumn(tile, z * size + x);
       if (col.site > 0.985 || col.rock > 0.5) continue;
-      const blade = bladeAt(wx, wz, s, col, salt);
+      const blade = (TUFTS ? bladeAt : cubeGrassAt)(wx, wz, s, col, salt);
       if (blade === 0) continue;
       const base = h - y0;
       // So brota de chao de terra: nem sobre pedra, nem na boca de uma caverna.
       if (base > 0 && !isGround(blocks[((base - 1) * size + z) * size + x])) continue;
-      if (blade < 0) { if (base >= 0) put(blocks, (base * size + z) * size + x, -blade); continue; }
-      const gold = hash2(wx >> 4, wz >> 4, salt + 21) < col.biome.garden * 0.45;
-      for (let y = Math.max(0, base); y < Math.min(size, base + blade); y++) {
-        const t = (y - base) / blade;
-        put(blocks, (y * size + z) * size + x, t < 0.35 ? T.bladeDark : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
+      if (blade < 0) { if (base >= 0 && base < size) put(blocks, (base * size + z) * size + x, -blade); continue; }
+      const gold = hash2(wx >> 4, wz >> 4, salt + 21) < col.biome.garden * (TUFTS ? 0.16 : 0.45);
+      if (!TUFTS) {
+        for (let y = Math.max(0, base); y < Math.min(size, base + blade); y++) {
+          const t = (y - base) / blade;
+          put(blocks, (y * size + z) * size + x, t < 0.35 ? T.bladeDark : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
+        }
+        continue;
       }
+      // A ponta das hastes altas cai um degrau para um lado. O voxel do joelho se repete nas duas colunas: assim
+      // elas se tocam pela face. So dentro do chunk, que nao ve a coluna do vizinho.
+      const side = Math.floor(hash2(wx, wz, salt + 31) * 6), tx = x + (side === 0 ? 1 : side === 1 ? -1 : 0), tz = z + (side === 2 ? 1 : side === 3 ? -1 : 0);
+      const leans = blade >= 5 && side < 4 && s >= 20 && tx >= 0 && tz >= 0 && tx < size && tz < size, knee = leans ? Math.ceil(blade * 0.7) : blade;
+      // A haste acaba no primeiro voxel ocupado: ela nao atravessa um arbusto.
+      let alive = base > 0 ? TRUNK : from ? from[z * size + x] : 0;
+      for (let y = Math.max(0, base); y < Math.min(size, base + blade) && alive; y++) {
+        const up = y - base, id = bladeTone(up, blade, gold), i = (y * size + z) * size + x, j = (y * size + tz) * size + tx;
+        if (up <= knee) {
+          if (blocks[i] !== -1) { alive = 0; break; }
+          blocks[i] = id;
+        }
+        if (up < knee) continue;
+        if (blocks[j] !== -1) { alive = 0; break; }
+        blocks[j] = id;
+        alive = TIP;
+      }
+      if (alive && base + blade > size) stubs[z * size + x] = alive;
     }
-    for (const p of tile.sprouts) for (const [dx, dy, dz, id] of p.specks) {
-      const x = p.x + dx - x0, y = p.y + dy - y0, z = p.z + dz - z0;
-      if (x >= 0 && y >= 0 && z >= 0 && x < size && y < size && z < size) put(blocks, (y * size + z) * size + x, id);
-    }
+    tile.stubs.set(y0 + size, stubs);
   }
 }
+
+/** Id da agua corrente numa coluna: caindo, acima do nivel em que bate; senao, para onde corre. */
+function current(c: Column, s: number, wy: number, surface: number): number {
+  if (c.drop > -Infinity && wy > Math.floor(c.drop * s)) {
+    // A fileira de cima da lamina e de onde a agua se solta. Os degraus dos riachos sao baixos demais para isso.
+    return wy < surface || c.water - c.drop < 2 ? FALL : LIP;
+  }
+  return c.flow === FLOW_SOURCE ? SOURCE : c.flow >= FLOW_CHURN ? CHURN + c.flow - FLOW_CHURN : RUN + c.flow - FLOW_RUN;
+}
+
+/** Que parte de uma haste segue para o chunk de cima. */
+const TRUNK = 1, TIP = 2;
 
 function put(blocks: Int16Array, i: number, id: number): void {
   if (blocks[i] === -1) blocks[i] = id;
@@ -214,6 +294,33 @@ const isGround = (id: number) => GROUND.has(id);
 /** Altura do capim na coluna, em voxels; negativo e uma folha caida (o id trocado de sinal). */
 export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
   if (c.path > 0.35 || c.water > -Infinity) return 0;
+  const b = c.biome, v = hash2(wx, wz, salt + 20);
+  if (v > 1 - 0.018 * b.garden - 0.008 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
+  const x = (wx + 0.5) / s, z = (wz + 0.5) / s;
+  // Manchas de alguns metros, com clareiras entre elas; a borda do caminho rareia sozinha.
+  const field = value2(x / 3.4, z / 3.4, salt + 23) * 0.7 + value2(x / 1.1, z / 1.1, salt + 26) * 0.3;
+  const lush = (b.garden * 0.85 + b.forest * 0.7 + b.meadow + b.rocky * 0.35) * smoothstep(0.12, 0.5, field) * (1 - c.path / 0.35);
+  if (lush < 0.03) return 0;
+  const tall = tuftAt(x, z, lush, salt);
+  // Por metro quadrado, nao por voxel: com voxel de 8 cm ha um quarto das colunas.
+  const thin = (s / 25) ** 2;
+  // Em alguns lugares o capim passa do joelho.
+  const high = 1 + 0.9 * smoothstep(0.62, 0.8, value2(x / 5.5, z / 5.5, salt + 32));
+  if (tall > 0) return v < Math.min(0.8, 0.42 / Math.sqrt(thin)) ? Math.max(1, Math.round(tall * high * (0.5 + 0.9 * hash2(wx, wz, salt + 25)) * s)) : 0;
+  return v < Math.min(0.3, (0.06 * lush) / thin) ? Math.max(1, Math.round(0.05 * (0.5 + hash2(wx, wz, salt + 25) * 1.6) * s)) : 0;
+}
+
+/** Tom do voxel a `up` do pe de uma haste de `h`: escuro embaixo, claro na ponta. E o tom que diz quanto ele verga. */
+function bladeTone(up: number, h: number, gold: boolean): number {
+  if (up === 0) return h === 1 ? T.bladeLow : T.bladeDark;
+  const t = up / (h - 1);
+  if (h >= 4 && up === h - 1) return gold ? T.bladeStraw : T.bladeTip;
+  return t < 0.4 ? T.bladeLow : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight;
+}
+
+/** O mesmo para a grama simples, em que cada coluna de voxels e uma haste. */
+function cubeGrassAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
+  if (c.path > 0.35 || c.water > -Infinity) return 0;
   const x = wx / s, z = wz / s, b = c.biome, v = hash2(wx, wz, salt + 20);
   if (v > 1 - 0.05 * b.garden - 0.012 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
   const field = value2(x / 3.2, z / 3.2, salt + 23), tuft = value2(x / 0.2, z / 0.2, salt + 24);
@@ -223,6 +330,22 @@ export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: numb
   return Math.max(1, Math.round(tall * s * 1.25));
 }
 
+const TUFT_CELL = 0.24;
+
+/** Altura, em metros, do tufo que cobre o ponto, ou 0. Um tufo e alto no meio e abre nas bordas. */
+function tuftAt(x: number, z: number, lush: number, salt: number): number {
+  const cx = Math.floor(x / TUFT_CELL), cz = Math.floor(z / TUFT_CELL);
+  let best = 0;
+  for (let i = cx - 1; i <= cx + 1; i++) for (let k = cz - 1; k <= cz + 1; k++) {
+    const roll = hash2(i, k, salt + 27);
+    if (roll > lush * 0.68) continue;
+    const size = hash2(i, k, salt + 28), r = 0.05 + 0.08 * size;
+    const d = Math.hypot((i + hash2(i, k, salt + 29)) * TUFT_CELL - x, (k + hash2(k, i, salt + 29)) * TUFT_CELL - z) / r;
+    if (d < 1) best = Math.max(best, (0.1 + 0.24 * size * (0.35 + 0.65 * lush)) * (1 - 0.45 * d * d));
+  }
+  return best;
+}
+
 /** Tom do chao a `d` voxels do topo da coluna. */
 function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Column, salt: number): number {
   const speck = hash3(wx, wy, wz, salt), depth = d / s, x = wx / s, z = wz / s;
@@ -230,6 +353,10 @@ function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Co
   const stone = () => mix < 0.2 ? T.stoneDark : mix < 0.45 ? T.stoneMid : mix < 0.72 ? T.stoneGrey : T.stonePale;
 
   if (c.rock > 0.5) {
+    if (c.wet > 0.05) {
+      const tone = wetTone(x, wy / s, z, mix, c.wet, salt);
+      if (tone !== null) return tone;
+    }
     if (depth < 0.1 && value2(x / 1.1, z / 1.1, salt + 30) > 0.52) return speck < 0.5 ? T.stoneMoss : T.grassDeep;
     return stone();
   }
@@ -262,6 +389,7 @@ export function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Pl
   if (roll > treeChance(c.biome) || c.path > 0.15 || c.shore < 1.12 || c.rock > 0.6) return null;
   if (shape.sitesNear(x, z, x, z, 2.5).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) return null;
   if (shape.mouthDistance(x, z, 5) < 3.5 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 2)) return null;
+  if (shape.fallsNear(x, z, x, z).some(f => inFallView(f, x, z))) return null;
   return growTree(s, d, c.biome, x, c.ground, z);
 }
 
@@ -270,6 +398,7 @@ export function propIn(shape: WorldShape, s: number, cx: number, cz: number): Pl
   const x = (cx + d.range(0.15, 0.85)) * PROP_CELL, z = (cz + d.range(0.15, 0.85)) * PROP_CELL, c = shape.column(x, z);
   if (c.path > 0.1 || c.shore < 1.02 || c.site > 0.4) return null;
   if (shape.mouthDistance(x, z, 4) < 2.6 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 1.2)) return null;
+  if (c.shore < 1.6 && shape.fallsNear(x, z, x, z).some(f => inFallView(f, x, z))) return null;
   return growProp(s, d, c, x, z, (a, b) => shape.ground(a, b));
 }
 

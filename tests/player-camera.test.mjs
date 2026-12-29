@@ -78,14 +78,16 @@ test('a suavizacao nao depende do FPS e nao sobrevive a um teleporte', async (t)
 
 test('o corpo do tiny-voxels tem as mesmas medidas com 4 e 8 cm, e passa por teto baixo', async (t) => {
   const [{ default: Player }, { applyBody }, { PLAYER_BODY }] = await loadEngine(t, '/engine/player/Player.ts', '/examples/tiny-voxels/src/plugins/body.ts', '/examples/tiny-voxels/src/config.ts');
+  const B = PLAYER_BODY, half = 0.2;
   for (const s of [25, 12]) {
     /** Corredor com teto a `gap` metros do chao, que desce em degraus se `stairs`. */
-    const go = (gap, { stairs = 0, scale = 1 } = {}) => {
+    const go = (gap, { stairs = 0, height = B.height } = {}) => {
       const floor = (z) => 64 * s + (z < 0 ? Math.round(stairs * s) * Math.floor(z / (0.6 * s)) : 0);
       const solid = (x, y, z) => y < floor(z) || (z < -s && y >= floor(z) + Math.ceil(gap * s) && y < floor(z) + 6 * s);
       const camera = new PerspectiveCamera(75, 1.78, 0.1, 1000);
       const p = new Player({ camera, world: { ...ground(() => 0), isBlockSolid: solid, getBlock: (x, y, z) => solid(x, y, z) ? 1 : -1 }, mode: 'normal', voxelsPerBlock: s });
-      applyBody(p, scale);
+      p.teleport(0.5, 64 * s + p.body.eyeHeight + 0.001, 0.5, 0, 0);
+      assert.ok(applyBody(p, height));
       p.teleport(0.5, 64 * s + p.body.eyeHeight + 0.001, 0.5, 0, 0);
       p.setLock(true);
       const run = (seconds, ...keys) => {
@@ -108,12 +110,96 @@ test('o corpo do tiny-voxels tem as mesmas medidas com 4 e 8 cm, e passa por tet
 
     const low = go(PLAYER_BODY.height + 0.05);
     const a = low.run(2, 'w', 'shift'), b = low.run(1), c = low.run(1, 'w');
-    assert.ok(a < -1.5 && Math.abs(b - a) < 0.3 && c < b - 3, `${s}: preso sob o teto (${a}, ${b}, ${c})`);
-    assert.ok(go(PLAYER_BODY.height - 0.2).run(3, 'w') > -1.1, 'passou por um vao menor que ele');
-    assert.ok(go(PLAYER_BODY.height + 0.45, { stairs: 0.33 }).run(3, 'w') < -5, 'preso na escada');
+    assert.ok(a < -1.2 && Math.abs(b - a) < 0.3 && c < b - 1.8, `${s}: preso sob o teto (${a}, ${b}, ${c})`);
+    assert.ok(go(B.height - half).run(3, 'w') > -1.1, 'passou por um vao menor que ele');
+    assert.ok(go(PLAYER_BODY.height + 0.45, { stairs: 0.33 }).run(4, 'w') < -4, 'preso na escada');
 
-    const grown = go(4, { scale: 1.1 });
+    const grown = go(4, { height: 1.4 });
     grown.run(1);
-    assert.ok(Math.abs(grown.eyes() - PLAYER_BODY.eyes * 1.1) < 0.01);
+    assert.ok(Math.abs(grown.eyes() - 1.4 * 0.9) < 0.01);
+
+    // Debaixo de um teto baixo nao da para crescer, e nada muda.
+    const under = go(B.height + 0.1);
+    under.run(2, 'w');
+    assert.equal(applyBody(under.p, 1.55), false);
+    under.run(1);
+    assert.ok(Math.abs(under.eyes() - B.eyes) < 0.01);
+  }
+});
+
+/** Um personagem com o andar do tiny-voxels, medido em metros a cada quadro de 180 Hz. */
+function gaitWalker({ Player, playerBody }, s, height, ground, hz = 180) {
+  const camera = new PerspectiveCamera(75, 1.78, 0.1, 1000), body = playerBody(height), p = new Player({ camera, world: ground, mode: 'normal', voxelsPerBlock: s, followGround: true });
+  p.setDimensions({ width: body.width * s, height: body.height * s, eyeHeight: body.eyes * s });
+  p.stepHeight = Math.round(body.step * s);
+  p.setGait(body.gait);
+  p.teleport(0.5, 64 * s + body.eyes * s + 0.001, 0.5, 0, 0);
+  p.setLock(true);
+  const run = (seconds) => {
+    const out = [], per = hz / 60;
+    for (let i = 0; i < seconds * hz; i++) {
+      if (i % per === 0) p.update(1000 / 60);
+      p.render((i % per) * 1000 / hz, 1000 / hz);
+      const aim = camera.position.y / s;
+      p.applyViewEffects();
+      out.push({ z: -camera.position.z / s, y: camera.position.y / s, aim, feet: (p.body.position.y - p.body.eyeHeight) / s, grounded: p.isGrounded });
+      p.clearViewEffects();
+    }
+    return out;
+  };
+  return { p, run, body };
+}
+const loadGait = async (t) => {
+  const [{ default: Player }, { playerBody }] = await loadEngine(t, '/engine/player/Player.ts', '/examples/tiny-voxels/src/config.ts');
+  return { Player, playerBody };
+};
+
+test('andar em metros: velocidade, partida e pulo iguais em qualquer voxel, e proporcionais a altura', async (t) => {
+  const kit = await loadGait(t);
+  for (const height of [0.8, 1.1, 1.55]) for (const s of [25, 12]) {
+    const w = gaitWalker(kit, s, height, ground(() => 64 * s)), g = w.body.gait, name = `${height} m, ${s} voxels`;
+    w.run(0.5);
+    w.p.onKeyDown('w');
+    const start = w.run(0.25), steady = w.run(1);
+    const speed = (f) => (f.at(-1).z - f[0].z) / ((f.length - 1) / 180);
+    assert.ok(Math.abs(speed(steady) - g.walk) < 0.02 * g.walk, `${name}: andou a ${speed(steady)}`);
+    // Sem atraso: em 50 ms ja se moveu, e em 0,25 s esta a mais de metade do caminho cheio.
+    assert.ok(start[9].z - start[0].z > 0.002 && start.at(-1).z - start[0].z > 0.5 * g.walk * 0.25, `${name}: demorou a sair`);
+    w.p.onKeyDown('Control');
+    w.run(0.5);
+    assert.ok(Math.abs(speed(w.run(1)) - g.run) < 0.02 * g.run, `${name}: corrida`);
+    w.p.onKeyUp('Control'); w.p.onKeyUp('w');
+    const stop = w.run(1);
+    assert.ok(stop.at(-1).z - stop[0].z < 0.5 * height, `${name}: escorregou ${stop.at(-1).z - stop[0].z}`);
+    w.p.onKeyDown(' ');
+    const jump = w.run(0.2);
+    w.p.onKeyUp(' ');
+    const top = Math.max(...[...jump, ...w.run(1)].map((f) => f.feet)) - 64;
+    assert.ok(Math.abs(top - g.jump) < 0.03, `${name}: pulou ${top}, pedido ${g.jump}`);
+  }
+});
+
+test('andar em metros: ladeira, escada e toque leve nao dao tranco nem prendem', async (t) => {
+  const kit = await loadGait(t);
+  for (const s of [25, 12]) for (const way of [1, -1]) {
+    const rise = Math.round(0.33 * s);
+    const shapes = {
+      ladeira: (x, z) => 64 * s + way * Math.floor(-z * 0.5),
+      escada: (x, z) => 64 * s + way * rise * Math.floor(-z / (0.6 * s)),
+      barranco: (x, z) => 64 * s + way * rise * Math.floor(-z / (0.2 * s))
+    };
+    for (const [shape, height] of Object.entries(shapes)) {
+      const w = gaitWalker(kit, s, 1.1, ground(height)), name = `${shape} ${way > 0 ? 'subindo' : 'descendo'}, ${s} voxels`;
+      w.run(0.5); // assenta
+      w.p.onKeyDown('w');
+      const f = w.run(3), jolt = Math.max(...f.slice(1).map((q, i) => Math.abs(q.y - f[i].y)));
+      assert.ok(f.every((q) => q.grounded), `${name}: saiu do chao`);
+      assert.ok(jolt < 0.025, `${name}: ${jolt} m num quadro`);
+      assert.ok(f.at(-1).z > 1.2, `${name}: preso em ${f.at(-1).z}`);
+    }
+    // Analogico quase solto ainda sobe um degrau.
+    const w = gaitWalker(kit, s, 1.1, ground((x, z) => 64 * s + (z < -0.3 * s ? rise : 0)));
+    w.p.setMove(0, 0.2);
+    assert.ok(w.run(3).at(-1).z > 0.8, 'preso no degrau');
   }
 });

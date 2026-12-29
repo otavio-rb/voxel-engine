@@ -1,23 +1,24 @@
 # Tiny Voxels
 
-Mundo procedural infinito em voxels de **4 cm** (25 por metro) — mais fino que os 10 cm do
-Teardown. Todo o relevo e feito desses voxels, nao uma casca fina sobre blocos grandes.
+Mundo procedural infinito em voxels de **8 cm** (12 por metro) ou de **4 cm** (25 por metro), mais
+finos que os 10 cm do Teardown. Todo o relevo e feito desses voxels, nao uma casca fina sobre blocos grandes.
 
 O mundo e desenhado por **raymarch sobre um brickmap global**: zero malhas, um draw call para
 tudo o que se ve. Ver `engine/render/brickmap/`.
 
 ## A convencao de escala
 
-**1 metro = 1 bloco = 25 voxels.** O personagem tem 1,8 m, e portas, escadas e tuneis sao feitos
+**1 metro = 1 bloco = 12 ou 25 voxels.** O personagem tem 1,10 m, e portas, escadas e tuneis sao feitos
 para ele. Arvores vao de 4 a 12 m; o chao ondula entre 55 e 80 m de altitude.
 
-**A distancia de visao custa VOXELS, nao metros.** `VOXELS_PER_BLOCK` em `src/config.ts` e o unico
-lugar a mexer, e a variavel `VITE_VOXELS_PER_METER` troca o valor sem editar nada:
+**A distancia de visao custa VOXELS, nao metros.** Quem joga troca o tamanho na pausa, ou no endereco
+com `?voxel=4` e `?voxel=8`. O padrao de quem nunca escolheu e `DESKTOP_VOXELS`, em `src/settings.ts`;
+a variavel `VITE_VOXELS_PER_METER` o troca sem editar nada:
 
 | resolucao | alcance |
 | --- | --- |
-| **25 voxels/m (4 cm)** | **30 m** |
-| 12 voxels/m (8,3 cm) | 62 m |
+| **12 voxels/m (8,3 cm)** | **62 m** |
+| 25 voxels/m (4 cm) | 30 m |
 
 **O voxel nao e unidade de interacao.** Nenhuma ferramenta remove um voxel so: tudo opera em
 esfera, via `editSphere` da engine.
@@ -75,6 +76,40 @@ arvores e as torres do castelo. As medidas estao em `src/workers/engine.worker.t
 O orcamento e o atlas: se estourar, `world.brickMapStats().allocFailures` deixa de ser zero e
 aparecem manchas de pedra uniforme.
 
+## Bichos, folhas e outros objetos que se mexem
+
+O terreno e tracado por raio; o que se mexe e malha, desenhada por cima com a mesma luz, nevoa e agua.
+Um draw call por modelo, qualquer que seja o numero de copias. Tudo isto e da engine:
+
+| peca | o que faz |
+| --- | --- |
+| `VoxelSculpt` | um punhado de voxels coloridos: `box`, `ellipsoid`, `paint`, `mirrored` |
+| `VoxelModel` | pecas articuladas e animacoes; serve para bicho, porta, moinho, navio |
+| `world.models` | poe copias no mundo: `spawn(model)`, depois mova `position` e `yaw` e chame `play` |
+| `VoxelEntity` | entidade com corpo de voxels e um `EntityBehavior` (o que ela faz da vida) |
+| `WalkBehavior`, `FlyBehavior`, `SwimBehavior` | comportamentos prontos, regulados por opcoes |
+| `EntitySpawner` | mantem o mundo povoado em volta de quem olha, cada tipo no seu habitat |
+| `BlockParticles` | blocos que soltam particulas: folha de copa, fagulha de brasa |
+| `particles.wind` | o vento que leva as particulas, uma funcao `(x, z, tempo, saida)` em m/s |
+
+```ts
+const moinho = new VoxelModel({
+  id: 'moinho', voxelSize: 0.08,
+  parts: {
+    torre: { voxels: new VoxelSculpt().box(-3, 0, -3, 3, 24, 3, 0xe8dcc0) },
+    pas: { voxels: new VoxelSculpt().box(-14, 20, 5, 14, 21, 5, 0x8a5a34), pivot: [0, 21, 5], parent: 'torre' }
+  },
+  clips: { girar: { seconds: 6, pose: (t, p) => p.rotate('pas', 0, 0, t * Math.PI * 2) } }
+});
+const m = world.models.spawn(moinho);
+m.position.set(x, y, z);
+m.play('girar');
+```
+
+Os bichos deste jogo estao em `src/content/creatures/`, as folhas em `src/content/leaves.ts`, e quem
+liga tudo e `src/plugins/nature.ts`. No chat: `/animal <tipo> [quantos]`, `/animais [on|off]` e
+`/folhas [on|off]`.
+
 ## O gerador
 
 `src/content/world/`. Tudo e medido em **metros** e feito para caber na distancia que se enxerga: o
@@ -102,6 +137,23 @@ ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 
 `tests/tiny-world.test.mjs` cobra as tres, e tambem que se possa entrar andando nas cavernas.
 
+## Som
+
+Vento, folhas, agua e passaros, gerados por codigo em `src/sounds.ts`: nao ha arquivo de audio nem
+licenca envolvida. O recurso e da engine (`engine/audio/`) e serve para qualquer jogo:
+
+| parte | onde roda | o que faz |
+| --- | --- | --- |
+| `ctx.sound` (`SoundStage`) | engine worker | `play`, `set`, `stop` e `setBed`; mede a parede entre a fonte e o ouvido |
+| `FallingWater` | engine worker | acha a agua que cai: a que tem ar do lado. Serve para a gerada e para a derramada |
+| `SpatialAudio` | pagina | toca em volta do jogador: distancia, direcao, abafamento e eco de caverna |
+| `synth` | qualquer uma | ruido, filtros e notas para criar sons |
+
+`src/plugins/ambience.ts` decide o que soa: a agua mais perto, o vento em rajadas e os passaros, que
+cantam das copas de dia. O plugin aceita outro vento (`wind`) e outros poleiros (`perch`), e um
+passaro de verdade pode cantar com `ctx.sound.play(songOf('thrush'), posicao)`. O volume fica na
+pausa. O navegador so libera som depois do primeiro toque, clique ou tecla.
+
 ## Rodando
 
 ```bash
@@ -110,6 +162,10 @@ npm run dev        # http://localhost:5173/examples/tiny-voxels/
 npm run typecheck
 npm run build
 ```
+
+No PC o jogo desenha no maximo 90 quadros por segundo: sem limite, numa tela de 180 Hz, a placa nao
+acompanha e os quadros saem em rajadas. O real e a taxa da tela dividida por um inteiro (90 a 180 Hz,
+72 a 144 Hz, 60 a 120 e a 60 Hz). "Limite de FPS", na pausa, tira o limite na hora.
 
 O chat (`;` ou `/`) aceita os comandos da engine e os daqui: `/help` lista todos, `/water`, `/lava`
 e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
@@ -120,7 +176,9 @@ e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 | `;` ou `/` | chat |
 | F3 | painel de desempenho |
 | Esc | pausa |
-| B | tamanho do pincel |
+| Z e X | diminui e aumenta o raio de quebrar |
+| R e T | diminui e aumenta o raio de construir |
+| B | proximo tamanho, nos dois |
 | F | voo |
 | V | balanco de passo |
 | G | passos do raio |
@@ -130,8 +188,9 @@ e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 ```
 src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
-  plugins/      escultor (pincel de cavar e construir), jogador e fluidos
-  main.ts       menu, atalhos e a interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele)
+  plugins/      escultor (pincel de cavar e construir), jogador, fluidos e som ambiente
+  sounds.ts     os sons, gerados por codigo
+  main.ts       menu, atalhos e a interface comum dos exemplos (`examples/shared/ui/UI.ts` e o CSS dela)
   workers/      entradas do engine worker, do chunk worker e do worker de fluido
 ```
 

@@ -16,7 +16,6 @@ function setup(): void {
     physics: { gravity: 0.008 },
     // Luz fixa e neutra: a cor do voxel e o dado, e nao pode mudar com a hora do dia.
     atmosphere: {
-      skyType: 'skybox',
       daySkyColor: 0x9fb8cc, nightSkyColor: 0x9fb8cc, horizonColor: 0xc9d6df,
       ambientDayColor: 0xffffff, ambientNightColor: 0xffffff, ambientIntensity: 0.9,
       fogNear: 300, fogFar: 420,

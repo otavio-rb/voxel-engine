@@ -85,6 +85,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +95,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +125,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -249,14 +252,6 @@
           <h3><code>send(name, data?)</code><span class="type">void</span></h3>
           <div><p data-lang="pt">Manda uma mensagem para os plugins. Ver <a href="/docs/events/">Eventos e mensagens</a>.</p><p data-lang="en" lang="en" hidden>Sends a message to the plugins. See <a href="/docs/events/">Events and messages</a>.</p></div>
         </div>
-        <div class="entry">
-          <h3><code>setHotbar(types)</code><span class="type">void</span></h3>
-          <div><p data-lang="pt">Os ids de bloco das teclas 1 a 9.</p><p data-lang="en" lang="en" hidden>The block ids of keys 1 to 9.</p></div>
-        </div>
-        <div class="entry">
-          <h3><code>selectBlock(type), selectSlot(index)</code><span class="type">void</span></h3>
-          <div><p data-lang="pt">Escolhem o bloco a colocar, pelo id ou pela posição na barra.</p><p data-lang="en" lang="en" hidden>Choose the block to place, by id or by position in the bar.</p></div>
-        </div>
       </section>
       <section>
         <h2 id="entrada"><span data-lang="pt">Entrada</span><span data-lang="en" lang="en" hidden>Input</span></h2>
@@ -294,7 +289,7 @@
         </div>
         <div class="entry">
           <h3><code>sendMouseDown(button), sendMouseUp(button)</code><span class="type">void</span></h3>
-          <div><p data-lang="pt">Botão 0 quebra e botão 2 coloca.</p><p data-lang="en" lang="en" hidden>Button 0 breaks and button 2 places.</p></div>
+          <div><p data-lang="pt">Simulam o clique, que um plugin recebe em <code>mousedown</code> e <code>mouseup</code>. O botão 0 é o esquerdo e o 2, o direito.</p><p data-lang="en" lang="en" hidden>Simulate a click, which a plugin gets as <code>mousedown</code> and <code>mouseup</code>. Button 0 is left and 2 is right.</p></div>
         </div>
       </section>
       <section>

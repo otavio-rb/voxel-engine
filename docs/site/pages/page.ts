@@ -52,9 +52,7 @@ engine.on('stats', (s) => {
         e('regenerateWorld(worldType)', 'void', '', 'Troca de mundo.', 'Changes world.'),
         e('toggleShaders(enabled)', 'void', '', 'Liga e desliga os efeitos de imagem.', 'Turns the image effects on and off.'),
         e('sendCommand(command, args?)', 'void', '[]', 'Executa um [comando](built-in-commands), como `sendCommand(\'/time\', [\'noon\'])`.', 'Runs a [command](built-in-commands), such as `sendCommand(\'/time\', [\'noon\'])`.'),
-        e('send(name, data?)', 'void', '', 'Manda uma mensagem para os plugins. Ver [Eventos e mensagens](events).', 'Sends a message to the plugins. See [Events and messages](events).'),
-        e('setHotbar(types)', 'void', '', 'Os ids de bloco das teclas 1 a 9.', 'The block ids of keys 1 to 9.'),
-        e('selectBlock(type), selectSlot(index)', 'void', '', 'Escolhem o bloco a colocar, pelo id ou pela posição na barra.', 'Choose the block to place, by id or by position in the bar.')
+        e('send(name, data?)', 'void', '', 'Manda uma mensagem para os plugins. Ver [Eventos e mensagens](events).', 'Sends a message to the plugins. See [Events and messages](events).')
       ]),
       api('Entrada', 'Input', [
         e('lockPointer(), unlockPointer()', '', '', 'Prendem e soltam o ponteiro do mouse. O navegador só deixa prender depois de um clique.', 'Lock and release the mouse pointer. The browser only allows locking after a click.'),
@@ -65,7 +63,7 @@ engine.on('stats', (s) => {
         e('setMobileLocked(locked)', 'void', '', 'No modo de toque, faz o papel de prender e soltar o ponteiro.', 'In touch mode, plays the part of locking and releasing the pointer.'),
         e('sendKeyDown(key), sendKeyUp(key)', 'void', '', 'Simulam teclas, por exemplo a partir de botões na tela.', 'Simulate keys, for example from on-screen buttons.'),
         e('sendMouseMove(dx, dy)', 'void', '', 'Gira a câmera. Só funciona com o ponteiro preso.', 'Turns the camera. It only works with the pointer locked.'),
-        e('sendMouseDown(button), sendMouseUp(button)', 'void', '', 'Botão 0 quebra e botão 2 coloca.', 'Button 0 breaks and button 2 places.')
+        e('sendMouseDown(button), sendMouseUp(button)', 'void', '', 'Simulam o clique, que um plugin recebe em `mousedown` e `mouseup`. O botão 0 é o esquerdo e o 2, o direito.', 'Simulate a click, which a plugin gets as `mousedown` and `mouseup`. Button 0 is left and 2 is right.')
       ])
     ],
     cautions: [
@@ -122,9 +120,8 @@ pedir(4);`)
         [t('`stats`'), t('`EngineStats`'), t('A cada quadro, depois do início', 'Every frame, after the start')],
         [t('`engine:profile`'), t('Tempo de cada fase. Ver [Medir](measure)', 'Time of each phase. See [Measuring](measure)'), t('Uma vez por segundo', 'Once per second')],
         [t('`lock_change`'), t('`isLocked`, `wasLocked`'), t('O ponteiro foi preso ou solto', 'The pointer was locked or released')],
-        [t('`block:break`, `block:place`'), t('`position`, `normal`, `blockType`'), t('O jogador quebrou ou colocou um bloco', 'The player broke or placed a block')],
-        [t('`selection_change`'), t('`type`, `slot`'), t('Mudou o bloco escolhido', 'The chosen block changed')],
-        [t('`chat:message`'), t('`text`'), t('Um comando respondeu', 'A command answered')],
+        [t('`voxel:edit`'), t('`action`, `position`, `normal`, `material`, `radius`'), t('Uma [VoxelTool](voxel-tool) editou o mundo', 'A [VoxelTool](voxel-tool) edited the world')],
+        [t('`command:output`'), t('`text`'), t('Um comando respondeu', 'A command answered')],
         [t('`keydown`, `keyup`'), t('O `KeyboardEvent`', 'The `KeyboardEvent`'), t('Tecla apertada ou solta na página', 'Key pressed or released on the page')],
         [t('Qualquer outro', 'Any other'), t('O que o plugin enviou', 'Whatever the plugin sent'), t('Um plugin chamou `ctx.emitToMain`', 'A plugin called `ctx.emitToMain`')]
       ]),

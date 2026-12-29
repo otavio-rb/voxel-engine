@@ -197,7 +197,9 @@ export class PostProcessor {
     this.draw(scene, camera);
     this.gpuTimer?.endFrame();
     if (this.dynamicResolution && this.gpuTimer) {
-      this.renderScale = this.dynamicResolution.update(this.gpuTimer.lastFrameMs);
+      this.renderScale = this.gpuTimer.supported
+        ? this.dynamicResolution.update(this.gpuTimer.lastFrameMs)
+        : this.dynamicResolution.updateFromInterval(this.frame.deltaSeconds * 1000);
     }
   }
 

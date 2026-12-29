@@ -8,6 +8,8 @@ export interface VoxelEngineOptions {
    * so the bundler can pick it up.
    */
   worker: Worker;
+  /** Teto de pixels por ponto da tela (padrao 2). Muda depois com `setMaxPixelRatio`. */
+  maxPixelRatio?: number;
 }
 
 export interface WorkerPoolStats {
@@ -54,18 +56,6 @@ export interface EngineStats {
   dimension: string;
 }
 
-export interface BlockBreakEvent {
-  position: { x: number; y: number; z: number };
-  normal: { x: number; y: number; z: number };
-  blockType?: number;
-}
-
-export interface BlockPlaceEvent {
-  position: { x: number; y: number; z: number };
-  normal: { x: number; y: number; z: number };
-  blockType: number;
-}
-
 /**
  * Main-thread facade: owns the canvas and DOM input, and forwards them to the engine worker
  * where the world is simulated and rendered. Content (blocks, generators, entities) is
@@ -80,12 +70,14 @@ export class VoxelEngine extends EventEmitter {
   private isStarted = false;
   private isInputBlocked = false;
   private isMobileMode = false;
+  private maxPixelRatio: number;
 
   private cleanupListeners: Array<() => void> = [];
 
   constructor(options: VoxelEngineOptions) {
     super();
     this.canvas = options.canvas;
+    this.maxPixelRatio = options.maxPixelRatio ?? 2;
 
     const offscreen = this.canvas.transferControlToOffscreen();
     this.worker = options.worker;
@@ -97,7 +89,7 @@ export class VoxelEngine extends EventEmitter {
           canvas: offscreen,
           width: window.innerWidth,
           height: window.innerHeight,
-          pixelRatio: Math.min(window.devicePixelRatio, 2)
+          pixelRatio: Math.min(window.devicePixelRatio, this.maxPixelRatio)
         }
       },
       [offscreen]
@@ -115,6 +107,7 @@ export class VoxelEngine extends EventEmitter {
       if (!e?.message) {
         console.warn('[VoxelEngine] Dica: Se e.message for undefined, o navegador ou uma extensão (ex: Brave Shields ou CSP) bloqueou o carregamento do Worker em localhost.');
       }
+      this.emit('worker_error', e?.message ?? '');
     };
     this.worker.onmessageerror = (e: MessageEvent) => {
       console.error('[VoxelEngine] Worker messageerror (não foi possível deserializar/transferir):', e);
@@ -151,6 +144,34 @@ export class VoxelEngine extends EventEmitter {
   public sendKeyUp(key: string): void {
     if (this.isInputBlocked) return;
     this.worker.postMessage({ type: 'keyup', payload: { key } });
+  }
+
+  /** Andar com intensidade (alavanca, joystick na tela): -1 a 1, `x` direita e `z` frente. */
+  public sendMove(x: number, z: number): void {
+    if (this.isInputBlocked && (x !== 0 || z !== 0)) return;
+    this.worker.postMessage({ type: 'move', payload: { x, z } });
+  }
+
+  /** Roda do mouse por outro meio: +1 para baixo e -1 para cima. */
+  public sendWheel(direction: number): void {
+    if (this.isInputBlocked) return;
+    this.worker.postMessage({ type: 'wheel', payload: { direction } });
+  }
+
+  /** Muda o teto de pixels por ponto da tela com o jogo aberto. */
+  public setMaxPixelRatio(value: number): void {
+    this.maxPixelRatio = value;
+    this.postSize();
+  }
+
+  private postSize(): void {
+    this.worker.postMessage({
+      type: 'resize',
+      payload: {
+        width: window.innerWidth, height: window.innerHeight,
+        pixelRatio: Math.min(window.devicePixelRatio, this.maxPixelRatio)
+      }
+    });
   }
 
   public sendMouseMove(movementX: number, movementY: number): void {
@@ -249,18 +270,6 @@ export class VoxelEngine extends EventEmitter {
     this.isInputBlocked = blocked;
   }
 
-  public selectBlock(type: number): void {
-    this.worker.postMessage({ type: 'select_block', payload: { type } });
-  }
-
-  public selectSlot(index: number): void {
-    this.worker.postMessage({ type: 'select_slot', payload: { index } });
-  }
-
-  public setHotbar(types: number[]): void {
-    this.worker.postMessage({ type: 'set_hotbar', payload: { types } });
-  }
-
   public sendCommand(command: string, args: string[] = []): void {
     this.worker.postMessage({ type: 'command', payload: { command, args } });
   }
@@ -295,22 +304,16 @@ export class VoxelEngine extends EventEmitter {
         this.emit('stats', stats as EngineStats);
       } else if (type === 'event') {
         this.emit(e.data.event, payload);
-      } else if (type === 'selection_change') {
-        this.emit('selection_change', payload);
       } else if (type === 'fatal_error' || type === 'worker_error') {
         console.error('[VoxelEngine] Worker Fatal Error (detalhado):', payload);
+        this.emit(type, payload);
       }
     };
   }
 
   private setupInputListeners(): void {
     // Resize
-    const onResize = () => {
-      this.worker.postMessage({
-        type: 'resize',
-        payload: { width: window.innerWidth, height: window.innerHeight }
-      });
-    };
+    const onResize = () => this.postSize();
     window.addEventListener('resize', onResize);
     this.cleanupListeners.push(() => window.removeEventListener('resize', onResize));
 
@@ -347,7 +350,7 @@ export class VoxelEngine extends EventEmitter {
     document.addEventListener('mousemove', onMouseMove);
     this.cleanupListeners.push(() => document.removeEventListener('mousemove', onMouseMove));
 
-    // Mouse Down (quebrar/colocar blocos ou reconectar lock)
+    // Mouse Down (entregue aos plugins, ou reconecta o lock)
     const onMouseDown = (e: MouseEvent) => {
       if (this.isInputBlocked) return;
       if (e.button !== 0 && e.button !== 2) return;

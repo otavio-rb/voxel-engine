@@ -1,6 +1,8 @@
 import { runEngineWorker } from '@voxel/engine/worker';
+import { gameModesPlugin } from '../../shared/gameModes';
+import { HotbarPlugin } from '../../shared/hotbar';
 import { registerGameContent } from '../content';
-import { BlockType } from '../content/blocks';
+import { BlockType } from '../../shared/content/blocks';
 import { gamePlugins } from '../plugins';
 import ChunkWorker from './chunk.worker.ts?worker';
 
@@ -37,11 +39,14 @@ self.addEventListener('unhandledrejection', (event: any) => {
 runEngineWorker({
   setup: registerGameContent,
   createChunkWorker: () => new ChunkWorker(),
-  plugins: gamePlugins,
+  plugins: [
+    new HotbarPlugin([
+      BlockType.Grass, BlockType.Stone, BlockType.Moss, BlockType.Wood, BlockType.Leaves,
+      BlockType.VictoriaRegia, BlockType.SporeBlossom, BlockType.CaveFlower, BlockType.BigDripleaf
+    ]),
+    gameModesPlugin,
+    ...gamePlugins
+  ],
   world: { initialDimension: 'overworld' },
-  spawnPoint: { x: 0, y: 40, z: 0 },
-  hotbar: [
-    BlockType.Grass, BlockType.Stone, BlockType.Moss, BlockType.Wood, BlockType.Leaves,
-    BlockType.VictoriaRegia, BlockType.SporeBlossom, BlockType.CaveFlower, BlockType.BigDripleaf
-  ]
+  spawnPoint: { x: 0, y: 40, z: 0 }
 });

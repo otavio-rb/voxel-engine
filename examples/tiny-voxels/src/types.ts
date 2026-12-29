@@ -1,21 +1,18 @@
-export type SculptMode = 'add' | 'carve' | 'paint';
+import type { BrushSizes } from './brush';
 
-export interface SculptConfig {
-  mode: SculptMode;
-  /**
-   * Raio do pincel em BLOCOS. Nunca em voxels: o pincel precisa cobrir o mesmo volume
-   * fisico independentemente da resolucao, e nunca pode chegar a um unico voxel.
-   */
-  brushRadiusBlocks: number;
-  blockType: number;
-}
+/** Mensagem `tiny:set_brush`, da interface para o escultor. */
+export type SetBrushMessage = Partial<BrushSizes>;
 
-export interface TinyStats {
-  fps: number;
-  x: number;
-  y: number;
-  z: number;
-  targetBlock: string;
-  brushRadiusBlocks: number;
-  mode: SculptMode;
+/** Evento `tiny:health`, uma vez por segundo, para o painel. */
+export interface HealthMessage {
+  /** 95% dos quadros do ultimo segundo ficaram abaixo disto, em ms. */
+  p95: number;
+  /** Tamanho da tela em pixels, e a fracao dele em que o mundo e desenhado. */
+  width: number;
+  height: number;
+  scale: number;
+  glErrors: number;
+  bricks: number;
+  bricksTotal: number;
+  bricksMissing: number;
 }

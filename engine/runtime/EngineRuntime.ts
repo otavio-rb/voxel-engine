@@ -1,11 +1,12 @@
 import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import ProceduralWorld, { type ProceduralWorldOptions } from '../world/ProceduralWorld';
 import Player, { type PlayerMode, type PlayerOptions } from '../player/Player';
-import PlayerInteraction from '../player/PlayerInteraction';
 import { GameLoop } from '../core/GameLoop';
 import { VoxelParticles } from '../effects/VoxelParticles';
 import { EventEmitter } from '../core/EventEmitter';
+import { SoundStage } from '../audio/SoundStage';
 import { BlockPosition } from '../types';
+import type { DimensionDefinition } from '../dimension/Dimension';
 import { CommandRegistry } from './CommandRegistry';
 import { registerCoreCommands } from './coreCommands';
 import { DynamicResolution, type DynamicResolutionOptions } from '../render/DynamicResolution';
@@ -43,17 +44,17 @@ export interface EngineWorkerOptions {
    * jogo com `/resolution`.
    */
   dynamicResolution?: boolean | DynamicResolutionOptions;
-  /** Block IDs bound to the number keys / mouse wheel. */
-  hotbar?: number[];
   spawnPoint?: BlockPosition;
   targetTps?: number;
+  /** Maximo de quadros por segundo. Sem limite por padrao; muda em jogo por `ctx.maxFps`. */
+  maxFps?: number | null;
   /** Escala relativa do jogador (1.0 = normal, 0.35 = miniatura para micro-voxels). */
   playerScale?: number;
   /** Initial player movement mode. Defaults to `'debug'` (flying, no collisions). */
   initialPlayerMode?: PlayerMode;
   /**
    * Optional player physics, dimensions, stepHeight and speed overrides. Pass `false` to run
-   * with no player at all — no body, no hotbar, no first-person input wiring — for
+   * with no player at all — no body, no first-person input wiring — for
    * applications that only need a world and a camera (e.g. a voxel viewer or editor driven
    * by its own camera rig, such as `createOrbitCameraRig`). Defaults to a `Player` being
    * created, which is still the quickest way to get a working first-person rig.
@@ -71,23 +72,17 @@ export interface RenderEvent {
   frameDeltaMs: number;
 }
 
-export interface BlockInteractionEvent {
-  position: BlockPosition;
-  normal: BlockPosition;
-  blockType?: number;
-}
-
 /**
  * Everything a plugin can reach inside the engine worker.
  *
  * Local hooks (subscribe with `ctx.on`): `start`, `fixedUpdate` (FixedUpdateEvent),
  * `render` (RenderEvent), `predraw` / `postdraw` (right before and after the frame is drawn,
  * with view effects applied: camera changes made in `predraw` must be undone in `postdraw`),
- * `shaders` (boolean, after `/shaders on|off`), `keydown` / `keyup` (key string), `block:break` / `block:place`
- * (BlockInteractionEvent).
+ * `shaders` (boolean, after `/shaders on|off`). Input: `keydown` / `keyup` (key string),
+ * `mousedown` / `mouseup` (button), `wheel` (+1 or -1) and `lock` (boolean, pointer captured or released).
  */
 export class EngineContext extends EventEmitter {
-  /** False until `/start`; the simulation and interaction are paused while false. */
+  /** False until `/start`; the simulation is paused while false. */
   public started = false;
   public readonly commands = new CommandRegistry();
   /** Full-screen shader passes applied to every frame; see `ScreenPass`. */
@@ -101,6 +96,10 @@ export class EngineContext extends EventEmitter {
   public readonly cinematicPass: CinematicPass;
   /** Graphics shaders on/off (`/shaders`). Effects should fall back to simple materials when off. */
   public shadersEnabled = true;
+  /** Maximo de quadros por segundo; `null` tira o limite. Vale a partir do proximo quadro. */
+  public maxFps: number | null = null;
+  /** O que soa no mundo, e onde. Quem toca e o `SpatialAudio`, na pagina. */
+  public readonly sound: SoundStage;
   /** Voxels por bloco deste mundo. Multiplique por ele qualquer valor escrito em blocos. */
   public get voxelsPerBlock(): number {
     return this.world.voxelsPerBlock;
@@ -113,12 +112,12 @@ export class EngineContext extends EventEmitter {
     public readonly world: ProceduralWorld,
     /** Null when `EngineWorkerOptions.player` is `false` — see that option's doc comment. */
     public readonly player: Player | null,
-    public readonly interaction: PlayerInteraction | null,
     public readonly spawnPoint: BlockPosition,
     /** Shared particle pool, simulated by the engine; plugins decide what to emit. */
     public readonly particles: VoxelParticles
   ) {
     super();
+    this.sound = new SoundStage(world, camera.position, (event, payload) => this.emitToMain(event, payload));
     this.postProcessor = new PostProcessor(renderer);
     this.shaders = new ShaderPipeline(this.postProcessor, {
       worldScale: this.world.voxelsPerBlock
@@ -162,6 +161,21 @@ export class EngineContext extends EventEmitter {
     const shadowRes = quality === 'ultra' ? 3072 : 2048;
     this.world.setShadows(quality === 'high' || quality === 'ultra', { resolution: shadowRes });
     this.emit('shaders:quality', quality);
+  }
+
+  /** Free flight without collision, or walking with gravity. Announced to the page as `player:mode`. */
+  public setFlight(enabled: boolean): void {
+    if (!this.player) return;
+    const mode: PlayerMode = enabled ? 'debug' : 'normal';
+    this.player.setMode(mode);
+    this.emitToMain('player:mode', { mode });
+  }
+
+  /** Troca de dimensao e leva o jogador: gerador, atmosfera, gravidade e posicao, em voxels. */
+  public switchDimension(dimension: DimensionDefinition, position: Vector3): void {
+    this.world.switchDimension(dimension, position);
+    this.player?.setGravity(dimension.physics.gravity);
+    this.player?.teleport(position.x, position.y, position.z);
   }
 
   public executeCommand(command: string, args: string[] = []): boolean {
@@ -269,60 +283,52 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
     }
     if (!ctx) return;
 
-    const { camera, renderer, player, interaction } = ctx;
+    const { camera, renderer, player } = ctx;
     switch (type) {
       case 'resize':
         camera.aspect = payload.width / payload.height;
         camera.updateProjectionMatrix();
+        if (payload.pixelRatio) renderer.setPixelRatio(payload.pixelRatio);
         renderer.setSize(payload.width, payload.height, false);
         break;
       case 'keydown':
         player?.onKeyDown(payload.key);
-        interaction?.onKeyDown(payload.key);
         ctx.emit('keydown', payload.key);
         break;
       case 'keyup':
         player?.onKeyUp(payload.key);
         ctx.emit('keyup', payload.key);
         break;
+      case 'move':
+        player?.setMove(payload.x, payload.z);
+        break;
       case 'mousemove':
         player?.onMouseMove(payload.movementX, payload.movementY);
         break;
       case 'mousedown':
-        interaction?.onMouseDown(payload.button);
+        ctx.emit<number>('mousedown', payload.button);
         break;
       case 'mouseup':
-        interaction?.onMouseUp(payload.button);
+        ctx.emit<number>('mouseup', payload.button);
         break;
       case 'lock_state':
         player?.setLock(payload.isLocked);
-        interaction?.setLock(payload.isLocked);
-        break;
-      case 'select_block':
-        interaction?.setSelectedBlockType(payload.type);
-        break;
-      case 'select_slot':
-        interaction?.selectSlot(payload.index);
-        break;
-      case 'set_hotbar':
-        if (payload?.types && Array.isArray(payload.types)) {
-          interaction?.setHotbar(payload.types);
-        }
+        ctx.emit<boolean>('lock', payload.isLocked);
         break;
       case 'wheel':
-        interaction?.onWheel(payload.direction);
+        ctx.emit<number>('wheel', payload.direction);
         break;
       case 'command': {
         try {
           const handled = ctx.executeCommand(payload.command, payload.args);
           if (!handled && typeof payload.command === 'string' && payload.command.trim().startsWith('/')) {
-            ctx.emitToMain('chat:message', {
+            ctx.emitToMain('command:output', {
               text: `Comando desconhecido: ${payload.command}. Use /help para listar os comandos.`
             });
           }
         } catch (err: any) {
           console.error('[EngineWorker:COMMAND_ERROR]', payload.command, err);
-          ctx.emitToMain('chat:message', {
+          ctx.emitToMain('command:output', {
             text: `Erro ao executar ${payload.command}: ${err?.message || String(err)}`
           });
         }
@@ -342,6 +348,13 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   renderer.setSize(init.width, init.height, false);
   renderer.setPixelRatio(init.pixelRatio);
   renderer.info.autoReset = true;
+  // Um shader que a placa recusa deixa a tela preta sem lancar nada: a pagina precisa saber.
+  renderer.debug.onShaderError = (gl, program, vertex, fragment) => {
+    const log = [gl.getProgramInfoLog(program), gl.getShaderInfoLog(vertex), gl.getShaderInfoLog(fragment)]
+      .filter(Boolean).join('\n').trim();
+    console.error('[EngineWorker:SHADER]', log);
+    self.postMessage({ type: 'event', event: 'engine:shader_error', payload: log });
+  };
 
   function detectGpuVram(gpuName: string, gl: WebGLRenderingContext | WebGL2RenderingContext): string {
     try {
@@ -447,11 +460,9 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
         scale: playerScale,
         ...(options.player ?? {})
       });
-  const interaction = options.player === false ? null : new PlayerInteraction(camera, world);
-  if (options.hotbar && interaction) interaction.setHotbar(options.hotbar);
 
   const ctx = new EngineContext(
-    renderer, scene, camera, world, player, interaction,
+    renderer, scene, camera, world, player,
     options.spawnPoint ?? { x: 0, y: 40, z: 0 },
     new VoxelParticles(scene, world)
   );
@@ -462,30 +473,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
     }
   });
 
-  if (interaction) {
-    interaction.onBlockDestroyed = (pos, normal, blockType) => {
-      const event: BlockInteractionEvent = {
-        position: { x: pos.x, y: pos.y, z: pos.z },
-        normal: { x: normal.x, y: normal.y, z: normal.z },
-        blockType
-      };
-      ctx.emit('block:break', event);
-      ctx.emitToMain('block:break', event);
-    };
-    interaction.onBlockPlaced = (pos, normal, blockType) => {
-      const event: BlockInteractionEvent = {
-        position: { x: pos.x, y: pos.y, z: pos.z },
-        normal: { x: normal.x, y: normal.y, z: normal.z },
-        blockType
-      };
-      ctx.emit('block:place', event);
-      ctx.emitToMain('block:place', event);
-    };
-    interaction.onSelectionChange = (type, slot) => {
-      self.postMessage({ type: 'selection_change', payload: { type, slot } });
-    };
-  }
-
+  ctx.maxFps = options.maxFps ?? null;
   registerCoreCommands(ctx);
   for (const plugin of options.plugins ?? []) {
     plugin.setup(ctx);
@@ -501,14 +489,26 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   const profiler = new FrameProfiler();
   world.profiler = profiler;
 
-  const gpuTimer = new GpuTimer(renderer);
-  gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
-  ctx.postProcessor.gpuTimer = gpuTimer;
+  const startGpuTimer = () => {
+    const gpuTimer = new GpuTimer(renderer);
+    gpuTimer.onSample = (name, ms) => profiler.add(name, ms);
+    ctx.postProcessor.gpuTimer = gpuTimer;
+    world.setGpuTimer(gpuTimer);
+  };
+  startGpuTimer();
   if (options.dynamicResolution) {
     ctx.postProcessor.dynamicResolution = new DynamicResolution(
       options.dynamicResolution === true ? {} : options.dynamicResolution);
   }
-  world.setGpuTimer(gpuTimer);
+
+  // O celular tira a placa de video de uma aba em segundo plano. O three refaz o que e dele; os
+  // voxels sao reenviados a partir da memoria, com tudo o que o jogador construiu.
+  init.canvas.addEventListener('webglcontextlost', () => ctx.emitToMain('engine:context', { lost: true }));
+  init.canvas.addEventListener('webglcontextrestored', () => {
+    startGpuTimer();
+    world.restoreRenderer(renderer);
+    ctx.emitToMain('engine:context', { lost: false });
+  });
 
   // Reutilizados a cada quadro: o estado do ceu vai para os passes de tela sem alocar.
   const sunDirection = new Vector3();
@@ -518,6 +518,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   const targetTps = options.targetTps ?? 60;
   const loop = new GameLoop({
     targetTps,
+    maxFps: ctx.maxFps,
     onFixedUpdate: (deltaMs, dtScale) => {
       if (!ctx.started) return;
       if (player) profiler.measure('jogador', () => player.update(deltaMs));
@@ -525,12 +526,15 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       ctx.settleSpawn();
       profiler.measure('particulas', () => ctx.particles.update(deltaMs));
       profiler.measure('plugins:fixed', () => ctx.emit<FixedUpdateEvent>('fixedUpdate', { deltaMs, dtScale }));
+      profiler.measure('som', () => ctx.sound.update(deltaMs));
     },
     onRender: (alpha, frameDeltaMs) => {
+      if (loop.maxFps !== ctx.maxFps) loop.maxFps = ctx.maxFps;
       if (ctx.started) {
         player?.render(alpha * (1000 / targetTps), frameDeltaMs);
-        interaction?.update(frameDeltaMs);
+        world.renderFluids(frameDeltaMs);
         ctx.emit<RenderEvent>('render', { alpha, frameDeltaMs });
+        profiler.measure('entidades', () => world.renderEntities(alpha, frameDeltaMs));
       }
       // O shadow map e desenhado antes da cena (o terreno amostra a matriz deste quadro) e
       // antes do applyViewEffects: o balanco de passo mexe a camera em Y, e o mapa seguia
