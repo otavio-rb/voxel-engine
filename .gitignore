@@ -30,3 +30,7 @@ scratch/
 *.zip
 stitch_voxelengine_docs_design/
 PROFILE_README.md
+
+# Regras locais para assistentes de codigo
+/CLAUDE.md
+/AGENTS.md
