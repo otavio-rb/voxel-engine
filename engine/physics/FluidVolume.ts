@@ -565,6 +565,8 @@ export class FluidVolume {
     if (there < 0) return FULL;
     // Uma porcao que cai se junta a agua comum; a corrente em regime constante ja esta cheia.
     if (this.base[there] === this.base[id] && this.loose(there) && this.loose(id)) return FULL - brick.levels[i];
+    // Num mundo de voxels finos, a agua mansa contorna as plantas; quem as leva e a que corre.
+    if (this.momentum && this.plant(there)) return 0;
     return blockRegistry.isSolid(there) || blockRegistry.isFluid(there) ? 0 : FULL;
   }
 

@@ -137,3 +137,14 @@ test('a agua que leva o pe de uma planta leva o resto dela', async (t) => {
   for (let x = 18; x < 23; x++) for (let z = 10; z < 15; z++) for (let y = 0; y < 10; y++) if (sim.idAt(x, y, z) === STEM) left++;
   assert.equal(left, 0);
 });
+
+test('poca rasa e mansa nao arranca o capim', async (t) => {
+  const blade = (x, y, z) => x % 3 === 0 && z % 3 === 0 && y >= 0 && y < 5, wall = (x, y, z) => y < 0 || x < 0 || z < 0 || x > 23 || z > 23;
+  const { sim, step, loadBox } = await setup(t, (...p) => wall(...p) || (blade(...p) && STEM), (x, y, z) => !wall(x, y, z) && !blade(x, y, z) && y < 2 && x < 12);
+  loadBox([0, 0, 0], [2, 0, 2], true);
+  for (let n = 0; n < 4 * STEPS; n++) step();
+  let left = 0, wet = 0;
+  for (let x = 0; x < 24; x++) for (let z = 0; z < 24; z++) { if (sim.idAt(x, 0, z) === STEM) left++; else if (x > 14 && sim.levelAt(x, 0, z) > 0) wet++; }
+  assert.equal(left, 64);
+  assert.ok(wet > 20, `so ${wet} voxels molhados do outro lado`);
+});

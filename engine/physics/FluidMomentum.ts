@@ -32,6 +32,9 @@ const CALM_STEPS = 10;
  * anda volta ao automato. A que ja corre nunca e barrada: barrada, ela ficaria em pe, como parede.
  */
 const MAX_CELLS = 20000;
+/** Velocidade, em metros por segundo, e altura de agua em cima, em voxels, a partir das quais ela leva uma planta. */
+const TEARS_SPEED = 1;
+const TEARS_DEPTH = 3;
 /** Fracao das porcoes de um brick que precisa andar para ele seguir correndo. */
 const LIVELY = 0.05;
 /** Passos que um brick dispensado espera antes de poder ser chamado de novo. */
@@ -124,6 +127,8 @@ export class FluidMomentum {
   public fluid = -1;
   public cellCount = 0;
   private readonly gravity: number;
+  /** Voxels por passo a partir dos quais uma planta cede. */
+  private readonly tears: number;
   /** Onde cada porcao da corrente que se empurra quer chegar, por profundidade. */
   private readonly reach = Array.from({ length: MAX_CHAIN + 1 }, () => new Float64Array(3));
   private tick = 0;
@@ -154,6 +159,7 @@ export class FluidMomentum {
     private readonly host: MomentumHost
   ) {
     this.gravity = 9.8 * voxelsPerMetre / stepsPerSecond ** 2;
+    this.tears = TEARS_SPEED * voxelsPerMetre / stepsPerSecond;
   }
 
   public clear(): void {
@@ -471,7 +477,8 @@ export class FluidMomentum {
         if (b.levels[i] === 0 || b.ids[i] !== fluid) return;
         id = to.ids[j];
       }
-      if (id < 0 || (this.solid[id] === 0 && to.levels[j] === 0)) {
+      const plant = id >= 0 && id !== fluid && to.levels[j] === 0 && this.host.plant(id);
+      if (id < 0 || (this.solid[id] === 0 && to.levels[j] === 0 && (!plant || Math.abs(rush.vel[k + axis]) > this.tears || this.deep(b, i)))) {
         if (!to.rush && !this.start(to)) { stuck |= 1 << axis; px[axis] = side < 0 ? 0 : 0.999; continue; }
         const tr = to.rush!, q = j * 3;
         to.ids[j] = fluid;
@@ -483,7 +490,7 @@ export class FluidMomentum {
         rush.moves++;
         this.host.moved(b, i);
         this.host.moved(to, j);
-        if (id >= 0 && this.host.plant(id)) this.host.uprooted(to, j);
+        if (plant) this.host.uprooted(to, j);
         b = to; rush = tr; i = j; k = q;
         px[axis] -= side;
         if (fall) { fall = false; px[1] = -0.5; stuck &= ~2; }
@@ -580,6 +587,12 @@ export class FluidMomentum {
       brick.rests = this.tick + REST_STEPS;
       this.release(brick);
     }
+  }
+
+  /** Ha agua funda em cima desta porcao? */
+  private deep(brick: MomentumBrick, i: number): boolean {
+    const u = i + (TEARS_DEPTH << 6), at = u < 512 ? brick : brick.near[22];
+    return !!at && at.levels[u & 511] > 0;
   }
 
   private release(brick: MomentumBrick): void {
