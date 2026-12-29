@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -247,6 +248,10 @@
         <div class="entry">
           <h3><code>sendCommand(command, args?)</code><span class="type">void</span></h3>
           <div><p data-lang="pt">Executa um <a href="/docs/built-in-commands/">comando</a>, como <code>sendCommand('/time', ['noon'])</code>.</p><p data-lang="en" lang="en" hidden>Runs a <a href="/docs/built-in-commands/">command</a>, such as <code>sendCommand('/time', ['noon'])</code>.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>[]</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setGeneratorData(name, data)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Entrega um dado aos <a href="/docs/async-voxels/#arquivo-aberto-pela-pessoa">geradores</a>, nos chunk workers. Refaça o mundo em seguida.</p><p data-lang="en" lang="en" hidden>Delivers data to the <a href="/docs/async-voxels/#arquivo-aberto-pela-pessoa">generators</a>, in the chunk workers. Rebuild the world afterwards.</p></div>
         </div>
         <div class="entry">
           <h3><code>send(name, data?)</code><span class="type">void</span></h3>

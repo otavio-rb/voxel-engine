@@ -45,7 +45,7 @@ test('lidar: texto com cabecalho, virgula ou espaco', async (t) => {
 });
 
 test('lidar: o voxel fica com a classe da maioria e volta para a coordenada medida', async (t) => {
-  const [{ voxelize, blockKey, toWorld }] = await loadEngine(t, '/examples/lidar/voxelVolume.ts');
+  const [{ voxelize, toWorld }, { pieceKey }] = await loadEngine(t, '/examples/lidar/voxelVolume.ts', '/engine/world/generation/volume.ts');
   const points = [[10, 20, 5, 2], [10.2, 20.1, 5.1, 6], [10.4, 20.3, 5.2, 6], [13.5, 24.5, 8.5, 5]];
   const cloud = {
     count: points.length,
@@ -57,7 +57,7 @@ test('lidar: o voxel fica com a classe da maioria e volta para a coordenada medi
   assert.deepEqual(stats, { points: 4, voxels: 2, dropped: 0 });
 
   // Norte cresce para -z: o ponto mais ao sul fica na ultima fatia.
-  const block = volume.blocks.get(blockKey(0, 0, 4));
+  const block = volume.pieces.get(pieceKey(volume.side, 0, 0, 4));
   assert.equal(block[(0 * 32 + 4) * 32 + 0] - 1, 6);
   assert.deepEqual(toWorld(volume.geo, 3, 3, 0), { east: 13.5, north: 24.5, altitude: 8.5 });
   assert.equal(voxelize(cloud, 1, 2).stats.dropped, 1);

@@ -194,7 +194,7 @@ slider('«limite|threshold»', { min: 0, max: 800, value: 300, step: 20 }, (valo
     },
     when: t('Para ensinar anatomia, inspecionar peças ou solo, e ver qualquer dado que venha em fatias.', 'To teach anatomy, inspect parts or soil, and view any data that comes in slices.'),
     sections: [
-      { title: t('Em um mundo da engine', 'In an engine world'), intro: t('Com um volume grande, o corte e a geração ficam no chunk worker. Um [customGenerator](custom-generator) lê o exame ponto a ponto:', 'With a large volume, the cut and the generation stay in the chunk worker. A [customGenerator](custom-generator) reads the scan point by point:'), code: [{ label: 'scan.ts', file: 'tomography.ts' }] },
+      { title: t('Em um mundo da engine', 'In an engine world'), intro: t('Com um volume grande, o corte e a geração ficam no chunk worker. Um [volumeGenerator](volume-generator) copia o exame e escolhe o bloco de cada valor:', 'With a large volume, the cut and the generation stay in the chunk worker. A [volumeGenerator](volume-generator) copies the scan and picks the block for each value:'), code: [{ label: 'scan.ts', file: 'tomography.ts' }] },
       {
         title: t('Os passos', 'The steps'),
         steps: [
@@ -208,7 +208,7 @@ slider('«limite|threshold»', { min: 0, max: 800, value: 300, step: 20 }, (valo
     cautions: [
       t('**É uma visualização, não um exame.** A engine não foi validada para diagnóstico, e o volume desta página é inventado.', '**It is a visualization, not an exam.** The engine has not been validated for diagnosis, and the volume on this page is made up.')
     ],
-    related: ['custom-generator', 'async-voxels', 'read-and-edit', 'lidar']
+    related: ['volume-generator', 'async-voxels', 'read-and-edit', 'lidar']
   },
   {
     id: 'real-places',

@@ -191,6 +191,14 @@ export interface ChunkReadyEvent {
   chunkSize: number;
 }
 
+/** O evento `chunk:error`: o gerador falhou no chunk com este canto, em voxels. Ele fica vazio. */
+export interface ChunkErrorEvent {
+  x: number;
+  y: number;
+  z: number;
+  message: string;
+}
+
 export default class ProceduralWorld extends Group {
   /**
    * Voxels por bloco (1 = voxel classico). O grid de voxels e sempre a unidade da cena;
@@ -215,6 +223,8 @@ export default class ProceduralWorld extends Group {
   private readonly meshes: MeshChunks | null = null;
   private readonly renderer: ChunkRenderer;
   private readonly pendingChunks     = new Set<string>();
+  /** Os que o gerador nao conseguiu fazer. */
+  private readonly failedChunks      = new Set<string>();
 
   private readonly openSkyMinY: number;
 
@@ -315,7 +325,8 @@ export default class ProceduralWorld extends Group {
 
     const cores = navigator.hardwareConcurrency || 4;
     const workerCount = config.workerCount ?? Math.max(2, cores - 1);
-    this.pool = new WorkerPool(workerCount, config.createChunkWorker);
+    this.pool = new WorkerPool(workerCount, config.createChunkWorker,
+      (message) => this.events.emit('chunk-worker:error', message));
     this.entityManager = new EntityManager(this);
     this.openSkyMinY = config.openSkyMinY ?? 0;
     [this.chunkYMin, this.chunkYMax] = config.chunkYRange ?? [-32, 8];
@@ -601,6 +612,14 @@ export default class ProceduralWorld extends Group {
     this.updateChunks(true);
   }
 
+  /**
+   * Entrega um dado aos geradores, que o leem com `generatorData(name)`. Cada chunk worker recebe uma
+   * copia, inclusive os criados depois. Os chunks prontos so mudam com `reset()`.
+   */
+  public setGeneratorData<T = unknown>(name: string, data: T): void {
+    this.pool.setData(name, data);
+  }
+
   /** Esvazia o mundo e tudo que estava em andamento nele. */
   private clearChunks(): void {
     this.renderer.clear();
@@ -614,6 +633,7 @@ export default class ProceduralWorld extends Group {
     this.volumeFluids?.clear();
     this.store.clear();
     this.pendingChunks.clear();
+    this.failedChunks.clear();
     this.editor.clear();
     this.waterTickTimer   = 0;
     this.lastPlayerChunkX = Infinity;
@@ -1179,6 +1199,12 @@ export default class ProceduralWorld extends Group {
       this.release(key);
     }
 
+    for (const key of this.failedChunks) {
+      if (this.isDesiredNumeric(key)) continue;
+      this.failedChunks.delete(key);
+      this.release(key);
+    }
+
     this.meshes?.refreshLod();
 
     this.requestOffsets = this.offsetsFor(cy);
@@ -1283,7 +1309,17 @@ export default class ProceduralWorld extends Group {
         buildMesh: false // We only want terrain data first!
       },
       (response) => { if (epoch === this.worldEpoch) this.onChunkReady(response); },
+      false,
+      (message) => { if (epoch === this.worldEpoch) this.onChunkFailed(key, message); }
     );
+  }
+
+  /** O lugar continua reservado, para nao pedir de novo a cada quadro: volta a tentar quem sai do alcance e retorna. */
+  private onChunkFailed(key: string, message: string): void {
+    if (!this.pendingChunks.delete(key)) return;
+    this.failedChunks.add(key);
+    const [x, y, z] = this.store.decodeKey(key);
+    this.events.emit<ChunkErrorEvent>('chunk:error', { x, y, z, message });
   }
 
   private onChunkReady(response: WorkerResponse): void {

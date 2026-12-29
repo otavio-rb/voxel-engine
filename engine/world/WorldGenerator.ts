@@ -26,7 +26,18 @@ export interface ChunkContext {
   octaveBaseNoise(x: number, z: number, localScaleMult: number, localOctaves: number): number;
 }
 
+/** O chunk que vai ser gerado, em voxels. */
+export type ChunkArea = Pick<ChunkContext, 'size' | 'startX' | 'endX' | 'startY' | 'endY' | 'startZ' | 'endZ' | 'worldParams' | 'voxelsPerBlock'>;
+
 export interface WorldGenerator {
   readonly id: string;
+  /**
+   * Busca o que `generate` vai precisar: o chunk espera a promessa. Roda a cada chunk, entao guarde
+   * o que ja veio. O worker so gera um chunk por vez, e fica parado enquanto espera.
+   *
+   * `signal` avisa que ninguem mais quer o chunk; passe-o ao `fetch`. Uma promessa rejeitada deixa o
+   * chunk vazio e vira o evento `chunk:error`.
+   */
+  prepare?(area: ChunkArea, signal: AbortSignal): void | Promise<unknown>;
   generate(context: ChunkContext): void;
 }

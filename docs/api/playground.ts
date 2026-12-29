@@ -29,6 +29,7 @@ import { createWorld } from '../../engine/world/generation/terrain';
 import { baseTerrain, composeTerrain, flatTerrain, hills, mountains } from '../../engine/world/generation/terrainLayers';
 import { region } from '../../engine/world/generation/overrides';
 import { customGenerator } from '../../engine/world/generation/customGenerator';
+import { volumeGenerator } from '../../engine/world/generation/volume';
 import { sampleHeight } from '../../engine/world/generation/heightmap';
 import { classifyBiome } from '../../engine/world/generation/biomes';
 import { applySurfaceLayers, scatterOres } from '../../engine/world/generation/surfaceLayers';
@@ -451,6 +452,7 @@ export class Playground {
       mountains,
       region,
       customGenerator,
+      volumeGenerator,
       sampleHeight,
       classifyBiome,
       applySurfaceLayers,

@@ -1,11 +1,10 @@
-import { blockRegistry, worldGeneratorRegistry, type ChunkContext, type WorldGenerator } from '@voxel/engine/chunk-worker';
+import { blockRegistry, generatorData, volumeGenerator, worldGeneratorRegistry } from '@voxel/engine/chunk-worker';
 import { CLASSES, type ColorMode } from './settings';
-import { blockKey, type VoxelVolume } from './voxelVolume';
+import type { GeoVolume } from './voxelVolume';
 
-/** O que o engine worker manda para cada chunk worker. */
-export interface VolumeMessage {
-  readonly type: 'lidar:volume';
-  readonly volume: VoxelVolume;
+/** O que o engine worker entrega aos geradores, com o nome `lidar`. */
+export interface LidarData {
+  readonly volume: GeoVolume;
   readonly color: ColorMode;
 }
 
@@ -32,36 +31,15 @@ export function registerContent(): void {
   }
   CLASSES.forEach(({ id, color }, i) => blockRegistry.register({ id: CLASS_FIRST + i, name: `classe_${id}`, color }));
 
-  worldGeneratorRegistry.register(new LidarGenerator());
-}
-
-let current: VolumeMessage | null = null;
-
-/** Troca o volume que o gerador le. Os chunks ja prontos so mudam quando o mundo e regenerado. */
-export function setVolume(message: VolumeMessage): void {
-  current = message;
-}
-
-class LidarGenerator implements WorldGenerator {
-  readonly id = 'lidar';
-
-  generate(ctx: ChunkContext): void {
-    if (!current) return;
-    const { volume, color } = current;
-    const block = volume.blocks.get(blockKey(ctx.startX, ctx.startY, ctx.startZ));
-    if (!block) return;
-
-    const height = volume.geo.size[1];
-    let at = 0;
-    for (let y = ctx.startY; y < ctx.endY; y++) {
-      const byHeight = HEIGHT_FIRST + Math.floor((y / height) * HEIGHT_STEPS);
-      for (let z = ctx.startZ; z < ctx.endZ; z++) {
-        for (let x = ctx.startX; x < ctx.endX; x++, at++) {
-          if (block[at] > 0) ctx.setBlock(x, y, z, color === 'height' ? byHeight : classBlock(block[at] - 1));
-        }
-      }
+  const data = () => generatorData<LidarData>('lidar');
+  worldGeneratorRegistry.register(volumeGenerator({
+    id: 'lidar',
+    volume: () => data()?.volume,
+    block(value, _x, y) {
+      const { volume, color } = data()!;
+      return color === 'height' ? HEIGHT_FIRST + Math.floor((y / volume.size[1]) * HEIGHT_STEPS) : classBlock(value - 1);
     }
-  }
+  }));
 }
 
 function classBlock(kind: number): number {

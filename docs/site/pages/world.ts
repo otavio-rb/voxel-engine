@@ -228,7 +228,7 @@ const buscar = async () => {
 const pedidosJuntos = 4;
 for (let i = 0; i < pedidosJuntos; i++) buscar();`)
     },
-    when: t('Quando os voxels não saem de uma fórmula. O gerador é síncrono, então os dados precisam estar na memória do chunk worker antes de `generate` rodar.', 'When the voxels do not come from a formula. The generator is synchronous, so the data must be in the chunk worker memory before `generate` runs.'),
+    when: t('Quando os voxels não saem de uma fórmula. `generate` é síncrono: o que ele lê precisa ter chegado antes, por `prepare` ou por `setGeneratorData`.', 'When the voxels do not come from a formula. `generate` is synchronous: what it reads must have arrived before, through `prepare` or through `setGeneratorData`.'),
     runsIn: t('A espera acontece no chunk worker. Dados ao vivo entram pelo engine worker.', 'Waiting happens in the chunk worker. Live data enters through the engine worker.'),
     sections: [
       table('Escolher a forma', 'Choosing the way', [t('Situação', 'Situation'), t('Forma', 'Way')], [
@@ -242,9 +242,9 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
         intro: t('Cada chunk espera só o pedaço de que precisa. A câmera anda, a engine pede chunks novos, e os pedaços chegam pela rede.', 'Each chunk waits only for the piece it needs. The camera moves, the engine requests new chunks, and the pieces arrive over the network.'),
         code: [{ label: 'chunk.worker.ts', file: 'async.chunk.worker.ts' }],
         list: [
-          t('**Responda sempre.** O worker só recebe outro pedido depois de devolver o atual. Por isso, um erro de rede vira `null`, e o chunk sai vazio.', '**Always answer.** The worker only gets another request after returning the current one. So a network error becomes `null`, and the chunk comes out empty.'),
-          t('**Guarde a promessa.** Vários chunks pedem o mesmo pedaço, e assim ele é baixado uma vez por worker.', '**Keep the promise.** Several chunks ask for the same piece, and this way it is downloaded once per worker.'),
-          t('**Não espere em reconstruções.** Quando `existingBlocks` está presente, o pedido só refaz a malha de um chunk editado.', '**Do not wait on rebuilds.** When `existingBlocks` is present, the request only rebuilds the mesh of an edited chunk.'),
+          t('**Guarde o que chegou.** `prepare` roda a cada chunk, e vários precisam do mesmo pedaço. Assim ele é baixado uma vez por worker.', '**Keep what arrived.** `prepare` runs for every chunk, and several need the same piece. This way it is downloaded once per worker.'),
+          t('**Passe o `signal` ao `fetch`.** Se a câmera se afasta, a engine cancela a espera, e o download para.', '**Pass `signal` to `fetch`.** If the camera moves away, the engine cancels the wait, and the download stops.'),
+          t('**Um erro vira o evento `chunk:error`**, na página e em `ctx.world.events`. O chunk fica vazio, e a engine tenta de novo quando ele sai do alcance e retorna.', '**An error becomes the `chunk:error` event**, on the page and in `ctx.world.events`. The chunk stays empty, and the engine tries again when it leaves the range and returns.'),
           t('**`workerCount` limita os downloads.** Cada worker espera um pedaço por vez. Aumente se a rede for o gargalo, diminua se for a memória.', '**`workerCount` limits the downloads.** Each worker waits for one piece at a time. Raise it if the network is the bottleneck, lower it if memory is.')
         ]
       },
@@ -252,7 +252,7 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
         title: t('Área inteira', 'Whole area'),
         intro: t('O exemplo `examples/geo-voxels` mostra lugares reais a partir do Google Photorealistic 3D Tiles. São 300 × 300 metros, com voxels de 1 metro.', 'The `examples/geo-voxels` example shows real places from Google Photorealistic 3D Tiles. It is 300 × 300 metres, with 1 metre voxels.'),
         steps: [
-          t('O chunk worker recebe um pedido e, antes de passá-lo à engine, espera a área ficar pronta.', 'The chunk worker gets a request and, before passing it to the engine, waits for the area to be ready.'),
+          t('O `prepare` do gerador espera a área ficar pronta.', 'The `prepare` of the generator waits for the area to be ready.'),
           t('Na primeira vez, ele escolhe os arquivos com detalhe suficiente e baixa até 16 ao mesmo tempo.', 'The first time, it picks the files with enough detail and downloads up to 16 at once.'),
           t('Os triângulos são marcados na grade de voxels, com a cor da foto.', 'The triangles are marked on the voxel grid, with the colour of the photo.'),
           t('O volume fica guardado no IndexedDB. Na visita seguinte, ele abre sem rede.', 'The volume is kept in IndexedDB. On the next visit, it opens without the network.'),
@@ -263,11 +263,12 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
       {
         title: t('Arquivo aberto pela pessoa', 'File opened by the person'),
         steps: [
-          t('Em `createChunkWorker`, guarde cada worker criado em uma lista.', 'In `createChunkWorker`, keep each worker you create in a list.'),
-          t('Converta o arquivo e envie o volume a todos com `postMessage`.', 'Convert the file and send the volume to all of them with `postMessage`.'),
-          t('No chunk worker, separe essa mensagem dos pedidos da engine.', 'In the chunk worker, tell this message apart from the engine requests.'),
-          t('Chame `ctx.world.reset()`. As mensagens chegam em ordem, então os chunks novos já leem o volume novo.', 'Call `ctx.world.reset()`. Messages arrive in order, so new chunks already read the new volume.')
+          t('Converta o arquivo em um [volume](volume-generator).', 'Convert the file into a [volume](volume-generator).'),
+          t('Entregue-o com `ctx.world.setGeneratorData(name, volume)` em um plugin, ou com `engine.setGeneratorData` na página. Todos os chunk workers o recebem.', 'Deliver it with `ctx.world.setGeneratorData(name, volume)` in a plugin, or with `engine.setGeneratorData` on the page. Every chunk worker gets it.'),
+          t('No gerador, leia com `generatorData(name)`.', 'In the generator, read it with `generatorData(name)`.'),
+          t('Chame `ctx.world.reset()`, ou `engine.regenerateWorld(id)` na página. Os chunks novos já leem o volume novo.', 'Call `ctx.world.reset()`, or `engine.regenerateWorld(id)` on the page. New chunks already read the new volume.')
         ],
+        code: [{ label: 'scan.ts', file: 'tomography.ts' }, { label: 'main.ts', file: 'volume.main.ts' }],
         note: t('O [lidar](lidar) funciona assim.', 'The [lidar](lidar) works this way.')
       },
       {
@@ -281,7 +282,7 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
       t('**Toda variável `VITE_` fica visível no navegador.** Se a chave de um serviço passar por ela, restrinja a chave aos seus domínios e defina um limite de uso.', '**Every `VITE_` variable is visible in the browser.** If a service key goes through one, restrict the key to your domains and set a usage limit.'),
       t('**Em uso longo, limite o mapa de pedaços**, apagando os mais antigos.', '**In long use, limit the map of pieces** by deleting the oldest.')
     ],
-    related: ['run-chunk-worker', 'read-and-edit', 'real-places', 'lidar'],
+    related: ['volume-generator', 'world-generator', 'read-and-edit', 'lidar'],
     source: 'engine/runtime/ChunkRuntime.ts'
   },
   {
@@ -578,6 +579,7 @@ slider('«encoberto|overcast»', { min: 0, max: 1, value: 0.5, step: 0.05 }, (va
         e('buildMesh, voxelsOnly', 'boolean', '', 'Se a resposta precisa de malha, ou só de voxels para o raymarch.', 'Whether the answer needs a mesh, or only voxels for raymarch.'),
         e('neighbourBorderBlocks', 'ChunkBorders', '', 'As faces dos vizinhos que encostam neste chunk.', 'The faces of the neighbours that touch this chunk.')
       ]),
+      { title: t('Outras mensagens', 'Other messages'), intro: t('`ChunkWorkerRequest` também pode ser um dado para os geradores (`generator-data`) ou uma desistência (`cancel`). Quando o gerador falha, a resposta é só `{ chunkKey, error }`.', '`ChunkWorkerRequest` can also be data for the generators (`generator-data`) or a cancellation (`cancel`). When the generator fails, the answer is just `{ chunkKey, error }`.') },
       api('WorkerResponse, a resposta', 'WorkerResponse, the answer', [
         e('chunkKey', 'string', '', 'O mesmo do pedido.', 'The same as in the request.'),
         e('chunkData', 'ChunkDataResult', '', 'Os limites, `blocks` e `waterLevels`.', 'The limits, `blocks` and `waterLevels`.'),

@@ -160,6 +160,12 @@ demo.onFrame((ms) => {
       ]
     },
     {
+      title: { pt: 'Dados para os geradores', en: 'Data for the generators' },
+      entries: [
+        { name: 'setGeneratorData(name, data)', type: 'void', desc: { pt: 'Entrega uma cópia a cada chunk worker, onde o gerador a lê com `generatorData(name)`. Chame `reset()` para refazer os chunks prontos.', en: 'Delivers a copy to each chunk worker, where the generator reads it with `generatorData(name)`. Call `reset()` to rebuild the ready chunks.' } }
+      ]
+    },
+    {
       title: { pt: 'Medir', en: 'Measuring' },
       entries: [
         { name: 'getLoadedChunkCount()', type: 'number', desc: { pt: 'Quantos chunks estão carregados.', en: 'How many chunks are loaded.' } },
@@ -170,7 +176,8 @@ demo.onFrame((ms) => {
     {
       title: { pt: 'Eventos', en: 'Events' },
       entries: [
-        { name: "events.on('chunk:ready', callback)", desc: { pt: 'Um chunk chegou e pode ser lido. O evento traz `key`, `data` e `chunkSize`. É a hora de reaplicar edições guardadas.', en: 'A chunk has arrived and can be read. The event carries `key`, `data` and `chunkSize`. This is the time to reapply saved edits.' } }
+        { name: "events.on('chunk:ready', callback)", desc: { pt: 'Um chunk chegou e pode ser lido. O evento traz `key`, `data` e `chunkSize`. É a hora de reaplicar edições guardadas.', en: 'A chunk has arrived and can be read. The event carries `key`, `data` and `chunkSize`. This is the time to reapply saved edits.' } },
+        { name: "events.on('chunk:error', callback)", desc: { pt: 'O gerador falhou em um chunk, que fica vazio. O evento traz o canto dele, em `x`, `y` e `z`, e `message`. Também chega à página.', en: 'The generator failed on a chunk, which stays empty. The event carries its corner, in `x`, `y` and `z`, and `message`. It also reaches the page.' } }
       ]
     }
   ],

@@ -1,5 +1,5 @@
 import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
-import ProceduralWorld, { type ProceduralWorldOptions } from '../world/ProceduralWorld';
+import ProceduralWorld, { type ChunkErrorEvent, type ProceduralWorldOptions } from '../world/ProceduralWorld';
 import Player, { type PlayerMode, type PlayerOptions } from '../player/Player';
 import { GameLoop } from '../core/GameLoop';
 import { VoxelParticles } from '../effects/VoxelParticles';
@@ -334,6 +334,9 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
         }
         break;
       }
+      case 'generator_data':
+        ctx.world.setGeneratorData(payload.name, payload.data);
+        break;
       case 'message':
         ctx.emit(`message:${payload.name}`, payload.data);
         break;
@@ -472,6 +475,12 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       player?.setScale(data.scale);
     }
   });
+
+  world.events.on<ChunkErrorEvent>('chunk:error', (event) => {
+    console.error(`[EngineWorker:CHUNK] ${event.x}, ${event.y}, ${event.z}:`, event.message);
+    ctx.emitToMain('chunk:error', event);
+  });
+  world.events.on<string>('chunk-worker:error', (message) => self.postMessage({ type: 'worker_error', payload: message }));
 
   ctx.maxFps = options.maxFps ?? null;
   registerCoreCommands(ctx);

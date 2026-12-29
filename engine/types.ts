@@ -87,6 +87,15 @@ export interface ChunkJobData {
   neighbourBorderWaterLevels?: ChunkWaterBorders;
 }
 
+/** O que um chunk worker recebe: um pedido de chunk, um dado para os geradores, ou uma desistencia. */
+export type ChunkWorkerRequest =
+  | ChunkJobData
+  | { type: 'generator-data'; name: string; data: unknown }
+  | { type: 'cancel'; chunkKey: string };
+
+/** O que ele devolve por pedido: o chunk, ou por que nao deu. */
+export type ChunkWorkerReply = WorkerResponse | { chunkKey: string; error: string };
+
 export interface ChunkLightBorders {
   negX?: Uint8Array;
   posX?: Uint8Array;

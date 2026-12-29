@@ -279,6 +279,14 @@ export class VoxelEngine extends EventEmitter {
     this.worker.postMessage({ type: 'message', payload: { name, data } });
   }
 
+  /**
+   * Entrega um dado aos geradores, que o leem no chunk worker com `generatorData(name)`. Os chunks
+   * prontos so mudam quando o mundo e refeito.
+   */
+  public setGeneratorData<T = unknown>(name: string, data: T): void {
+    this.worker.postMessage({ type: 'generator_data', payload: { name, data } });
+  }
+
   /** Toggles noclip flight (no gravity or collision) versus normal physics-driven walking. */
   public setFlightMode(enabled: boolean): void {
     this.sendCommand(enabled ? '/fly' : '/walk', ['--silent']);

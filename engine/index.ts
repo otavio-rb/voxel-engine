@@ -40,3 +40,4 @@ export { SpatialAudio, type SoundDesign, type SpatialAudioOptions } from './audi
 export * as synth from './audio/synth';
 
 export type { VoxelEditEvent } from './world/VoxelTool';
+export type { ChunkErrorEvent } from './world/ProceduralWorld';

@@ -1,9 +1,9 @@
 import { raycastVoxel, type EnginePlugin } from '@voxel/engine/worker';
 import { Vector3 } from 'three';
-import type { VolumeMessage } from './content';
+import type { LidarData } from './content';
 import { parsePointCloud } from './pointCloud';
 import { CHUNK, WORLD_CHUNKS_Y, type ColorMode } from './settings';
-import { toWorld, voxelize, type VoxelizeStats, type VoxelVolume } from './voxelVolume';
+import { toWorld, voxelize, type GeoVolume, type VoxelizeStats } from './voxelVolume';
 
 export interface LoadRequest {
   /** Conteudo do arquivo. */
@@ -30,18 +30,17 @@ const MEASURE_REACH = 600;
 /** Ate onde o voxel na mira ganha contorno. */
 const OUTLINE_REACH = 8;
 
-export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
+export const lidarPlugin: EnginePlugin = {
   name: 'lidar',
   setup(ctx) {
-    let volume: VoxelVolume | null = null;
+    let volume: GeoVolume | null = null;
     let color: ColorMode = 'class';
     let last: MeasureEvent | null = null;
 
-    /** Entrega o volume aos chunk workers e refaz o mundo. As mensagens chegam em ordem. */
+    /** Entrega o volume aos geradores e refaz o mundo. */
     const publish = () => {
       if (!volume) return;
-      const message: VolumeMessage = { type: 'lidar:volume', volume, color };
-      for (const worker of chunkWorkers) worker.postMessage(message);
+      ctx.world.setGeneratorData<LidarData>('lidar', { volume, color });
       ctx.world.reset();
     };
 
@@ -94,4 +93,4 @@ export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
       else ctx.world.clearBlockOutline();
     });
   }
-});
+};

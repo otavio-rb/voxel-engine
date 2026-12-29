@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -233,7 +234,7 @@
         <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
         <ul class="list">
           <li><span data-lang="pt"><strong>Há vários workers, e cada um tem o seu registro.</strong> Uma variável global do seu gerador existe uma vez em cada um, com valores próprios.</span><span data-lang="en" lang="en" hidden><strong>There are several workers, each with its own registry.</strong> A global variable in your generator exists once in each, with its own value.</span></li>
-          <li><span data-lang="pt"><strong>Dá para esperar algo antes de gerar</strong>, como um arquivo da rede, embrulhando o <code>self.onmessage</code>. Ver <a href="/docs/async-voxels/">Carregamento assíncrono</a>.</span><span data-lang="en" lang="en" hidden><strong>You can wait for something before generating</strong>, such as a file from the network, by wrapping <code>self.onmessage</code>. See <a href="/docs/async-voxels/">Asynchronous loading</a>.</span></li>
+          <li><span data-lang="pt"><strong>Para esperar algo antes de gerar</strong>, como um arquivo da rede, escreva <code>prepare</code> no <a href="/docs/world-generator/">gerador</a>. Ver <a href="/docs/async-voxels/">Carregamento assíncrono</a>.</span><span data-lang="en" lang="en" hidden><strong>To wait for something before generating</strong>, such as a file from the network, write <code>prepare</code> on the <a href="/docs/world-generator/">generator</a>. See <a href="/docs/async-voxels/">Asynchronous loading</a>.</span></li>
         </ul>
       </section>
       <section>

@@ -58,7 +58,7 @@ worker.postMessage({
     ],
     cautions: [
       t('**Há vários workers, e cada um tem o seu registro.** Uma variável global do seu gerador existe uma vez em cada um, com valores próprios.', '**There are several workers, each with its own registry.** A global variable in your generator exists once in each, with its own value.'),
-      t('**Dá para esperar algo antes de gerar**, como um arquivo da rede, embrulhando o `self.onmessage`. Ver [Carregamento assíncrono](async-voxels).', '**You can wait for something before generating**, such as a file from the network, by wrapping `self.onmessage`. See [Asynchronous loading](async-voxels).')
+      t('**Para esperar algo antes de gerar**, como um arquivo da rede, escreva `prepare` no [gerador](world-generator). Ver [Carregamento assíncrono](async-voxels).', '**To wait for something before generating**, such as a file from the network, write `prepare` on the [generator](world-generator). See [Asynchronous loading](async-voxels).')
     ],
     related: ['world-generator', 'chunk-data', 'chunk-geometry', 'procedural-world'],
     source: 'engine/runtime/ChunkRuntime.ts'
@@ -240,7 +240,7 @@ const puro = {
         [t('Terreno com montanhas, biomas, minérios e cavernas', 'Terrain with mountains, biomes, ores and caves'), t('[createWorld](create-world)'), t('Baixo: uma altura por coluna', 'Low: one height per column')],
         [t('O mesmo, com uma regra que as opções não cobrem', 'The same, with a rule the options do not cover'), t('As peças soltas: `sampleHeight`, [classifyBiome](biomes), [applySurfaceLayers](surface-and-ores)', 'The separate pieces: `sampleHeight`, [classifyBiome](biomes), [applySurfaceLayers](surface-and-ores)'), t('Baixo', 'Low')],
         [t('Ilhas no ar, arcos, planetas, formas matemáticas', 'Floating islands, arches, planets, mathematical shapes'), t('[customGenerator](custom-generator)'), t('Alto: uma conta por voxel', 'High: one computation per voxel')],
-        [t('Dados seus, como um [relevo real](real-places) ou um [lidar](lidar)', 'Your own data, such as [real terrain](real-places) or [lidar](lidar)'), t('[WorldGenerator](world-generator) direto', 'A plain [WorldGenerator](world-generator)'), t('O que você escrever', 'Whatever you write')],
+        [t('Dados seus, como um [relevo real](real-places) ou um [lidar](lidar)', 'Your own data, such as [real terrain](real-places) or [lidar](lidar)'), t('[volumeGenerator](volume-generator)'), t('Baixo: copia os voxels prontos', 'Low: copies ready voxels')],
         [t('Voxels que vêm da rede', 'Voxels that come from the network'), t('[Carregamento assíncrono](async-voxels)', '[Asynchronous loading](async-voxels)'), t('Depende da rede', 'Depends on the network')]
       ]),
       { title: t('Onde ligar', 'Where to connect it'), intro: t('Todas devolvem ou são um gerador. Registre com `worldGeneratorRegistry.register(gerador)`, no `setup` dos dois workers, e aponte para o `id` dele em uma [dimensão](dimension-registry). O id `default` já é usado pela dimensão padrão.', 'All of them return or are a generator. Register it with `worldGeneratorRegistry.register(generator)`, in the `setup` of both workers, and point to its `id` in a [dimension](dimension-registry). The id `default` is already used by the default dimension.'), code: [{ label: 'world.ts', file: 'world.ts' }] }
@@ -280,7 +280,11 @@ cena.add(voxelObject(40, (ctx) => gerador.generate(ctx)));`)
     sections: [
       api('WorldGenerator', 'WorldGenerator', [
         e('id', 'string', '!', 'O nome. É ele que a [dimensão](dimension-registry) usa em `generatorId`. Maiúsculas não importam.', 'The name. It is what the [dimension](dimension-registry) uses in `generatorId`. Case does not matter.'),
-        e('generate(ctx)', 'void', '!', 'Chamada uma vez por chunk. `ctx` é descrito em [ChunkData](chunk-data).', 'Called once per chunk. `ctx` is described in [ChunkData](chunk-data).')
+        e('generate(ctx)', 'void', '!', 'Chamada uma vez por chunk. `ctx` é descrito em [ChunkData](chunk-data).', 'Called once per chunk. `ctx` is described in [ChunkData](chunk-data).'),
+        e('prepare(area, signal)', 'void | Promise', '', 'Busca o que falta antes de `generate`, que espera a promessa. `area` traz os limites do chunk. `signal` avisa que ninguém mais o quer. Um erro deixa o chunk vazio e vira o evento `chunk:error`.', 'Fetches what is missing before `generate`, which waits for the promise. `area` carries the chunk limits. `signal` tells you nobody wants it any more. An error leaves the chunk empty and becomes the `chunk:error` event.')
+      ]),
+      api('Dados de fora', 'Outside data', [
+        e('generatorData(name)', 'T | undefined', '', 'O último dado entregue com este nome por `world.setGeneratorData` ou `engine.setGeneratorData`.', 'The last data delivered under this name by `world.setGeneratorData` or `engine.setGeneratorData`.')
       ]),
       api('worldGeneratorRegistry', 'worldGeneratorRegistry', [
         e('register(generator)', 'void', '', 'Registra. Um `id` repetido troca o anterior.', 'Registers it. A repeated `id` replaces the previous one.'),
@@ -626,7 +630,7 @@ const gerador = customGenerator({
 const cena = view3D({ distance: 60 });
 cena.add(voxelObject(48, (ctx) => gerador.generate(ctx)));`)
     },
-    when: t('Ilhas flutuantes, arcos, planetas, volumes de dados como uma [tomografia](tomography). Para terreno comum, [createWorld](create-world) é bem mais rápido, porque faz uma conta por coluna.', 'Floating islands, arches, planets, data volumes such as a [CT scan](tomography). For ordinary terrain, [createWorld](create-world) is much faster, because it computes once per column.'),
+    when: t('Ilhas flutuantes, arcos, planetas, formas que saem de uma conta. Para voxels já prontos, use [volumeGenerator](volume-generator). Para terreno comum, [createWorld](create-world) é bem mais rápido, porque faz uma conta por coluna.', 'Floating islands, arches, planets, shapes that come from a calculation. For voxels that already exist, use [volumeGenerator](volume-generator). For ordinary terrain, [createWorld](create-world) is much faster, because it computes once per column.'),
     runsIn: t('Chunk worker. O resultado é um [WorldGenerator](world-generator), que precisa ser registrado.', 'Chunk worker. The result is a [WorldGenerator](world-generator), which has to be registered.'),
     entry: from('customGenerator, worldGeneratorRegistry'),
     sections: [
@@ -644,8 +648,58 @@ cena.add(voxelObject(48, (ctx) => gerador.generate(ctx)));`)
       t('**São 32.768 chamadas em um chunk de 32.** Responda `null` o mais cedo possível, antes de calcular ruído.', '**That is 32,768 calls in a chunk of 32.** Return `null` as early as possible, before computing noise.'),
       t('**Não crie objetos grandes dentro de `sample`.** Prepare fora o que não muda.', '**Do not create large objects inside `sample`.** Prepare what does not change outside it.')
     ],
-    related: ['choose-generator', 'create-world', 'rng', 'tomography'],
+    related: ['choose-generator', 'create-world', 'rng', 'volume-generator'],
     source: 'engine/world/generation/customGenerator.ts'
+  },
+  {
+    id: 'volume-generator',
+    lead: t('Copia para o mundo um volume de voxels que já existe: um levantamento, um exame, um modelo ou o resultado de uma simulação.', 'Copies an existing voxel volume into the world: a survey, a scan, a model or the result of a simulation.'),
+    demo: {
+      hint: t('Uma lista de números vira voxels. Troque os cortes em `block`.', 'A list of numbers becomes voxels. Change the thresholds in `block`.'),
+      code: code(`
+const lado = 32;
+const voxels = new Uint8Array(lado ** 3);  // «na ordem y, z, x; 0 é vazio|in y, z, x order; 0 is empty»
+for (let y = 0, i = 0; y < lado; y++)
+  for (let z = 0; z < lado; z++)
+    for (let x = 0; x < lado; x++, i++) {
+      const distancia = Math.hypot(x - 16, y - 16, z - 16);
+      if (distancia < 15 && !(x > 16 && z > 16)) voxels[i] = 255 - distancia * 16;
+    }
+
+const gerador = volumeGenerator({
+  id: '«volume|volume»',
+  volume: () => ({ size: [lado, lado, lado], voxels }),
+  block: (valor) => valor > 170 ? BLOCKS.glowstone : valor > 90 ? BLOCKS.sand : BLOCKS.stone
+});
+
+const cena = view3D({ distance: 46 });
+cena.add(voxelObject(lado, (ctx) => gerador.generate(ctx)));`)
+    },
+    when: t('Quando os voxels já estão em uma lista. Se cada um sai de uma conta, use [customGenerator](custom-generator).', 'When the voxels are already in a list. If each one comes from a calculation, use [customGenerator](custom-generator).'),
+    runsIn: t('Chunk worker. O resultado é um [WorldGenerator](world-generator), que precisa ser registrado.', 'Chunk worker. The result is a [WorldGenerator](world-generator), which has to be registered.'),
+    entry: from('volumeGenerator, generatorData, pieceKey, type VoxelVolume'),
+    sections: [
+      { title: t('Um volume que chega depois', 'A volume that arrives later'), intro: t('O gerador lê o dado pelo nome. A página o entrega e refaz o mundo:', 'The generator reads the data by name. The page delivers it and rebuilds the world:'), code: [{ label: 'scan.ts', file: 'tomography.ts' }, { label: 'main.ts', file: 'volume.main.ts' }] },
+      api('Opções', 'Options', [
+        e('id', 'string', '!', 'O nome do gerador.', 'The generator name.'),
+        e('volume()', 'VoxelVolume | null', '!', 'O volume, lido a cada chunk. Sem ele, o chunk sai vazio.', 'The volume, read for each chunk. Without it, the chunk comes out empty.'),
+        e('block(value, x, y, z)', 'number', '', 'O bloco de cada valor. Por padrão, o próprio valor.', 'The block for each value. By default, the value itself.'),
+        e('outside(x, y, z)', 'number', 'AIR', 'O bloco fora da caixa do volume.', 'The block outside the volume box.'),
+        e('prepare(area, signal)', 'Promise', '', 'A espera do [gerador](world-generator), para baixar o volume.', 'The [generator](world-generator) wait, to download the volume.')
+      ]),
+      api('VoxelVolume', 'VoxelVolume', [
+        e('size', '[x, y, z]', '!', 'O tamanho, em voxels.', 'The size, in voxels.'),
+        e('origin', '[x, y, z]', '[0, 0, 0]', 'O canto dele no mundo.', 'Its corner in the world.'),
+        e('empty', 'number', '0', 'O valor que quer dizer vazio.', 'The value that means empty.'),
+        e('voxels', 'TypedArray', '', 'Volume denso: todos os valores, na ordem y, z, x.', 'Dense volume: every value, in y, z, x order.'),
+        e('side, pieces', 'number, Map', '', 'Volume esparso, no lugar de `voxels`: só os cubos de `side` voxels que têm algo. A chave de cada um é `pieceKey(side, x, y, z)`.', 'Sparse volume, instead of `voxels`: only the cubes of `side` voxels that hold something. The key of each one is `pieceKey(side, x, y, z)`.')
+      ])
+    ],
+    cautions: [
+      t('**Cada chunk worker guarda uma cópia do volume.** Se ele for grande, use o formato esparso e diminua `workerCount`.', '**Each chunk worker keeps a copy of the volume.** If it is large, use the sparse form and lower `workerCount`.')
+    ],
+    related: ['async-voxels', 'custom-generator', 'lidar', 'tomography'],
+    source: 'engine/world/generation/volume.ts'
   },
   {
     id: 'rng',

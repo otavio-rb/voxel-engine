@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -275,6 +276,13 @@
         </div>
       </section>
       <section>
+        <h2 id="dados-para-os-geradores"><span data-lang="pt">Dados para os geradores</span><span data-lang="en" lang="en" hidden>Data for the generators</span></h2>
+        <div class="entry">
+          <h3><code>setGeneratorData(name, data)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Entrega uma cópia a cada chunk worker, onde o gerador a lê com <code>generatorData(name)</code>. Chame <code>reset()</code> para refazer os chunks prontos.</p><p data-lang="en" lang="en" hidden>Delivers a copy to each chunk worker, where the generator reads it with <code>generatorData(name)</code>. Call <code>reset()</code> to rebuild the ready chunks.</p></div>
+        </div>
+      </section>
+      <section>
         <h2 id="medir"><span data-lang="pt">Medir</span><span data-lang="en" lang="en" hidden>Measuring</span></h2>
         <div class="entry">
           <h3><code>getLoadedChunkCount()</code><span class="type">number</span></h3>
@@ -294,6 +302,10 @@
         <div class="entry">
           <h3><code>events.on('chunk:ready', callback)</code></h3>
           <div><p data-lang="pt">Um chunk chegou e pode ser lido. O evento traz <code>key</code>, <code>data</code> e <code>chunkSize</code>. É a hora de reaplicar edições guardadas.</p><p data-lang="en" lang="en" hidden>A chunk has arrived and can be read. The event carries <code>key</code>, <code>data</code> and <code>chunkSize</code>. This is the time to reapply saved edits.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>events.on('chunk:error', callback)</code></h3>
+          <div><p data-lang="pt">O gerador falhou em um chunk, que fica vazio. O evento traz o canto dele, em <code>x</code>, <code>y</code> e <code>z</code>, e <code>message</code>. Também chega à página.</p><p data-lang="en" lang="en" hidden>The generator failed on a chunk, which stays empty. The event carries its corner, in <code>x</code>, <code>y</code> and <code>z</code>, and <code>message</code>. It also reaches the page.</p></div>
         </div>
       </section>
       <section>

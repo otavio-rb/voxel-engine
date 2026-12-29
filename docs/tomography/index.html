@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -189,24 +190,15 @@
       </section>
       <section>
         <h2 id="em-um-mundo-da-engine"><span data-lang="pt">Em um mundo da engine</span><span data-lang="en" lang="en" hidden>In an engine world</span></h2>
-        <p data-lang="pt">Com um volume grande, o corte e a geração ficam no chunk worker. Um <a href="/docs/custom-generator/">customGenerator</a> lê o exame ponto a ponto:</p><p data-lang="en" lang="en" hidden>With a large volume, the cut and the generation stay in the chunk worker. A <a href="/docs/custom-generator/">customGenerator</a> reads the scan point by point:</p>
-        <p class="file"><code>scan.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> customGenerator <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+        <p data-lang="pt">Com um volume grande, o corte e a geração ficam no chunk worker. Um <a href="/docs/volume-generator/">volumeGenerator</a> copia o exame e escolhe o bloco de cada valor:</p><p data-lang="en" lang="en" hidden>With a large volume, the cut and the generation stay in the chunk worker. A <a href="/docs/volume-generator/">volumeGenerator</a> copies the scan and picks the block for each value:</p>
+        <p class="file"><code>scan.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> generatorData<span class="tok-pun">,</span> volumeGenerator<span class="tok-pun">,</span> type <span class="tok-cls">DenseVolume</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
 
-<span class="tok-kw">export</span> interface <span class="tok-cls">Scan</span> <span class="tok-pun">{</span>
-  size<span class="tok-pun">:</span> <span class="tok-pun">[</span>number<span class="tok-pun">,</span> number<span class="tok-pun">,</span> number<span class="tok-pun">]</span><span class="tok-pun">;</span>
-  data<span class="tok-pun">:</span> <span class="tok-cls">Int16Array</span><span class="tok-pun">;</span>
-<span class="tok-pun">}</span>
+<span class="tok-kw">const</span> <span class="tok-cls">SOFT</span> <span class="tok-pun">=</span> <span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-cls">BONE</span> <span class="tok-pun">=</span> <span class="tok-num">2</span><span class="tok-pun">;</span>
 
-<span class="tok-kw">export</span> <span class="tok-kw">const</span> scanGenerator <span class="tok-pun">=</span> <span class="tok-pun">(</span>scan<span class="tok-pun">:</span> <span class="tok-cls">Scan</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-fn">customGenerator</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> scanGenerator <span class="tok-pun">=</span> <span class="tok-fn">volumeGenerator</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
   id<span class="tok-pun">:</span> <span class="tok-str">'scan'</span><span class="tok-pun">,</span>
-  materials<span class="tok-pun">:</span> <span class="tok-pun">{</span> soft<span class="tok-pun">:</span> <span class="tok-num">1</span><span class="tok-pun">,</span> bone<span class="tok-pun">:</span> <span class="tok-num">2</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
-  <span class="tok-fn">sample</span><span class="tok-pun">(</span><span class="tok-pun">{</span> x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
-    <span class="tok-kw">const</span> <span class="tok-pun">[</span>width<span class="tok-pun">,</span> height<span class="tok-pun">,</span> depth<span class="tok-pun">]</span> <span class="tok-pun">=</span> scan<span class="tok-pun">.</span>size<span class="tok-pun">;</span>
-    <span class="tok-kw">if</span> <span class="tok-pun">(</span>x <span class="tok-pun">&lt;</span> <span class="tok-num">0</span> <span class="tok-pun">|</span><span class="tok-pun">|</span> y <span class="tok-pun">&lt;</span> <span class="tok-num">0</span> <span class="tok-pun">|</span><span class="tok-pun">|</span> z <span class="tok-pun">&lt;</span> <span class="tok-num">0</span> <span class="tok-pun">|</span><span class="tok-pun">|</span> x <span class="tok-pun">&gt;</span><span class="tok-pun">=</span> width <span class="tok-pun">|</span><span class="tok-pun">|</span> y <span class="tok-pun">&gt;</span><span class="tok-pun">=</span> height <span class="tok-pun">|</span><span class="tok-pun">|</span> z <span class="tok-pun">&gt;</span><span class="tok-pun">=</span> depth<span class="tok-pun">)</span> <span class="tok-kw">return</span> <span class="tok-kw">null</span><span class="tok-pun">;</span>
-    <span class="tok-kw">const</span> value <span class="tok-pun">=</span> scan<span class="tok-pun">.</span>data<span class="tok-pun">[</span><span class="tok-pun">(</span>y <span class="tok-pun">*</span> depth <span class="tok-pun">+</span> z<span class="tok-pun">)</span> <span class="tok-pun">*</span> width <span class="tok-pun">+</span> x<span class="tok-pun">]</span><span class="tok-pun">;</span>
-    <span class="tok-kw">if</span> <span class="tok-pun">(</span>value <span class="tok-pun">&lt;</span> <span class="tok-pun">-</span><span class="tok-num">200</span><span class="tok-pun">)</span> <span class="tok-kw">return</span> <span class="tok-kw">null</span><span class="tok-pun">;</span>
-    <span class="tok-kw">return</span> <span class="tok-pun">{</span> density<span class="tok-pun">:</span> <span class="tok-num">1</span><span class="tok-pun">,</span> material<span class="tok-pun">:</span> value <span class="tok-pun">&gt;</span> <span class="tok-num">300</span> <span class="tok-pun">?</span> <span class="tok-str">'bone'</span> <span class="tok-pun">:</span> <span class="tok-str">'soft'</span> <span class="tok-pun">}</span><span class="tok-pun">;</span>
-  <span class="tok-pun">}</span>
+  volume<span class="tok-pun">:</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> generatorData<span class="tok-pun">&lt;</span><span class="tok-cls">DenseVolume</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'scan'</span><span class="tok-pun">)</span><span class="tok-pun">,</span>
+  block<span class="tok-pun">:</span> <span class="tok-pun">(</span>value<span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> value <span class="tok-pun">&lt;</span> <span class="tok-pun">-</span><span class="tok-num">200</span> <span class="tok-pun">?</span> <span class="tok-cls">AIR</span> <span class="tok-pun">:</span> value <span class="tok-pun">&gt;</span> <span class="tok-num">300</span> <span class="tok-pun">?</span> <span class="tok-cls">BONE</span> <span class="tok-pun">:</span> <span class="tok-cls">SOFT</span>
 <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre>
       </section>
       <section>
@@ -226,7 +218,7 @@
       </section>
       <section>
         <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
-        <p class="related"><a href="/docs/custom-generator/"><span>customGenerator</span></a><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a><a href="/docs/read-and-edit/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a><a href="/docs/lidar/"><span>Lidar</span></a></p>
+        <p class="related"><a href="/docs/volume-generator/"><span>volumeGenerator</span></a><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a><a href="/docs/read-and-edit/"><span data-lang="pt">Leitura e edição</span><span data-lang="en" lang="en" hidden>Reading and editing</span></a><a href="/docs/lidar/"><span>Lidar</span></a></p>
       </section>
       <nav class="pager">
         <a rel="prev" href="/docs/lidar/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span>Lidar</span></a>

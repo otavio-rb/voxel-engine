@@ -79,6 +79,7 @@ export const CHAPTERS: Chapter[] = [
       item('biomes', 'Biomas', 'Biomes'),
       item('surface-and-ores', 'Superfície e minérios', 'Surface and ores'),
       mod('custom-generator', 'customGenerator'),
+      mod('volume-generator', 'volumeGenerator'),
       mod('cave-carver', 'CaveCarver'),
       item('rng', 'RNG e ruído', 'RNG and noise')
     ]

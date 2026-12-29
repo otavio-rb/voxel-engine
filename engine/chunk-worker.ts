@@ -16,7 +16,17 @@ export {
   type MicrovoxelMeshBuilder
 } from './blocks/BlockRegistry';
 export { worldGeneratorRegistry, WorldGeneratorRegistry } from './world/WorldGeneratorRegistry';
-export type { WorldGenerator, ChunkContext } from './world/WorldGenerator';
+export type { WorldGenerator, ChunkContext, ChunkArea } from './world/WorldGenerator';
+export { generatorData } from './world/generatorData';
+export {
+  volumeGenerator,
+  pieceKey,
+  type VolumeGeneratorOptions,
+  type VoxelVolume,
+  type DenseVolume,
+  type SparseVolume,
+  type VoxelArray
+} from './world/generation/volume';
 
 /**
  * Abstração de geração procedural: `createWorld` compõe camadas de terreno + biomas +

@@ -2,10 +2,14 @@ import { SimplexNoise } from 'three/examples/jsm/Addons.js';
 import ChunkData from '../chunk/ChunkData';
 import ChunkGeometry from '../chunk/ChunkGeometry';
 import { sightThrough } from '../chunk/sightThrough';
-import { ChunkDataResult, ChunkJobData, WorkerResponse, ChunkBorders, ChunkLightBorders } from '../types';
+import type {
+  ChunkBorders, ChunkDataResult, ChunkJobData, ChunkLightBorders, ChunkWorkerReply, ChunkWorkerRequest, WorkerResponse
+} from '../types';
 import { blockRegistry } from '../blocks/BlockRegistry';
 import RNG from '../utils/rng';
 import { LightEngine } from '../world/LightEngine';
+import { receiveGeneratorData } from '../world/generatorData';
+import { worldGeneratorRegistry } from '../world/WorldGeneratorRegistry';
 import { LIGHT_RADIUS_BLOCKS, clusterLights, compactBlocks, findSprings, packBricks } from '../render/brickmap/brickFormat';
 
 let lightEngine: LightEngine | null = null;
@@ -42,7 +46,45 @@ export interface ChunkWorkerOptions {
 /** Entry point for a chunk worker: generates terrain and greedy-meshes chunks. */
 export function runChunkWorker(options: ChunkWorkerOptions = {}): void {
   options.setup?.();
-  self.onmessage = (e: MessageEvent<ChunkJobData>): void => handleJob(e.data);
+  /** O chunk em espera. O pool manda um pedido por vez. */
+  let waiting: { chunkKey: string; abort: AbortController } | null = null;
+
+  self.onmessage = async ({ data }: MessageEvent<ChunkWorkerRequest>): Promise<void> => {
+    if ('type' in data) {
+      if (data.type === 'generator-data') receiveGeneratorData(data.name, data.data);
+      else if (waiting?.chunkKey === data.chunkKey) waiting.abort.abort();
+      return;
+    }
+
+    try {
+      const ready = data.existingBlocks ? undefined : prepare(data, (abort) => { waiting = { chunkKey: data.chunkKey, abort }; });
+      if (ready) await ready;
+      handleJob(data);
+    } catch (err) {
+      // Responde sempre: sem resposta o pool nunca mais usa este worker.
+      const reply: ChunkWorkerReply = { chunkKey: data.chunkKey, error: String((err as Error)?.stack ?? err) };
+      self.postMessage(reply);
+    } finally {
+      waiting = null;
+    }
+  };
+}
+
+/** A espera que o gerador pede antes deste chunk, se pede alguma. Termina assim que alguem desiste. */
+function prepare(job: ChunkJobData, started: (abort: AbortController) => void): Promise<unknown> | undefined {
+  const generator = worldGeneratorRegistry.resolve(job.worldParams.worldType);
+  if (!generator?.prepare) return undefined;
+
+  const abort = new AbortController();
+  const { size, startX, endX, startY, endY, startZ, endZ, worldParams, voxelsPerBlock = 1 } = job;
+  const pending = generator.prepare({ size, startX, endX, startY, endY, startZ, endZ, worldParams, voxelsPerBlock }, abort.signal);
+  if (!pending) return undefined;
+
+  started(abort);
+  return Promise.race([
+    pending,
+    new Promise((_, reject) => abort.signal.addEventListener('abort', () => reject(abort.signal.reason), { once: true }))
+  ]);
 }
 
 function handleJob(job: ChunkJobData): void {

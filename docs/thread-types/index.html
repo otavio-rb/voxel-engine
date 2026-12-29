@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -211,6 +212,10 @@
           <h3><code>neighbourBorderBlocks</code><span class="type">ChunkBorders</span></h3>
           <div><p data-lang="pt">As faces dos vizinhos que encostam neste chunk.</p><p data-lang="en" lang="en" hidden>The faces of the neighbours that touch this chunk.</p></div>
         </div>
+      </section>
+      <section>
+        <h2 id="outras-mensagens"><span data-lang="pt">Outras mensagens</span><span data-lang="en" lang="en" hidden>Other messages</span></h2>
+        <p data-lang="pt"><code>ChunkWorkerRequest</code> também pode ser um dado para os geradores (<code>generator-data</code>) ou uma desistência (<code>cancel</code>). Quando o gerador falha, a resposta é só <code>{ chunkKey, error }</code>.</p><p data-lang="en" lang="en" hidden><code>ChunkWorkerRequest</code> can also be data for the generators (<code>generator-data</code>) or a cancellation (<code>cancel</code>). When the generator fails, the answer is just <code>{ chunkKey, error }</code>.</p>
       </section>
       <section>
         <h2 id="workerresponse-a-resposta"><span data-lang="pt">WorkerResponse, a resposta</span><span data-lang="en" lang="en" hidden>WorkerResponse, the answer</span></h2>

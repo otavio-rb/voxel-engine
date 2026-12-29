@@ -4,9 +4,6 @@ import { registerContent } from '../content';
 import { lidarPlugin } from '../plugin';
 import { CHUNK, WORLD_CHUNKS_Y } from '../settings';
 
-/** Cada chunk worker guarda uma copia do volume: dois ja geram mais rapido do que a camera voa. */
-const chunkWorkers: Worker[] = [];
-
 function setup(): void {
   registerContent();
   dimensionRegistry.register({
@@ -27,14 +24,11 @@ function setup(): void {
 
 runEngineWorker({
   setup,
-  createChunkWorker: () => {
-    const worker = new ChunkWorker();
-    chunkWorkers.push(worker);
-    return worker;
-  },
-  plugins: [lidarPlugin(chunkWorkers)],
+  createChunkWorker: () => new ChunkWorker(),
+  plugins: [lidarPlugin],
   world: {
     initialDimension: 'lidar',
+    // Cada chunk worker guarda uma copia do volume: dois ja geram mais rapido do que a camera voa.
     workerCount: 2,
     chunkSize: CHUNK,
     // Mini voxels: um raio por pixel sai mais barato do que malhar meio milhao deles.

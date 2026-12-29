@@ -52,6 +52,7 @@ engine.on('stats', (s) => {
         e('regenerateWorld(worldType)', 'void', '', 'Troca de mundo.', 'Changes world.'),
         e('toggleShaders(enabled)', 'void', '', 'Liga e desliga os efeitos de imagem.', 'Turns the image effects on and off.'),
         e('sendCommand(command, args?)', 'void', '[]', 'Executa um [comando](built-in-commands), como `sendCommand(\'/time\', [\'noon\'])`.', 'Runs a [command](built-in-commands), such as `sendCommand(\'/time\', [\'noon\'])`.'),
+        e('setGeneratorData(name, data)', 'void', '', 'Entrega um dado aos [geradores](async-voxels#arquivo-aberto-pela-pessoa), nos chunk workers. Refaça o mundo em seguida.', 'Delivers data to the [generators](async-voxels#arquivo-aberto-pela-pessoa), in the chunk workers. Rebuild the world afterwards.'),
         e('send(name, data?)', 'void', '', 'Manda uma mensagem para os plugins. Ver [Eventos e mensagens](events).', 'Sends a message to the plugins. See [Events and messages](events).')
       ]),
       api('Entrada', 'Input', [

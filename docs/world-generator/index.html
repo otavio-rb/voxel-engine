@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -201,6 +202,17 @@
         <div class="entry">
           <h3><code>generate(ctx)</code><span class="type">void</span></h3>
           <div><p data-lang="pt">Chamada uma vez por chunk. <code>ctx</code> é descrito em <a href="/docs/chunk-data/">ChunkData</a>.</p><p data-lang="en" lang="en" hidden>Called once per chunk. <code>ctx</code> is described in <a href="/docs/chunk-data/">ChunkData</a>.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>prepare(area, signal)</code><span class="type">void | Promise</span></h3>
+          <div><p data-lang="pt">Busca o que falta antes de <code>generate</code>, que espera a promessa. <code>area</code> traz os limites do chunk. <code>signal</code> avisa que ninguém mais o quer. Um erro deixa o chunk vazio e vira o evento <code>chunk:error</code>.</p><p data-lang="en" lang="en" hidden>Fetches what is missing before <code>generate</code>, which waits for the promise. <code>area</code> carries the chunk limits. <code>signal</code> tells you nobody wants it any more. An error leaves the chunk empty and becomes the <code>chunk:error</code> event.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="dados-de-fora"><span data-lang="pt">Dados de fora</span><span data-lang="en" lang="en" hidden>Outside data</span></h2>
+        <div class="entry">
+          <h3><code>generatorData(name)</code><span class="type">T | undefined</span></h3>
+          <div><p data-lang="pt">O último dado entregue com este nome por <code>world.setGeneratorData</code> ou <code>engine.setGeneratorData</code>.</p><p data-lang="en" lang="en" hidden>The last data delivered under this name by <code>world.setGeneratorData</code> or <code>engine.setGeneratorData</code>.</p></div>
         </div>
       </section>
       <section>

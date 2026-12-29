@@ -35,7 +35,7 @@ export {
   type MicrovoxelMeshBuilder
 } from './blocks/BlockRegistry';
 
-export { default as ProceduralWorld, type ProceduralWorldOptions, type ChunkReadyEvent, type SphereEditMode } from './world/ProceduralWorld';
+export { default as ProceduralWorld, type ProceduralWorldOptions, type ChunkReadyEvent, type ChunkErrorEvent, type SphereEditMode } from './world/ProceduralWorld';
 export {
   VoxelTool,
   type VoxelAction,
@@ -46,7 +46,8 @@ export {
 export { default as Sky } from './world/Sky';
 export { blendEnvironment, clearEnvironment, type Environment } from './world/Environment';
 export { Wind, WIND_GLSL, type WindOptions, type WindVector } from './world/Wind';
-export type { WorldGenerator, ChunkContext } from './world/WorldGenerator';
+export type { WorldGenerator, ChunkContext, ChunkArea } from './world/WorldGenerator';
+export { pieceKey, type VoxelVolume, type DenseVolume, type SparseVolume, type VoxelArray } from './world/generation/volume';
 export { WorldGeneratorRegistry, worldGeneratorRegistry } from './world/WorldGeneratorRegistry';
 
 export {
