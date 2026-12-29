@@ -6,15 +6,6 @@ import { registerGameContent } from '../content';
 import { BlockType } from '../content/blocks';
 import { gamePlugins } from '../plugins';
 
-self.addEventListener('error', (e) => {
-  console.error('[EngineWorker] Uncaught error:', e.message, e.filename, e.lineno, e.error);
-  self.postMessage({ type: 'fatal_error', payload: { message: e.message, stack: e.error?.stack } });
-});
-self.addEventListener('unhandledrejection', (e) => {
-  console.error('[EngineWorker] Unhandled rejection:', e.reason);
-  self.postMessage({ type: 'fatal_error', payload: { message: String(e.reason), stack: e.reason?.stack } });
-});
-
 runEngineWorker({
   setup: registerGameContent,
   createChunkWorker: () => new ChunkWorker(),

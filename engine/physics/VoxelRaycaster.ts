@@ -1,4 +1,4 @@
-import { Vector3 } from 'three';
+import { Vector3, type Camera } from 'three';
 import { blockRegistry } from '../blocks/BlockRegistry';
 
 export interface VoxelRaycastHit {
@@ -18,6 +18,18 @@ export interface VoxelRaycastHit {
 export interface VoxelWorldReader {
   getBlock(x: number, y: number, z: number): number;
 }
+
+/** O voxel no centro da imagem, a ate `maxDistance` voxels da camera. */
+export function raycastFromCamera(world: VoxelWorldReader, camera: Camera, maxDistance?: number): VoxelRaycastHit | null {
+  return raycastVoxel(world, camera.position, camera.getWorldDirection(look), maxDistance);
+}
+
+/** O ponto a `distance` voxels na frente da camera: onde por algo quando nao ha nada na mira. */
+export function pointAhead(camera: Camera, distance: number): Vector3 {
+  return camera.getWorldDirection(new Vector3()).multiplyScalar(distance).add(camera.position);
+}
+
+const look = new Vector3();
 
 /**
  * Algoritmo DDA (Digital Differential Analyzer) 3D rápido para raycasting em grids voxel (Amanatides & Woo).

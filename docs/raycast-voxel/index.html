@@ -191,12 +191,11 @@
       <section>
         <h2 id="importar"><span data-lang="pt">Onde roda e como importar</span><span data-lang="en" lang="en" hidden>Where it runs and how to import it</span></h2>
         <p>Engine worker.</p>
-        <pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> raycastVoxel <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span></code></pre>
+        <pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> raycastVoxel<span class="tok-pun">,</span> raycastFromCamera<span class="tok-pun">,</span> pointAhead <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span></code></pre>
       </section>
       <section>
         <h2 id="exemplo"><span data-lang="pt">Exemplo</span><span data-lang="en" lang="en" hidden>Example</span></h2>
-        <p class="file"><code>plugin.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">const</span> direction <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>camera<span class="tok-pun">.</span><span class="tok-fn">getWorldDirection</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Vector3</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-<span class="tok-kw">const</span> hit <span class="tok-pun">=</span> <span class="tok-fn">raycastVoxel</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>camera<span class="tok-pun">.</span>position<span class="tok-pun">,</span> direction<span class="tok-pun">,</span> <span class="tok-num">50</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+        <p class="file"><code>plugin.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">const</span> hit <span class="tok-pun">=</span> <span class="tok-fn">raycastFromCamera</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>camera<span class="tok-pun">,</span> <span class="tok-num">50</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
 <span class="tok-kw">if</span> <span class="tok-pun">(</span>hit<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">setBlockAt</span><span class="tok-pun">(</span>hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>x<span class="tok-pun">,</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>y<span class="tok-pun">,</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre>
       </section>
@@ -245,6 +244,17 @@
         <div class="entry">
           <h3><code>distance</code><span class="type">number</span></h3>
           <div><p data-lang="pt">A distância da origem.</p><p data-lang="en" lang="en" hidden>The distance from the origin.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="pela-camera"><span data-lang="pt">Pela câmera</span><span data-lang="en" lang="en" hidden>From the camera</span></h2>
+        <div class="entry">
+          <h3><code>raycastFromCamera(world, camera, maxDistance?)</code><span class="type">VoxelRaycastHit | null</span></h3>
+          <div><p data-lang="pt">O mesmo raio, pelo centro da imagem.</p><p data-lang="en" lang="en" hidden>The same ray, through the centre of the image.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>pointAhead(camera, distance)</code><span class="type">Vector3</span></h3>
+          <div><p data-lang="pt">Um ponto na frente da câmera, para quando não há nada na mira.</p><p data-lang="en" lang="en" hidden>A point in front of the camera, for when nothing is being aimed at.</p></div>
         </div>
       </section>
       <section>

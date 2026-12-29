@@ -1,6 +1,7 @@
 // Dados que vem de fora: o caminho ate os geradores, a espera antes de gerar, e o volume pronto.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { PerspectiveCamera } from 'three';
 import { loadEngine } from './helpers.mjs';
 
 const SIZE = 8;
@@ -130,4 +131,17 @@ test('volume: denso e esparso dao o mesmo mundo, em qualquer canto, com o que fi
   }
   source = null;
   assert.equal(at(await run(job('volume')), 3, 0, 3), 99, 'sem volume, so o que fica em volta');
+});
+
+test('mira: o voxel no centro da imagem, e um ponto na frente quando nao ha nenhum', async (t) => {
+  const [{ raycastFromCamera, pointAhead }, { blockRegistry }] = await loadEngine(t, '/engine/physics/VoxelRaycaster.ts', '/engine/blocks/BlockRegistry.ts');
+  blockRegistry.register({ id: 1, name: 'pedra', color: 0xffffff });
+  const camera = new PerspectiveCamera();
+  camera.position.set(0.5, 0.5, 0.5);
+  camera.rotation.y = Math.PI / 2; // olha para -x
+  const world = { getBlock: (x, y, z) => (x === -5 && y === 0 && z === 0 ? 1 : -1) };
+  const hit = raycastFromCamera(world, camera, 20);
+  assert.deepEqual([hit.blockPos.toArray(), hit.faceNormal.toArray().map(Math.round), hit.distance], [[-5, 0, 0], [1, 0, 0], 4.5]);
+  assert.equal(raycastFromCamera(world, camera, 2), null);
+  assert.deepEqual(pointAhead(camera, 3).toArray().map((v) => Math.round(v * 100) / 100), [-2.5, 0.5, 0.5]);
 });

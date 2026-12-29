@@ -82,10 +82,6 @@ const docsTool = (materials: number[] = [DOCS_BLOCKS.grass, DOCS_BLOCKS.stone, D
   }
 });
 
-self.addEventListener('error', (event: ErrorEvent) => {
-  self.postMessage({ type: 'fatal_error', payload: { message: event.message, stack: event.error?.stack } });
-});
-
 self.onmessage = (e: MessageEvent) => {
   if (booted || e.data?.type !== 'docs:boot') return;
   booted = true;

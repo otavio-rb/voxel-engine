@@ -1,4 +1,4 @@
-import { BlockParticles, EntitySpawner, VoxelEntity, entityRegistry, raycastVoxel, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
+import { BlockParticles, EntitySpawner, VoxelEntity, entityRegistry, pointAhead, raycastFromCamera, type EngineContext, type EnginePlugin } from '@voxel/engine/worker';
 import { Vector3 } from 'three';
 import { songOf, type Species } from '../species';
 import { CREATURE_NAMES, registerCreatures, wildlife } from '../content/creatures';
@@ -54,13 +54,11 @@ export class NaturePlugin implements EnginePlugin {
     });
 
     const say = (text: string) => ctx.emitToMain('chat:message', { text });
-    const look = new Vector3();
     ctx.commands.register(['/animal', '/bicho'], ([type, count]) => {
       const name = type?.toLowerCase();
       if (!name || !CREATURE_NAMES.includes(name)) return say(`Uso: /animal <tipo> [quantos]. Tipos: ${CREATURE_NAMES.join(', ')}.`);
-      ctx.camera.getWorldDirection(look);
-      const hit = raycastVoxel(world, ctx.camera.position, look, 12 * m);
-      const at = hit?.hit ? hit.point.addScaledVector(hit.faceNormal, 0.5) : ctx.camera.position.clone().addScaledVector(look, 4 * m);
+      const hit = raycastFromCamera(world, ctx.camera, 12 * m);
+      const at = hit ? hit.point.addScaledVector(hit.faceNormal, 0.5) : pointAhead(ctx.camera, 4 * m);
       const total = Math.min(20, Math.max(1, Math.round(Number(count)) || 1));
       for (let i = 0; i < total; i++) {
         const entity = entityRegistry.create(name, world, at.x + (Math.random() - 0.5) * m * 0.4 * (total - 1), at.y, at.z + (Math.random() - 0.5) * m * 0.4 * (total - 1));

@@ -1,5 +1,4 @@
-import { Vector3 } from 'three';
-import { type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
+import { type EngineContext, type EnginePlugin, raycastFromCamera } from '@voxel/engine/worker';
 import { FOV, RAYMARCH_DEBUG_STEPS, REACH } from '../config';
 import { SETTINGS } from '../settings';
 import type { Action } from '../input/actions';
@@ -9,8 +8,6 @@ import { applyBody } from './body';
 export class OrbitCameraPlugin implements EnginePlugin {
   public readonly name = 'tiny-camera';
 
-  private rayOrigin = new Vector3();
-  private rayDirection = new Vector3();
   private statsTimer = 0;
 
   public setup(ctx: EngineContext): void {
@@ -85,13 +82,10 @@ export class OrbitCameraPlugin implements EnginePlugin {
       if (this.statsTimer < 100) return;
       this.statsTimer = 0;
 
-      ctx.camera.getWorldPosition(this.rayOrigin);
-      ctx.camera.getWorldDirection(this.rayDirection);
-
-      const hit = raycastVoxel(ctx.world, this.rayOrigin, this.rayDirection, REACH);
+      const hit = raycastFromCamera(ctx.world, ctx.camera, REACH);
       ctx.emitToMain('tiny:stats_update', {
-        target: hit?.hit ? hit.blockType : null,
-        meters: hit?.hit ? hit.distance / s : 0
+        target: hit ? hit.blockType : null,
+        meters: hit ? hit.distance / s : 0
       });
     });
   }

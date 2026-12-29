@@ -89,7 +89,7 @@ export {
   type VoxelColliderWorld
 } from './physics/AABBPhysics';
 export { bodiesWithin, type BodyInReach } from './physics/bodies';
-export { raycastVoxel, type VoxelRaycastHit, type VoxelWorldReader } from './physics/VoxelRaycaster';
+export { raycastVoxel, raycastFromCamera, pointAhead, type VoxelRaycastHit, type VoxelWorldReader } from './physics/VoxelRaycaster';
 export { default as WaterSimulator } from './physics/WaterSimulator';
 
 export {

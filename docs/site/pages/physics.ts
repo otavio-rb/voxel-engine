@@ -126,10 +126,9 @@ cena.onFrame((ms) => {
     },
     when: t('Para saber o que está na mira ou sob o ponteiro, medir distâncias ou testar se um ponto vê o outro.', 'To know what is being aimed at or is under the pointer, measure distances or test whether one point sees another.'),
     runsIn: ENGINE_WORKER,
-    entry: from('raycastVoxel'),
+    entry: from('raycastVoxel, raycastFromCamera, pointAhead'),
     sections: [
-      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `const direction = ctx.camera.getWorldDirection(new Vector3());
-const hit = raycastVoxel(ctx.world, ctx.camera.position, direction, 50);
+      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `const hit = raycastFromCamera(ctx.world, ctx.camera, 50);
 
 if (hit) ctx.world.setBlockAt(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, 1);` }] },
       api('Parâmetros', 'Parameters', [
@@ -145,7 +144,11 @@ if (hit) ctx.world.setBlockAt(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, 1)
         e('faceNormal', 'Vector3', '', 'A face atingida. Some a `blockPos` para achar o voxel vizinho, onde um bloco novo entraria.', 'The face that was hit. Add it to `blockPos` to find the neighbouring voxel, where a new block would go.'),
         e('point', 'Vector3', '', 'O ponto exato.', 'The exact point.'),
         e('distance', 'number', '', 'A distância da origem.', 'The distance from the origin.')
-      ], t('Devolve `null` quando nada é atingido.', 'Returns `null` when nothing is hit.'))
+      ], t('Devolve `null` quando nada é atingido.', 'Returns `null` when nothing is hit.')),
+      api('Pela câmera', 'From the camera', [
+        e('raycastFromCamera(world, camera, maxDistance?)', 'VoxelRaycastHit | null', '', 'O mesmo raio, pelo centro da imagem.', 'The same ray, through the centre of the image.'),
+        e('pointAhead(camera, distance)', 'Vector3', '', 'Um ponto na frente da câmera, para quando não há nada na mira.', 'A point in front of the camera, for when nothing is being aimed at.')
+      ])
     ],
     cautions: [
       t('**O que não carregou conta como vazio.** O raio atravessa e devolve `null`, mesmo que exista terreno ali.', '**What has not loaded counts as empty.** The ray goes through and returns `null`, even if there is terrain there.'),

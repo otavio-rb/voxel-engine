@@ -1,5 +1,5 @@
 import { Vector3 } from 'three';
-import { blockRegistry, type EngineContext, type EnginePlugin, raycastVoxel } from '@voxel/engine/worker';
+import { blockRegistry, type EngineContext, type EnginePlugin, pointAhead, raycastFromCamera } from '@voxel/engine/worker';
 import { BRUSH_RADII, brushCenter, keepForward, playerBox } from '../brush';
 import { REACH } from '../config';
 import { TinyBlockType } from '../content/blocks';
@@ -38,14 +38,13 @@ export class FluidPlugin implements EnginePlugin {
           return;
         }
         const radius = metres * ctx.voxelsPerBlock;
-        ctx.camera.getWorldDirection(look);
-        const hit = raycastVoxel(ctx.world, ctx.camera.position, look, REACH * 2);
+        const hit = raycastFromCamera(ctx.world, ctx.camera, REACH * 2);
         // A nascente e solida: como qualquer bloco, nao pode nascer em cima do jogador.
         const avoid = player && blockRegistry.isSolid(type) ? playerBox(player.body) : undefined;
-        if (hit?.hit) {
-          keepForward(look, ctx.camera);
+        if (hit) {
+          keepForward(ctx.camera.getWorldDirection(look), ctx.camera);
           brushCenter(center, hit, radius, 'build', look, avoid);
-        } else center.copy(ctx.camera.position).addScaledVector(look, 4 * ctx.voxelsPerBlock);
+        } else center.copy(pointAhead(ctx.camera, 4 * ctx.voxelsPerBlock));
 
         const count = ctx.world.editSphere(center, radius, 'fill', type).length;
         say(count > 0

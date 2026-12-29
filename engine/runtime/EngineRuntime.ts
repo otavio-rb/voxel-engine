@@ -269,6 +269,12 @@ export function runEngineWorker(options: EngineWorkerOptions): void {
     console.error('[EngineWorker:UNCAUGHT]', message, 'at', source, lineno, colno, error);
   };
 
+  // Um erro comum chega a pagina pelo `onerror` do Worker; uma promessa rejeitada, nao.
+  self.addEventListener('unhandledrejection', ({ reason }) => {
+    console.error('[EngineWorker:UNHANDLED_REJECTION]', reason);
+    self.postMessage({ type: 'worker_error', payload: String(reason?.stack ?? reason) });
+  });
+
   self.onmessage = (e: MessageEvent) => {
     const { type, payload } = e.data;
 

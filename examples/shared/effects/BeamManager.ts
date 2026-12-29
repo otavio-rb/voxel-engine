@@ -1,7 +1,7 @@
 import { Scene, Vector3, Mesh, SphereGeometry, MeshBasicMaterial, AdditiveBlending, DoubleSide } from 'three';
 import { Beam, BeamOptions, BeamType } from './Beam';
 import { ExplosionManager } from './ExplosionManager';
-import { SceneObjects, raycastVoxel, type Player, type ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, pointAhead, raycastFromCamera, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 export class BeamManager {
   private readonly beams: SceneObjects<Beam>;
@@ -72,12 +72,8 @@ export class BeamManager {
     radius?: number
   ): Beam | null {
     const origin = player.camera.position.clone();
-    const lookDir = new Vector3();
-    player.camera.getWorldDirection(lookDir);
-
-    // Raycast voxel de longo alcance (150 blocos)
-    const hit = raycastVoxel(world, origin, lookDir, 150);
-    const target = hit ? hit.point.clone() : origin.clone().add(lookDir.clone().multiplyScalar(90));
+    // Longo alcance: 150 blocos
+    const target = raycastFromCamera(world, player.camera, 150)?.point ?? pointAhead(player.camera, 90);
 
     let beamOrigin = origin.clone();
     let effectiveRadius = radius ?? (type === 'orbital' ? 10.0 : 5.0);
@@ -225,22 +221,12 @@ export class BeamManager {
     if (now - this.lastKamehamehaTime < 250) return null;
     this.lastKamehamehaTime = now;
 
-    const origin = player.camera.position.clone();
-    const lookDir = new Vector3();
-    player.camera.getWorldDirection(lookDir);
-
     const beamOrigin = this.getHandPosition(player);
 
     // Alcance: 140 blocos para cargas fracas, até 240 blocos em carga máxima
     const maxDist = Math.floor(140 + charge * 80);
-    const hit = raycastVoxel(world, origin, lookDir, maxDist);
-    let target: Vector3;
-
-    if (hit && hit.distance > 1.8) {
-      target = hit.point.clone();
-    } else {
-      target = origin.clone().addScaledVector(lookDir, 120 + charge * 40);
-    }
+    const hit = raycastFromCamera(world, player.camera, maxDist);
+    const target = hit && hit.distance > 1.8 ? hit.point : pointAhead(player.camera, 120 + charge * 40);
 
     // Escala dos parâmetros com o tempo de carregamento
     const powerScale = 0.5 + charge * 1.1; // 0.6x a 1.9x

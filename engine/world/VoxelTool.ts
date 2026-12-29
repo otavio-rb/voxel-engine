@@ -1,5 +1,5 @@
 import { type PerspectiveCamera, Vector3 } from 'three';
-import { raycastVoxel, type VoxelRaycastHit } from '../physics/VoxelRaycaster';
+import { raycastFromCamera, type VoxelRaycastHit } from '../physics/VoxelRaycaster';
 import type { EngineContext, RenderEvent } from '../runtime/EngineRuntime';
 import type { BlockPosition } from '../types';
 import type ProceduralWorld from './ProceduralWorld';
@@ -53,7 +53,6 @@ export class VoxelTool {
   public before?: VoxelToolOptions['before'];
   public after?: VoxelToolOptions['after'];
 
-  private readonly direction = new Vector3();
   private readonly camera: PerspectiveCamera;
   private readonly world: ProceduralWorld;
   private active = false;
@@ -89,7 +88,7 @@ export class VoxelTool {
 
   /** O que a camera esta mirando, dentro do alcance. */
   public aim(): VoxelRaycastHit | null {
-    return raycastVoxel(this.world, this.camera.position, this.camera.getWorldDirection(this.direction), this.reach);
+    return raycastFromCamera(this.world, this.camera, this.reach);
   }
 
   /** Edita uma vez, e de novo a cada `repeatMs` ate `release`. */

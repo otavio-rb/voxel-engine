@@ -1,5 +1,5 @@
 import { Color, Vector3 } from 'three';
-import { raycastVoxel, type EnginePlugin, type FixedUpdateEvent, type RenderEvent } from '@voxel/engine/worker';
+import { pointAhead, raycastFromCamera, raycastVoxel, type EnginePlugin, type FixedUpdateEvent, type RenderEvent } from '@voxel/engine/worker';
 import { BlackHoleManager } from '../effects/BlackHoleManager';
 import { ExplosionManager } from '../effects/ExplosionManager';
 import { BeamManager } from '../effects/BeamManager';
@@ -209,18 +209,8 @@ export const effectsPlugin: EnginePlugin = {
       }
     });
 
-    const pointAhead = (distance: number): Vector3 => {
-      const dir = new Vector3();
-      camera.getWorldDirection(dir);
-      return camera.position.clone().add(dir.multiplyScalar(distance));
-    };
-
-    const raycastAhead = (maxDistance: number, fallbackDistance: number): Vector3 => {
-      const dir = new Vector3();
-      camera.getWorldDirection(dir);
-      const hit = raycastVoxel(world, camera.position, dir, maxDistance);
-      return hit ? hit.point : camera.position.clone().add(dir.multiplyScalar(fallbackDistance));
-    };
+    const raycastAhead = (maxDistance: number, fallbackDistance: number): Vector3 =>
+      raycastFromCamera(world, camera, maxDistance)?.point ?? pointAhead(camera, fallbackDistance);
 
     commands.register(['/blackhole', '/buraconegro', '/bh'], (args) => {
       if (args[0] === 'clear' || args[0] === 'remove' || args[0] === 'limpar') {
@@ -229,7 +219,7 @@ export const effectsPlugin: EnginePlugin = {
       }
 
       // Posição padrão: 16 blocos à frente do olhar do jogador
-      const spawnPos = pointAhead(16);
+      const spawnPos = pointAhead(camera, 16);
       let radius = 3.0;
       let lifetime = 45;
 
@@ -298,7 +288,7 @@ export const effectsPlugin: EnginePlugin = {
         }
       }
 
-      celestialManager.spawnStar({ position: pointAhead(30), type, radius }, blackHoleManager.getBlackHoles());
+      celestialManager.spawnStar({ position: pointAhead(camera, 30), type, radius }, blackHoleManager.getBlackHoles());
     });
 
     commands.register(['/planet', '/planeta'], (args) => {
@@ -322,7 +312,7 @@ export const effectsPlugin: EnginePlugin = {
         }
       }
 
-      celestialManager.spawnPlanet({ position: pointAhead(24), type, radius }, undefined, blackHoleManager.getBlackHoles());
+      celestialManager.spawnPlanet({ position: pointAhead(camera, 24), type, radius }, undefined, blackHoleManager.getBlackHoles());
     });
 
     commands.register('/celestial', (args) => {

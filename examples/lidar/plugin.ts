@@ -1,5 +1,4 @@
-import { raycastVoxel, type EnginePlugin } from '@voxel/engine/worker';
-import { Vector3 } from 'three';
+import { raycastFromCamera, type EnginePlugin } from '@voxel/engine/worker';
 import type { LidarData } from './content';
 import { parsePointCloud } from './pointCloud';
 import { CHUNK, WORLD_CHUNKS_Y, type ColorMode } from './settings';
@@ -68,11 +67,8 @@ export const lidarPlugin: EnginePlugin = {
       publish();
     });
 
-    const direction = new Vector3();
-    const aim = (reach: number) => raycastVoxel(ctx.world, ctx.camera.position, ctx.camera.getWorldDirection(direction), reach);
-
     ctx.on<number>('mousedown', (button) => {
-      const hit = volume && button === 0 ? aim(MEASURE_REACH) : null;
+      const hit = volume && button === 0 ? raycastFromCamera(ctx.world, ctx.camera, MEASURE_REACH) : null;
       if (!volume || !hit) return;
 
       const at = toWorld(volume.geo, hit.blockPos.x, hit.blockPos.y, hit.blockPos.z);
@@ -88,7 +84,7 @@ export const lidarPlugin: EnginePlugin = {
     });
     ctx.on('render', () => {
       if (!locked) return;
-      const hit = aim(OUTLINE_REACH);
+      const hit = raycastFromCamera(ctx.world, ctx.camera, OUTLINE_REACH);
       if (hit) ctx.world.setBlockOutline(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, false);
       else ctx.world.clearBlockOutline();
     });

@@ -993,9 +993,9 @@ export function createEngine(stage: Stage, handle: RunHandle, options: EngineSan
   engine.on('docs:error', (line: string) => {
     for (const cb of logCbs) cb(`erro no worker: ${line}`);
   });
-  engine.on('fatal_error', (payload: unknown) => {
-    for (const cb of logCbs) cb(`fatal no worker: ${JSON.stringify(payload)}`);
-  });
+  for (const event of ['fatal_error', 'worker_error']) {
+    engine.on(event, (message: string) => { for (const cb of logCbs) cb(`erro no worker: ${message}`); });
+  }
 
   if (options.autoStart !== false) {
     engine.start({ flight: true, shaders: options.shaders ?? false });

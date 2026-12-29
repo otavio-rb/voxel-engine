@@ -123,6 +123,9 @@ pedir(4);`)
         [t('`lock_change`'), t('`isLocked`, `wasLocked`'), t('O ponteiro foi preso ou solto', 'The pointer was locked or released')],
         [t('`voxel:edit`'), t('`action`, `position`, `normal`, `material`, `radius`'), t('Uma [VoxelTool](voxel-tool) editou o mundo', 'A [VoxelTool](voxel-tool) edited the world')],
         [t('`command:output`'), t('`text`'), t('Um comando respondeu', 'A command answered')],
+        [t('`chunk:error`'), t('`x`, `y`, `z`, `message`'), t('O gerador falhou em um chunk', 'The generator failed on a chunk')],
+        [t('`worker_error`'), t('O texto do erro', 'The error text'), t('Um worker teve um erro que ninguém tratou, ou não carregou', 'A worker had an error nobody handled, or did not load')],
+        [t('`fatal_error`'), t('O texto do erro', 'The error text'), t('A engine não conseguiu começar', 'The engine could not start')],
         [t('`keydown`, `keyup`'), t('O `KeyboardEvent`', 'The `KeyboardEvent`'), t('Tecla apertada ou solta na página', 'Key pressed or released on the page')],
         [t('Qualquer outro', 'Any other'), t('O que o plugin enviou', 'Whatever the plugin sent'), t('Um plugin chamou `ctx.emitToMain`', 'A plugin called `ctx.emitToMain`')]
       ]),
@@ -147,8 +150,7 @@ pedir(4);`)
     ],
     cautions: [
       t('**`stats` chega a cada quadro.** Limite a atualização da sua interface.', '**`stats` arrives every frame.** Limit how often you update your interface.'),
-      t('**Os dados são copiados.** Um arquivo grande custa a cópia, na ida e na volta.', '**Data is copied.** A large file costs the copy, both ways.'),
-      t('**Um erro fatal no worker não vira evento.** Ele aparece no console. Para tratá-lo, escute `message` no próprio `Worker` e procure o tipo `fatal_error`.', '**A fatal error in the worker does not become an event.** It shows in the console. To handle it, listen for `message` on the `Worker` itself and look for the type `fatal_error`.')
+      t('**Os dados são copiados.** Um arquivo grande custa a cópia, na ida e na volta.', '**Data is copied.** A large file costs the copy, both ways.')
     ],
     related: ['voxel-engine', 'engine-context', 'command-registry', 'measure'],
     source: 'engine/core/EventEmitter.ts'

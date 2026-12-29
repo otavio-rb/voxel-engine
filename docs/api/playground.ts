@@ -17,7 +17,7 @@ import { worldGeneratorRegistry } from '../../engine/world/WorldGeneratorRegistr
 import { dimensionRegistry } from '../../engine/dimension/DimensionRegistry';
 import { DEFAULT_DIMENSION } from '../../engine/dimension/Dimension';
 import { KinematicBody } from '../../engine/physics/AABBPhysics';
-import { raycastVoxel } from '../../engine/physics/VoxelRaycaster';
+import { pointAhead, raycastFromCamera, raycastVoxel } from '../../engine/physics/VoxelRaycaster';
 import FluidCellularAutomata, { packCoord, unpackCoord } from '../../engine/physics/FluidCellularAutomata';
 import { FluidVolume } from '../../engine/physics/FluidVolume';
 import WaterSimulator from '../../engine/physics/WaterSimulator';
@@ -421,6 +421,8 @@ export class Playground {
       DEFAULT_DIMENSION,
       KinematicBody,
       raycastVoxel,
+      raycastFromCamera,
+      pointAhead,
       FluidCellularAutomata,
       packCoord,
       unpackCoord,
