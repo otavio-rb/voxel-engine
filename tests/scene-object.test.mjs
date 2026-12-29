@@ -1,7 +1,7 @@
 // Objetos com geometria propria ao lado dos voxels: entram, atualizam, saem e liberam a memoria.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Points } from 'three';
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, Points, Vector3 } from 'three';
 import { loadEngine } from './helpers.mjs';
 
 test('objeto de cena: sai uma vez so, libera o que esta dentro e o que guardou', async (t) => {
@@ -42,4 +42,20 @@ test('objeto de cena: sai uma vez so, libera o que esta dentro e o que guardou',
   objects.add(new Probe(9));
   objects.clear();
   assert.deepEqual([objects.size, scene.children.length], [0, 0]);
+});
+
+test('corpos ao alcance: jogador e entidades, com direcao, proximidade e empurrao', async (t) => {
+  const [{ bodiesWithin }] = await loadEngine(t, '/engine/physics/bodies.ts');
+  const body = (x, y, z) => ({ position: new Vector3(x, y, z), velocity: new Vector3() });
+  const near = body(0, 0, 4), same = body(0, 0, 0), edge = body(10, 0, 0), pushed = [];
+  const world = { getEntityManager: () => ({ getEntities: () => [near, same, edge] }) };
+  const player = { camera: { position: new Vector3(-5, 0, 0) }, applyForce: (v) => pushed.push(v.toArray()) };
+
+  const found = bodiesWithin(world, player, new Vector3(), 10);
+  assert.deepEqual(found.map((b) => [b.entity, b.away.toArray(), b.distance, b.proximity]),
+    [[null, [-1, 0, 0], 5, 0.5], [near, [0, 0, 1], 4, 0.6], [same, [0, 1, 0], 0, 1]]);
+  for (const { away, proximity, push } of found) push(away.multiplyScalar(proximity));
+  assert.deepEqual(pushed, [[-0.5, 0, 0]]);
+  assert.deepEqual(near.velocity.toArray(), [0, 0, 0.6]);
+  assert.equal(bodiesWithin(world, null, new Vector3(), 10).length, 2);
 });

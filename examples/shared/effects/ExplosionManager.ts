@@ -1,7 +1,25 @@
 import { Scene, Vector3 } from 'three';
 import { Explosion, ExplosionOptions } from './Explosion';
 import { NuclearExplosion, NuclearExplosionOptions } from './NuclearExplosion';
-import { SceneObjects, type Player, type ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, bodiesWithin, type Player, type ProceduralWorld } from '@voxel/engine/worker';
+
+/** Empurrao da explosao num corpo encostado nela; cai ate zero no limite do alcance. */
+interface Blast {
+  push: number;
+  /** Quanto sobe alem do empurrao. */
+  lift: number;
+  minLift: number;
+}
+
+function blast(world: ProceduralWorld, player: Player, center: Vector3, reach: number, onPlayer: Blast, onEntity: Blast, shake: (proximity: number) => number): void {
+  for (const { entity, away, proximity, push } of bodiesWithin(world, player, center, reach)) {
+    const b = entity ? onEntity : onPlayer;
+    const velocity = away.multiplyScalar(proximity * b.push);
+    velocity.y = Math.max(b.minLift, velocity.y + b.lift * proximity);
+    push(velocity);
+    if (!entity) player.addCameraShake(shake(proximity));
+  }
+}
 
 export class ExplosionManager {
   private readonly explosions: SceneObjects<Explosion>;
@@ -39,54 +57,13 @@ export class ExplosionManager {
 
     this.explosions.add(explosion);
 
-    // ── 3. Knockback e Tremor no Jogador ─────────────────────────────────────
-    const toPlayer = new Vector3().subVectors(player.camera.position, options.position);
-    const distPlayer = toPlayer.length();
-    const maxEffectDist = radius * 3.2;
+    // ── 3. Empurrao no jogador e nas entidades, e tremor na camera ───────────
+    blast(world, player, options.position, radius * 3.2,
+      { push: 0.35 * power, lift: 0.2 * power, minLift: 0.15 * power },
+      { push: 0.45 * power, lift: 0.3 * power, minLift: 0.25 * power },
+      (proximity) => proximity * 0.75 * Math.min(2.0, power));
 
-    if (distPlayer < maxEffectDist && Number.isFinite(distPlayer)) {
-      const dirPlayer = distPlayer > 0.001
-        ? toPlayer.clone().divideScalar(distPlayer)
-        : new Vector3(0, 1, 0);
-
-      const proximity = Math.max(0, 1.0 - (distPlayer / maxEffectDist));
-      const forceMag = proximity * power * 0.35;
-
-      const blastForce = dirPlayer.clone().multiplyScalar(forceMag);
-      blastForce.y = Math.max(0.15 * power, blastForce.y + 0.2 * proximity * power);
-
-      player.applyForce(blastForce);
-      player.addCameraShake(proximity * 0.75 * Math.min(2.0, power));
-    }
-
-    // ── 4. Knockback e Impulso em Animais/Entidades ──────────────────────────
-    try {
-      const em = world.getEntityManager();
-      const entities = em.getEntities();
-
-      for (const ent of entities) {
-        if (!ent || !ent.position) continue;
-        const toEnt = new Vector3().subVectors(ent.position, options.position);
-        const distEnt = toEnt.length();
-
-        if (distEnt < maxEffectDist && Number.isFinite(distEnt)) {
-          const dirEnt = distEnt > 0.001
-            ? toEnt.divideScalar(distEnt)
-            : new Vector3(0, 1, 0);
-
-          const proximity = Math.max(0, 1.0 - (distEnt / maxEffectDist));
-          const impulse = proximity * power * 0.45;
-
-          ent.velocity.x += dirEnt.x * impulse;
-          ent.velocity.y += Math.max(0.25 * power, dirEnt.y * impulse + 0.3 * proximity * power);
-          ent.velocity.z += dirEnt.z * impulse;
-        }
-      }
-    } catch (e) {
-      console.warn('Erro ao aplicar impulso de explosão em entidades:', e);
-    }
-
-    // ── 5. Notificar Evento Sonoro ──────────────────────────────────────────
+    // ── 4. Notificar Evento Sonoro ──────────────────────────────────────────
     this.onExplosion?.({
       position: options.position,
       radius,
@@ -117,51 +94,13 @@ export class ExplosionManager {
 
     this.nuclearExplosions.add(nuke);
 
-    // 3. Tremor sísmico nuclear e onda de choque de pressão colossal
-    const toPlayer = new Vector3().subVectors(player.camera.position, options.position);
-    const distPlayer = toPlayer.length();
-    const maxNukeDist = radius * 5.2;
+    // 3. Onda de choque no jogador e nas entidades, e tremor na camera
+    blast(world, player, options.position, radius * 5.2,
+      { push: 1.4, lift: 0.45, minLift: 0.4 },
+      { push: 1.6, lift: 0.7, minLift: 0.6 },
+      (proximity) => Math.min(2.0, proximity * 1.8));
 
-    if (distPlayer < maxNukeDist && Number.isFinite(distPlayer)) {
-      const dirPlayer = distPlayer > 0.001
-        ? toPlayer.clone().divideScalar(distPlayer)
-        : new Vector3(0, 1, 0);
-
-      const proximity = Math.max(0, 1.0 - (distPlayer / maxNukeDist));
-      const forceMag = proximity * 1.4;
-
-      const blastForce = dirPlayer.clone().multiplyScalar(forceMag);
-      blastForce.y = Math.max(0.4, blastForce.y + 0.45 * proximity);
-
-      player.applyForce(blastForce);
-      player.addCameraShake(Math.min(2.0, proximity * 1.8));
-    }
-
-    // 4. Ejetar entidades e animais a dezenas de blocos de distância
-    try {
-      const em = world.getEntityManager();
-      const entities = em.getEntities();
-
-      for (const ent of entities) {
-        if (!ent || !ent.position) continue;
-        const toEnt = new Vector3().subVectors(ent.position, options.position);
-        const distEnt = toEnt.length();
-
-        if (distEnt < maxNukeDist && Number.isFinite(distEnt)) {
-          const dirEnt = distEnt > 0.001 ? toEnt.divideScalar(distEnt) : new Vector3(0, 1, 0);
-          const proximity = Math.max(0, 1.0 - (distEnt / maxNukeDist));
-          const impulse = proximity * 1.6;
-
-          ent.velocity.x += dirEnt.x * impulse;
-          ent.velocity.y += Math.max(0.6, dirEnt.y * impulse + 0.7 * proximity);
-          ent.velocity.z += dirEnt.z * impulse;
-        }
-      }
-    } catch (e) {
-      console.warn('Erro ao arremessar entidades na explosão nuclear:', e);
-    }
-
-    // 5. Notificar áudio de Nuke
+    // 4. Notificar áudio de Nuke
     this.onExplosion?.({
       position: options.position,
       radius,

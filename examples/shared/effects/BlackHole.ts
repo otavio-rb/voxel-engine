@@ -15,7 +15,7 @@ import {
   DoubleSide,
   AdditiveBlending
 } from 'three';
-import { SceneObject, blockRegistry, type Player, type ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObject, blockRegistry, bodiesWithin, type BodyInReach, type Entity, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 export interface BlackHoleOptions {
   position: Vector3;
@@ -392,11 +392,11 @@ export class BlackHole extends SceneObject {
     }
     posAttr.needsUpdate = true;
 
-    // ── Gravitational Pull on Player ────────────────────────────────────────
-    this.applyPlayerGravity(player);
-
-    // ── Gravitational Pull on World Entities (Animals) ──────────────────────
-    this.applyEntitiesGravity(world);
+    // ── Gravitational Pull on Player and Entities ────────────────────────────────────────
+    for (const body of bodiesWithin(world, player, this.position, this.influenceRadius)) {
+      if (body.entity) this.pullEntity(body, body.entity, world);
+      else this.pullPlayer(body, player);
+    }
 
     // ── Devour Voxel Terrain & Drag Blocks into the Sky ─────────────────────
     const radiusRatio = Math.max(0.6, this.coreRadius / 3.0);
@@ -411,100 +411,66 @@ export class BlackHole extends SceneObject {
     this.updateDraggedBlocks(dtSeconds);
   }
 
-  private applyPlayerGravity(player: Player): void {
-    const toHole = new Vector3().subVectors(this.position, player.camera.position);
-    const dist = toHole.length();
+  private pullPlayer({ away, distance: dist, proximity, push }: BodyInReach, player: Player): void {
+    const dir = away.negate();
 
-    if (!Number.isFinite(dist) || dist <= 0.001) return;
+    const massScale = Math.pow(Math.max(0.6, this.coreRadius / 3.0), 1.2);
+    const pullMagnitude = (0.22 + (proximity * proximity * 1.8)) * (1.0 / Math.max(0.7, dist * 0.14)) * massScale;
 
-    if (dist <= this.influenceRadius) {
-      const dir = toHole.clone().divideScalar(dist);
+    // Direct pull force
+    const pullForce = dir.clone().multiplyScalar(pullMagnitude * 0.038);
 
-      const massScale = Math.pow(Math.max(0.6, this.coreRadius / 3.0), 1.2);
-      const proximityFactor = Math.max(0, 1.0 - (dist / this.influenceRadius));
-      const pullMagnitude = (0.22 + (proximityFactor * proximityFactor * 1.8)) * (1.0 / Math.max(0.7, dist * 0.14)) * massScale;
+    // Safe tangential vortex swirl
+    let up = new Vector3(0, 1, 0);
+    if (Math.abs(dir.y) > 0.92) {
+      up.set(1, 0, 0);
+    }
+    const swirlDir = new Vector3().crossVectors(dir, up);
+    const swirlLen = swirlDir.length();
+    if (swirlLen > 0.001) {
+      swirlDir.divideScalar(swirlLen);
+      const swirlForce = swirlDir.multiplyScalar(pullMagnitude * 0.018);
+      push(swirlForce);
+    }
 
-      // Direct pull force
-      const pullForce = dir.clone().multiplyScalar(pullMagnitude * 0.038);
+    push(pullForce);
 
-      // Safe tangential vortex swirl
-      let up = new Vector3(0, 1, 0);
-      if (Math.abs(dir.y) > 0.92) {
-        up.set(1, 0, 0);
+    // Camera shake proportional to proximity and black hole mass
+    if (dist < this.coreRadius * 4.5) {
+      const shake = Math.min(0.85, (1.0 - (dist / (this.coreRadius * 4.5))) * 0.20 * massScale);
+      player.addCameraShake(shake);
+    }
+
+    // Event Horizon crossing (Spaghettification) with strict cooldown
+    if (dist <= this.coreRadius * 1.15 && this.spaghettifyCooldown <= 0) {
+      this.spaghettifyCooldown = 4.0;
+      try {
+        this.options.onSpaghettify?.();
+      } catch (e) {
+        console.warn('Erro ao disparar onSpaghettify:', e);
       }
-      const swirlDir = new Vector3().crossVectors(dir, up);
-      const swirlLen = swirlDir.length();
-      if (swirlLen > 0.001) {
-        swirlDir.divideScalar(swirlLen);
-        const swirlForce = swirlDir.multiplyScalar(pullMagnitude * 0.018);
-        player.applyForce(swirlForce);
-      }
 
-      player.applyForce(pullForce);
-
-      // Camera shake proportional to proximity and black hole mass
-      if (dist < this.coreRadius * 4.5) {
-        const shake = Math.min(0.85, (1.0 - (dist / (this.coreRadius * 4.5))) * 0.20 * massScale);
-        player.addCameraShake(shake);
-      }
-
-      // Event Horizon crossing (Spaghettification) with strict cooldown
-      if (dist <= this.coreRadius * 1.15 && this.spaghettifyCooldown <= 0) {
-        this.spaghettifyCooldown = 4.0;
-        try {
-          this.options.onSpaghettify?.();
-        } catch (e) {
-          console.warn('Erro ao disparar onSpaghettify:', e);
-        }
-
-        // Safely fling the player into a high orbit far above the black hole
-        try {
-          const safeTargetY = Math.min(95, Math.max(50, this.position.y + this.influenceRadius + 15));
-          player.teleport(
-            this.position.x + (Math.random() - 0.5) * 8,
-            safeTargetY,
-            this.position.z + (Math.random() - 0.5) * 8
-          );
-          player.externalVelocity.set(0, 0.25, 0);
-          player.addCameraShake(0.5);
-        } catch (e) {
-          console.warn('Erro ao teleportar jogador no horizonte de eventos:', e);
-        }
+      // Safely fling the player into a high orbit far above the black hole
+      try {
+        const safeTargetY = Math.min(95, Math.max(50, this.position.y + this.influenceRadius + 15));
+        player.teleport(
+          this.position.x + (Math.random() - 0.5) * 8,
+          safeTargetY,
+          this.position.z + (Math.random() - 0.5) * 8
+        );
+        player.externalVelocity.set(0, 0.25, 0);
+        player.addCameraShake(0.5);
+      } catch (e) {
+        console.warn('Erro ao teleportar jogador no horizonte de eventos:', e);
       }
     }
   }
 
-  private applyEntitiesGravity(world: ProceduralWorld): void {
-    const em = world.getEntityManager();
-    const entities = em.getEntities();
-
-    for (const entity of entities) {
-      if (!entity || !entity.position) continue;
-
-      const toHole = new Vector3().subVectors(this.position, entity.position);
-      const dist = toHole.length();
-
-      if (!Number.isFinite(dist) || dist <= 0.001) continue;
-
-      if (dist <= this.influenceRadius) {
-        const massScale = Math.pow(Math.max(0.6, this.coreRadius / 3.0), 1.2);
-        const dir = toHole.divideScalar(dist);
-        const pull = (0.14 + (1.0 - dist / this.influenceRadius) * 0.6) * (0.08 * massScale);
-
-        entity.velocity.x += dir.x * pull;
-        entity.velocity.y += dir.y * pull;
-        entity.velocity.z += dir.z * pull;
-
-        // Consumed by event horizon
-        if (dist <= this.coreRadius * 1.2) {
-          try {
-            em.remove(entity);
-          } catch (e) {
-            console.warn('Erro ao consumir entidade no buraco negro:', e);
-          }
-        }
-      }
-    }
+  private pullEntity({ away, distance, proximity, push }: BodyInReach, entity: Entity, world: ProceduralWorld): void {
+    const massScale = Math.pow(Math.max(0.6, this.coreRadius / 3.0), 1.2);
+    push(away.multiplyScalar(-(0.14 + proximity * 0.6) * (0.08 * massScale)));
+    // Consumed by event horizon
+    if (distance <= this.coreRadius * 1.2) world.getEntityManager().remove(entity);
   }
 
   private devourBlock(world: ProceduralWorld): void {
