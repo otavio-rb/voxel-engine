@@ -310,12 +310,7 @@ export default class Player {
     this.mode = mode;
     this.body.velocity.set(0, 0, 0);
     this.sprinting = false;
-    if (mode === 'debug') {
-      this.body.isGrounded = false;
-      this.world.setDebugMode(true);
-    } else {
-      this.world.setDebugMode(false);
-    }
+    if (mode === 'debug') this.body.isGrounded = false;
   }
 
   public teleport(x: number, y: number, z: number, yaw?: number, pitch?: number): void {

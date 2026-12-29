@@ -15,7 +15,7 @@ import {
   Color
 } from 'three';
 import WorkerPool, { type WorkerPoolStats } from './WorkerPool';
-import { ShadowMap, SHADOW_LAYER, type ShadowMapOptions } from '../render/ShadowMap';
+import { ShadowMap, type ShadowMapOptions } from '../render/ShadowMap';
 import Sky from './Sky';
 import { createTerrainMaterials } from './terrainMaterials';
 import type { ChunkRenderer } from './ChunkRenderer';
@@ -316,9 +316,7 @@ export default class ProceduralWorld extends Group {
       voxelEdge: config.voxelEdge ?? 0.0,
       voxelEdgeFadeBlocks: config.voxelEdgeFadeBlocks ?? 20.0
     };
-    [this.opaqueMaterial, this.waterMaterial] = createTerrainMaterials({
-      ...look, chunkRiseAnimation: config.chunkRiseAnimation ?? true
-    });
+    [this.opaqueMaterial, this.waterMaterial] = createTerrainMaterials(look);
 
     const raymarch = config.chunkRenderer === 'raymarch';
     this.store = new ChunkStore(this.chunkSize, raymarch, config.shareUniformChunks ?? true);
@@ -364,6 +362,7 @@ export default class ProceduralWorld extends Group {
           voxelsPerBlock: this.voxelsPerBlock,
           greedyMeshing: config.greedyMeshing ?? true,
           lodRings: rings.slice(0, validRings),
+          riseAnimation: config.chunkRiseAnimation ?? true,
           opaque: this.opaqueMaterial,
           water: this.waterMaterial
         }
@@ -674,10 +673,6 @@ export default class ProceduralWorld extends Group {
         radiusBlocks: 96 * this.voxelsPerBlock,
         ...options
       });
-      // Os chunks ja carregados precisam entrar na layer que a camera de luz enxerga.
-      for (const chunk of this.store.loaded.values()) {
-        chunk.opaqueMesh?.layers.enable(SHADOW_LAYER);
-      }
     }
     if (options && this.shadowMap) {
       if (options.resolution !== undefined) this.shadowMap.setResolution(options.resolution);
@@ -713,7 +708,7 @@ export default class ProceduralWorld extends Group {
     if (!this.shadowEnabled || !this.shadowMap) return;
 
     this.getShadowLightDirection(this.shadowLightDir);
-    this.shadowMap.render(renderer, scene, this.camera, this.shadowLightDir, this.elapsedTime);
+    this.shadowMap.render(renderer, scene, this.camera, this.shadowLightDir);
 
     const map = this.shadowMap;
     // A sombra se apaga junto com a luz direta: sem sol a pino nao ha o que projetar, e
@@ -928,8 +923,8 @@ export default class ProceduralWorld extends Group {
     const meshes: Mesh[] = [];
     for (const chunk of this.store.loaded.values()) {
         // Only include visible meshes — occlusion-culled chunks must not be raycast-clickable
-        if (chunk.opaqueMesh && chunk.opaqueMesh.visible) meshes.push(chunk.opaqueMesh);
-        if (chunk.waterMesh  && chunk.waterMesh.visible)  meshes.push(chunk.waterMesh);
+        if (chunk.opaqueMesh?.layers.isEnabled(0)) meshes.push(chunk.opaqueMesh);
+        if (chunk.waterMesh?.layers.isEnabled(0))  meshes.push(chunk.waterMesh);
     }
     return meshes;
   }
@@ -1233,11 +1228,6 @@ export default class ProceduralWorld extends Group {
 
   public set raymarchDebugSteps(on: boolean) {
     if (this.raymarch) this.raymarch.debugSteps = on;
-  }
-
-  /** Called by Player when switching between debug/survival modes. */
-  public setDebugMode(debug: boolean): void {
-    this.meshes?.setDebugMode(debug);
   }
 
   /** Separa o tempo de GPU do raymarch do resto da cena. */

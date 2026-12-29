@@ -18,6 +18,10 @@ export interface LoadedChunk extends LightChunk {
   waterMesh: Mesh | null;
   hasAnimated?: boolean;
   animationStartTime?: number;
+  /** Malha: por onde se enxerga atraves do chunk (`sightThrough`); vem junto com a malha. */
+  sight?: Uint8Array;
+  /** Malha: a camera nao tem como enxergar este chunk. */
+  hidden?: boolean;
   readyNotified?: boolean;
   /** `data.blocks`/`borders` sao compartilhados; escrever exige materializar. */
   sharedBlocks?: boolean;

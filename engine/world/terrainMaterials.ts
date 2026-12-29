@@ -1,5 +1,29 @@
 import { Color, Matrix4, ShaderMaterial, Vector2, Vector3 } from 'three';
 
+/** Abre os vertices de `PackedGeometry`. */
+const PACKED_VERTEX_GLSL = /* glsl */ `
+  attribute vec4 tint;
+  attribute vec4 shade;
+  varying vec3 vNormal;
+  varying vec3 vColor;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying float vAo;
+  varying vec2 vLight;
+
+  void unpackVertex() {
+    // Na ordem de blockSides: -X, +X, -Y, +Y, -Z, +Z.
+    int code = int(shade.w * 255.0 + 0.5);
+    int face = code % 6;
+    float side = (face % 2 == 0) ? -1.0 : 1.0;
+    vNormal = face < 2 ? vec3(side, 0.0, 0.0) : face < 4 ? vec3(0.0, side, 0.0) : vec3(0.0, 0.0, side);
+    vColor = tint.rgb;
+    vAo = tint.a;
+    vLight = shade.xy;
+    vUv = vec2(shade.z, float(code / 6));
+    vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+  }`;
+
 /**
  * GLSL shared by the chunk materials.
  *
@@ -287,7 +311,6 @@ export interface TerrainMaterialOptions {
   voxelGrain: number;
   voxelEdge: number;
   voxelEdgeFadeBlocks: number;
-  chunkRiseAnimation: boolean;
 }
 
 /** Os dois materiais que toda malha de chunk usa: terreno opaco e agua (que tambem e a lava). */
@@ -317,40 +340,13 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
       uVoxelGrain:     { value: options.voxelGrain },
       uVoxelEdge:      { value: options.voxelEdge },
       uVoxelEdgeFade:  { value: options.voxelEdgeFadeBlocks * options.voxelsPerBlock },
-      uChunkRiseStrength: { value: options.chunkRiseAnimation ? 25.0 : 0.0 },
     },
     vertexShader: `
-      attribute float creationTime;
-      attribute float ao;
-      attribute vec2 light;
-      varying vec3 vNormal;
-      varying vec3 vColor;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying float vCreationTime;
-      varying float vAo;
-      varying vec2 vLight;
-      uniform float uTime;
-      uniform float uChunkRiseStrength;
+      ${PACKED_VERTEX_GLSL}
       void main() {
-        vNormal = normal;
-        vColor = color;
-        vUv = uv;
-        vCreationTime = creationTime;
-        vAo = ao;
-        vLight = light;
+        unpackVertex();
 
-        vec3 pos = position;
-
-        // Per-chunk rise animation from below (quadratic ease-out)
-        float age = uTime - creationTime;
-        float riseDuration = 1.0;
-        float riseOffset = clamp(1.0 - (age / riseDuration), 0.0, 1.0);
-        pos.y -= pow(riseOffset, 2.0) * uChunkRiseStrength;
-
-        vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
-
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
       }
     `,
     fragmentShader: `
@@ -454,7 +450,6 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         gl_FragColor = vec4(applyFog(lighting, vWorldPos), 1.0);
       }
     `,
-    vertexColors: true,
   });
 
   const water = new ShaderMaterial({
@@ -483,48 +478,23 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
       uVoxelEdge:      { value: options.voxelEdge },
       uVoxelEdgeFade:  { value: options.voxelEdgeFadeBlocks * options.voxelsPerBlock },
       uStormChoppiness: { value: 0.0 },
-      uChunkRiseStrength: { value: options.chunkRiseAnimation ? 25.0 : 0.0 },
     },
     vertexShader: `
-      attribute float creationTime;
-      attribute float ao;
-      attribute vec2 light;
-      varying vec3 vNormal;
-      varying vec3 vColor;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying float vAo;
-      varying vec2 vLight;
+      ${PACKED_VERTEX_GLSL}
       uniform float uTime;
       uniform float uStormChoppiness;
-      uniform float uChunkRiseStrength;
 
       void main() {
-        vNormal = normal;
-        vColor = color;
-        vUv = uv;
-        vAo = ao;
-        vLight = light;
-        
-        vec3 pos = position;
-
-        // Per-chunk rise animation from below (quadratic ease-out)
-        float age = uTime - creationTime;
-        float riseDuration = 1.0;
-        float riseOffset = clamp(1.0 - (age / riseDuration), 0.0, 1.0);
-        pos.y -= pow(riseOffset, 2.0) * uChunkRiseStrength;
-
-        vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
+        unpackVertex();
         
         // Use world coordinates so waves align across chunk borders (surfaceType 5 = lava)
-        bool isLava = (int(uv.y + 0.5) == 5);
+        bool isLava = (int(vUv.y + 0.5) == 5);
         float waveSpeed = isLava ? 0.8 : (1.6 + uStormChoppiness * 2.2);
         float waveAmp = isLava ? 0.03 : (0.045 + uStormChoppiness * 0.16);
         float wave = sin(uTime * waveSpeed + vWorldPos.x * 0.5) + cos(uTime * (waveSpeed * 0.75) + vWorldPos.z * 0.5);
-        pos.y += wave * waveAmp;
         vWorldPos.y += wave * waveAmp;
         
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
       }
     `,
     fragmentShader: `
@@ -616,7 +586,6 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         gl_FragColor = vec4(applyFog(col, vWorldPos), clamp(alpha, 0.0, 1.0));
       }
     `,
-    vertexColors: true,
     transparent: true,
     depthWrite: false,
   });

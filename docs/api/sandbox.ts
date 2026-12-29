@@ -20,6 +20,7 @@ import ChunkGeometry from '../../engine/chunk/ChunkGeometry';
 import Sky from '../../engine/world/Sky';
 import { LightEngine } from '../../engine/world/LightEngine';
 import { createTerrainMaterials } from '../../engine/world/terrainMaterials';
+import { terrainMesh } from '../../engine/world/terrainMesh';
 import { blockRegistry } from '../../engine/blocks/BlockRegistry';
 import { worldGeneratorRegistry } from '../../engine/world/WorldGeneratorRegistry';
 import type { ChunkContext } from '../../engine/world/WorldGenerator';
@@ -297,7 +298,6 @@ export interface VoxelSceneWorld {
   flushDirtyChunks(): void;
   /** O resto do que `Player` e `PlayerInteraction` pedem de um mundo. */
   readonly voxelsPerBlock: number;
-  setDebugMode(debug: boolean): void;
   setUnderwater(underwater: boolean): void;
   destroyBlock(point: THREE.Vector3, normal: THREE.Vector3): void;
   addBlock(point: THREE.Vector3, normal: THREE.Vector3, type: number): void;
@@ -333,7 +333,7 @@ export interface VoxelScene {
 function terrainRenderer(size: number, openSky: boolean) {
   const light = new LightEngine(size, false);
   const materials = createTerrainMaterials({
-    voxelsPerBlock: 1, voxelGrain: 0.06, voxelEdge: 0, voxelEdgeFadeBlocks: 40, chunkRiseAnimation: false
+    voxelsPerBlock: 1, voxelGrain: 0.06, voxelEdge: 0, voxelEdgeFadeBlocks: 40
   });
   // Os dois materiais dividem os mesmos uniforms, menos o que so a agua tem.
   const uniforms = Object.assign(materials[1].uniforms, materials[0].uniforms);
@@ -347,15 +347,11 @@ function terrainRenderer(size: number, openSky: boolean) {
 
   const build = (chunk: ChunkData): [THREE.Mesh, THREE.Mesh] => {
     light.refreshBlockTables();
-    const data = new ChunkGeometry(chunk.getData(), {}, light.computeLocal(chunk.blocks, openSky)).getData();
-    const mesh = (part: typeof data.opaque, material: THREE.Material) => {
-      const geometry = new THREE.BufferGeometry();
-      for (const [name, array, width] of [
-        ['position', part.positions, 3], ['normal', part.normals, 3], ['color', part.colors, 3], ['ao', part.ao, 1],
-        ['light', part.light, 2], ['uv', part.uvs, 2], ['creationTime', part.creationTime, 1]
-      ] as const) geometry.setAttribute(name, new THREE.BufferAttribute(array, width));
-      geometry.setIndex(new THREE.BufferAttribute(part.vertices, 1));
-      return new THREE.Mesh(geometry, material);
+    const data = new ChunkGeometry(chunk.getData(), {}, light.computeLocal(chunk.blocks, openSky)).getPacked();
+    const mesh = (part: typeof data.opaque, material: THREE.ShaderMaterial) => {
+      const out = part.indices.length ? terrainMesh(part, material) : new THREE.Mesh();
+      out.position.set(chunk.startX, chunk.startY, chunk.startZ);
+      return out;
     };
     return [mesh(data.opaque, materials[0]), mesh(data.water, materials[1])];
   };
@@ -474,7 +470,6 @@ export function createVoxelScene(stage: Stage, handle: RunHandle, options: Voxel
   const world: VoxelSceneWorld = {
     chunkSize: size,
     voxelsPerBlock: 1,
-    setDebugMode: () => {},
     setUnderwater: () => {},
     destroyBlock: (point, normal) => {
       const cell = cellAt(point, normal, -1);
