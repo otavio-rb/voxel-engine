@@ -1,0 +1,94 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { loadEngine, random } from './helpers.mjs';
+
+const STONE = 1, WATER = 2, V = 25, STEPS = 25;
+
+/** Um mundo de mentira, com a resposta aos pedidos atrasada como a da thread do mundo. */
+async function setup(t, solid, water, delay = 2) {
+  const [{ FluidVolume }, { blockRegistry }] = await loadEngine(t, '/engine/physics/FluidVolume.ts', '/engine/blocks/BlockRegistry.ts');
+  blockRegistry.register({ id: STONE, name: 'pedra', color: 1 });
+  blockRegistry.register({ id: WATER, name: 'agua', color: 1, solid: false, opaque: false, fluid: true, fluidConfig: { viscosity: 1 } });
+  const sim = new FluidVolume();
+  sim.enableMomentum(V, STEPS);
+  const load = (bx, by, bz, wake = false) => {
+    const ids = new Int16Array(512), levels = new Uint8Array(512);
+    for (let i = 0; i < 512; i++) {
+      const at = [bx * 8 + (i & 7), by * 8 + (i >> 6), bz * 8 + ((i >> 3) & 7)], wet = water(...at);
+      ids[i] = wet ? WATER : solid(...at) ? STONE : -1;
+      levels[i] = wet ? 255 : 0;
+    }
+    sim.load(bx, by, bz, ids, levels, wake);
+  };
+  const late = [];
+  let n = 0;
+  const step = () => {
+    while (late.length && late[0][0] <= n) { const [, ...at] = late.shift(); if (!sim.has(...at)) load(...at); }
+    sim.step();
+    const need = sim.takeRequests();
+    for (let i = 0; i < need.length; i += 3) late.push([n + delay, ...need.slice(i, i + 3)]);
+    sim.takeChanges();
+    n++;
+  };
+  const loadBox = (a, b, wake) => { for (let x = a[0]; x <= b[0]; x++) for (let y = a[1]; y <= b[1]; y++) for (let z = a[2]; z <= b[2]; z++) load(x, y, z, wake); };
+  return { sim, step, loadBox };
+}
+
+/** Tanque de 2 x 1 x 1 m aberto para um canal seco. */
+const channel = (x, y, z) => y < 0 || z < 0 || z > 24 || x < -50 || x > 120;
+const tank = (x, y, z) => !channel(x, y, z) && x < 0 && y < 25;
+
+test('um tanque aberto corre como agua: 4 m em menos de 2 s, sem perder volume', async (t) => {
+  const { sim, step, loadBox } = await setup(t, channel, tank);
+  loadBox([-7, 0, 0], [-1, 3, 3], true);
+  const before = sim.volume;
+  let reached = 0;
+  for (let n = 1; n <= 2 * STEPS && !reached; n++) {
+    step();
+    for (let z = 0; z < 25; z++) for (let y = 0; y < 3; y++) if (sim.levelAt(4 * V, y, z) > 0) reached = n / STEPS;
+  }
+  assert.ok(reached > 0.7 && reached < 2, `chegou em ${reached} s`);
+  assert.equal(sim.volume, before);
+});
+
+test('vasos comunicantes nivelam, e a agua dorme', async (t) => {
+  const inside = (x, y, z) => z >= 0 && z < 13 && y >= 0 && ((x >= 0 && x < 13) || (x >= 20 && x < 33) || (x >= 13 && x < 20 && y < 8));
+  const { sim, step, loadBox } = await setup(t, (...p) => !inside(...p), (x, y, z) => inside(x, y, z) && x < 13 && y < 50);
+  loadBox([0, 0, 0], [4, 7, 1], true);
+  const before = sim.volume;
+  for (let n = 0; n < 60 * STEPS && sim.activeCount > 0; n++) step();
+  assert.equal(sim.activeCount, 0, 'ainda se mexe depois de um minuto');
+  assert.equal(sim.volume, before);
+  const top = (x) => { let h = 0; for (let y = 0; y < 60; y++) if (sim.levelAt(x, y, 6) > 0) h = y + 1; return h; };
+  assert.ok(Math.abs(top(5) - top(26)) <= 2, `${top(5)} e ${top(26)}`);
+});
+
+test('parede de um voxel segura a agua, e nenhuma porcao entra em pedra', async (t) => {
+  const rnd = random(9), rocks = new Set(Array.from({ length: 300 }, () => `${1 + Math.floor(rnd() * 28)},${Math.floor(rnd() * 12)},${Math.floor(rnd() * 16)}`));
+  const solid = (x, y, z) => y < 0 || z < 0 || z > 15 || x < 0 || x === 31 || rocks.has(`${x},${y},${z}`);
+  const { sim, step, loadBox } = await setup(t, solid, (x, y, z) => !solid(x, y, z) && x < 10 && y < 30);
+  loadBox([0, 0, 0], [4, 4, 1], true);
+  const before = sim.volume;
+  for (let n = 0; n < 10 * STEPS; n++) {
+    step();
+    if (n % 10) continue;
+    for (let y = 0; y < 40; y++) for (let z = 0; z < 16; z++) {
+      assert.equal(sim.idAt(31, y, z), STONE);
+      if (y < 30) assert.ok(sim.levelAt(33, y, z) <= 0, 'atravessou a parede');
+    }
+  }
+  for (const r of rocks) assert.equal(sim.idAt(...r.split(',').map(Number)), STONE);
+  assert.equal(sim.volume, before);
+});
+
+test('um metro cubico cai com a gravidade certa', async (t) => {
+  const { sim, step, loadBox } = await setup(t, (x, y) => y < 0, (x, y, z) => x >= 0 && x < 16 && z >= 0 && z < 16 && y >= 80 && y < 96);
+  loadBox([0, 10, 0], [1, 11, 1], true);
+  let first = 0;
+  for (let n = 1; n < 60 && !first; n++) {
+    step();
+    for (let x = 0; x < 16 && !first; x++) for (let z = 0; z < 16; z++) if (sim.levelAt(x, 1, z) > 0) { first = n / STEPS; break; }
+  }
+  const right = Math.sqrt(2 * (79 / V) / 9.8);
+  assert.ok(Math.abs(first - right) < 0.15, `${first} s, devia ser ${right.toFixed(2)}`);
+});

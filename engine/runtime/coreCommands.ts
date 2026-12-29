@@ -454,9 +454,9 @@ export function registerCoreCommands(ctx: EngineContext): void {
         text: `💧 Fluidos acordados em raio de ${r}b! Células ativas: ${ctx.world.fluidCA.activeCount}`
       });
     } else if (ctx.world.fluidMode === 'volume') {
-      const { activeBricks, bricks, stepMs } = ctx.world.volumeFluids!.stats;
+      const { activeBricks, bricks, rushingCells, stepMs } = ctx.world.volumeFluids!.stats;
       ctx.emitToMain('chat:message', {
-        text: `💧 Fluidos: modo=volume | bricks em movimento=${activeBricks} de ${bricks} | passo=${stepMs.toFixed(1)} ms`
+        text: `💧 Fluidos: modo=volume | bricks em movimento=${activeBricks} de ${bricks} | voxels correndo=${rushingCells} | passo=${stepMs.toFixed(1)} ms`
       });
     } else {
       ctx.emitToMain('chat:message', {

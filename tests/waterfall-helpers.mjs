@@ -35,7 +35,9 @@ export async function waterfalls(t) {
 
   /** O automato sobre o mundo `w`. Os bricks que ele pede chegam no passo seguinte; `limit` barra os de longe. */
   const simulate = (w) => {
-    const sim = new FluidVolume(), held = new Set(), late = [], gate = { open: true }, stats = { sent: 0, steps: 0, ms: 0, worst: 0 };
+    const sim = new FluidVolume();
+    sim.enableMomentum(w.s);
+    const held = new Set(), late = [], gate = { open: true }, stats = { sent: 0, steps: 0, ms: 0, worst: 0 };
     const load = (bx, by, bz, wake) => {
       const key = `${bx},${by},${bz}`;
       if (held.has(key)) return;

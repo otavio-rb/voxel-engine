@@ -11,6 +11,8 @@ export type FluidRequest =
   | { type: 'pour'; at: Int32Array; on: boolean }
   | { type: 'clear'; epoch: number }
   | { type: 'run'; running: boolean }
+  /** Liga a agua com velocidade e pressao, com a gravidade nesta escala. */
+  | { type: 'momentum'; voxelsPerMetre: number }
   /** Simula um passo a cada `every` da cadencia normal: para quando ninguem esta olhando. */
   | { type: 'pace'; every: number }
   /** O mundo aplicou um passo: o proximo ja pode vir. `spare` devolve os vetores dele. */
@@ -30,6 +32,8 @@ export interface FluidStepMessage {
   impacts: number[];
   activeBricks: number;
   bricks: number;
+  /** Porcoes com velocidade propria. */
+  rushingCells: number;
   /** Duracao do passo, em ms. */
   stepMs: number;
 }
@@ -49,7 +53,7 @@ const DROP_EVERY = 4;
 /** Entrada do worker de fluido por volume. Ver `WorldConfig.fluidSimulation`. */
 export function runFluidWorker(options: FluidWorkerOptions = {}): void {
   options.setup?.();
-  const sim = new FluidVolume();
+  const sim = new FluidVolume(), stepsPerSecond = options.stepsPerSecond ?? 25;
   const post = (message: FluidStepMessage, transfer: ArrayBuffer[]) =>
     (self as unknown as { postMessage(m: unknown, t: ArrayBuffer[]): void }).postMessage(message, transfer);
 
@@ -96,6 +100,9 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
       case 'run':
         running = data.running;
         break;
+      case 'momentum':
+        sim.enableMomentum(data.voxelsPerMetre, stepsPerSecond);
+        break;
       case 'pace':
         every = Math.max(1, data.every);
         break;
@@ -109,7 +116,8 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
   setInterval(() => {
     if (!running || inFlight >= MAX_IN_FLIGHT) return;
     // Sem recuperar atraso: passo que nao coube nao volta depois em rajada.
-    if (sim.brickCount === 0 || ++beats % every !== 0) return;
+    // Agua correndo nao entra em camera lenta quando se olha para o outro lado.
+    if (sim.brickCount === 0 || (++beats % every !== 0 && sim.rushingBricks === 0)) return;
     const start = performance.now();
     sim.step();
     const stepMs = performance.now() - start;
@@ -126,10 +134,10 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
     post({
       epoch, seq, changes, need, dropped,
       reactions: sim.takeReactions(), impacts: sim.takeImpacts(),
-      activeBricks: sim.activeCount, bricks: sim.brickCount, stepMs
+      activeBricks: sim.activeCount, bricks: sim.brickCount, rushingCells: sim.rushingCells, stepMs
     }, [
       need.buffer as ArrayBuffer, dropped.buffer as ArrayBuffer,
       ...(changes ? [changes.at.buffer, changes.ids.buffer, changes.levels.buffer] as ArrayBuffer[] : [])
     ]);
-  }, 1000 / (options.stepsPerSecond ?? 25));
+  }, 1000 / stepsPerSecond);
 }

@@ -20,6 +20,9 @@ const MAX_PARTICLES = 24;
 /** Ate esta distancia do observador, em metros, as quedas soltam agua. Mais longe, dormem. */
 const POUR_RANGE = 24;
 
+/** Voxels por metro a partir dos quais a agua ganha velocidade e pressao. Num mundo de blocos ela segue so o automato. */
+const MOMENTUM_SCALE = 8;
+
 /** Celula do mundo num numero exato: 20 bits em x e z, 13 em y. */
 function cellKey(x: number, y: number, z: number): number {
   return ((x + 524288) * 1048576 + (z + 524288)) * 8192 + (y + 4096);
@@ -69,7 +72,7 @@ export class VolumeFluids {
 
   public particles: VoxelParticles | null = null;
   /** Do ultimo passo: bricks se mexendo, bricks na memoria do worker e duracao em ms. */
-  public readonly stats = { activeBricks: 0, bricks: 0, stepMs: 0 };
+  public readonly stats = { activeBricks: 0, bricks: 0, rushingCells: 0, stepMs: 0 };
 
   constructor(
     private readonly store: ChunkStore,
@@ -82,6 +85,7 @@ export class VolumeFluids {
     this.worker.onmessage = ({ data }: MessageEvent<FluidStepMessage>) => {
       if (data.epoch === this.epoch) this.inbox.push(data);
     };
+    if (voxelsPerBlock >= MOMENTUM_SCALE) this.post({ type: 'momentum', voxelsPerMetre: voxelsPerBlock });
     this.worker.onerror = (event) => console.error('[fluid] erro no worker:', event.message);
   }
 
@@ -389,6 +393,7 @@ export class VolumeFluids {
     this.emitSplashes(step.impacts);
     this.stats.activeBricks = step.activeBricks;
     this.stats.bricks = step.bricks;
+    this.stats.rushingCells = step.rushingCells;
     this.stats.stepMs = step.stepMs;
     if (changes) this.post({ type: 'ack', spare: changes }, [changes.at.buffer, changes.ids.buffer, changes.levels.buffer] as ArrayBuffer[]);
     else this.post({ type: 'ack' });
