@@ -11,7 +11,7 @@ The options go in the `player` field of `runEngineWorker`: dimensions, eye heigh
 
 `playerScale` changes the player's size, and `voxelsPerBlock` adjusts speeds to the world scale.
 
-For an application with no player, pass `player: false`. The world keeps loading around the camera, which becomes yours: move `ctx.camera` in the `render` event. In this mode, `ctx.player` and `ctx.interaction` are `null`.
+For an application with no player, pass `player: false`. The world keeps loading around the camera, which becomes yours: move `ctx.camera` in the `render` event. In this mode, `ctx.player` is `null`.
 
 ## Collision
 

@@ -11,7 +11,7 @@ As opções vão no campo `player` de `runEngineWorker`: dimensões, altura dos 
 
 `playerScale` muda o tamanho do jogador, e `voxelsPerBlock` ajusta as velocidades à escala do mundo.
 
-Para uma aplicação sem jogador, passe `player: false`. O mundo continua carregando em volta da câmera, que passa a ser sua: mova `ctx.camera` no evento `render`. Nesse modo, `ctx.player` e `ctx.interaction` são `null`.
+Para uma aplicação sem jogador, passe `player: false`. O mundo continua carregando em volta da câmera, que passa a ser sua: mova `ctx.camera` no evento `render`. Nesse modo, `ctx.player` é `null`.
 
 ## Colisão
 

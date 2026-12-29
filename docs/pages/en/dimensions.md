@@ -12,7 +12,6 @@ Register dimensions in the engine worker. The `generatorId` field points to a ge
 
 | Field | Description |
 | --- | --- |
-| `skyType` | `skybox`, `space`, `hell`, `void` or `subterranean` |
 | `daySkyColor`, `nightSkyColor`, `horizonColor` | Sky colours |
 | `ambientDayColor`, `ambientNightColor`, `ambientIntensity` | Ambient light |
 | `sunColor`, `sunHorizonColor`, `sunScale` | Overhead sun, horizon sun and size |

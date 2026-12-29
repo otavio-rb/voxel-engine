@@ -92,7 +92,6 @@ import { registerContent } from './content';
 runEngineWorker({
   setup: registerContent,
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-  hotbar: [1, 2, 3],
   spawnPoint: { x: 0, y: 60, z: 0 }
 });
 ```
@@ -163,7 +162,7 @@ docs/               manual and API reference, in Portuguese and English
 tests/              tests, run with node --test
 ```
 
-`engine/` never imports from `examples/`. The `npm run check` command verifies it.
+`engine/` never imports from `examples/` nor speaks of game rules: modes, the block bar and chat live in `examples/shared/` and in each example. The `npm run check` command verifies it.
 
 ## Manual
 

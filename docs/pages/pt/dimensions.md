@@ -12,7 +12,6 @@ Registre as dimensões no engine worker. O campo `generatorId` aponta para um ge
 
 | Campo | Descrição |
 | --- | --- |
-| `skyType` | `skybox`, `space`, `hell`, `void` ou `subterranean` |
 | `daySkyColor`, `nightSkyColor`, `horizonColor` | Cores do céu |
 | `ambientDayColor`, `ambientNightColor`, `ambientIntensity` | Luz ambiente |
 | `sunColor`, `sunHorizonColor`, `sunScale` | Sol a pino, sol no horizonte e tamanho |

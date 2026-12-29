@@ -10,6 +10,7 @@
  * chega por mensagem e é avaliado AQUI DENTRO, com o `EngineContext` real em mãos.
  */
 import { runEngineWorker, type EngineContext, type EnginePlugin } from '../../../engine/runtime/EngineRuntime';
+import { BlockInteractionPlugin } from '../../../examples/shared/blockInteraction';
 import { registerDocsContent } from '../content';
 import { DOCS_BLOCKS } from '../content';
 
@@ -77,7 +78,17 @@ self.onmessage = (e: MessageEvent) => {
   runEngineWorker({
     setup: registerDocsContent,
     createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-    plugins: [docsBridge],
+    plugins: [
+      new BlockInteractionPlugin(payload.hotbar ?? [
+        DOCS_BLOCKS.grass,
+        DOCS_BLOCKS.stone,
+        DOCS_BLOCKS.sand,
+        DOCS_BLOCKS.glass,
+        DOCS_BLOCKS.glowstone,
+        DOCS_BLOCKS.water
+      ]),
+      docsBridge
+    ],
     world: {
       chunkSize: 32,
       renderDistance: 6,
@@ -86,14 +97,6 @@ self.onmessage = (e: MessageEvent) => {
       ...(payload.world ?? {})
     } as never,
     spawnPoint: payload.spawnPoint ?? { x: 0, y: 48, z: 0 },
-    hotbar: payload.hotbar ?? [
-      DOCS_BLOCKS.grass,
-      DOCS_BLOCKS.stone,
-      DOCS_BLOCKS.sand,
-      DOCS_BLOCKS.glass,
-      DOCS_BLOCKS.glowstone,
-      DOCS_BLOCKS.water
-    ],
     targetTps: payload.targetTps ?? 60,
     playerScale: payload.playerScale ?? 1
   });

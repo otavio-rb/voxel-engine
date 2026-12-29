@@ -30,10 +30,7 @@ Data is copied on the way. Large files, such as an `ArrayBuffer`, can be sent to
 | --- | --- | --- |
 | `stats` | `EngineStats` | On every drawn frame, after the start |
 | `lock_change` | `isLocked`, `wasLocked` | The pointer was locked or released |
-| `block:break` | `position`, `normal`, `blockType` | The player broke a block |
-| `block:place` | `position`, `normal`, `blockType` | The player placed a block |
-| `selection_change` | `type`, `slot` | The selected block changed |
-| `chat:message` | `text` | A command replied |
+| `command:output` | `text` | A command replied |
 | `keydown` | key | A key was pressed on the page |
 
 Any name emitted by a plugin with `ctx.emitToMain` arrives the same way.
@@ -61,7 +58,6 @@ Any name emitted by a plugin with `ctx.emitToMain` arrives the same way.
 | `setFlightMode(true)` | Switch between flying and walking |
 | `toggleShaders(true)` | Turn the effects on and off |
 | `regenerateWorld('moon')` | Switch worlds |
-| `setHotbar([1, 2])`, `selectBlock(1)`, `selectSlot(0)` | Block bar |
 
 ## Orbit camera
 

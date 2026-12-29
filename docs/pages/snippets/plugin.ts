@@ -7,7 +7,7 @@ export const clockPlugin: EnginePlugin = {
     ctx.on<FixedUpdateEvent>('fixedUpdate', ({ deltaMs }) => { elapsed += deltaMs; });
 
     ctx.commands.register('/clock', () => {
-      ctx.emitToMain('chat:message', { text: `${(elapsed / 1000).toFixed(1)} s` });
+      ctx.emitToMain('command:output', { text: `${(elapsed / 1000).toFixed(1)} s` });
     }, { description: 'Shows the simulated time.' });
   }
 };

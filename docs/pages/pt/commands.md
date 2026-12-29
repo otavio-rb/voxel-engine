@@ -1,4 +1,4 @@
-Comandos são texto. Execute da página com `engine.sendCommand('/time', ['noon'])`, ou ligue-os a um chat seu. As respostas chegam no evento `chat:message`.
+Comandos são texto. Execute da página com `engine.sendCommand('/time', ['noon'])`, ou ligue-os a um chat seu. As respostas chegam no evento `command:output`.
 
 ## Mundo e jogador
 
@@ -7,7 +7,6 @@ Comandos são texto. Execute da página com `engine.sendCommand('/time', ['noon'
 | `/help` | Lista os comandos |
 | `/time <hora>` | `day`, `noon`, `sunset`, `night`, `midnight`, ou um ângulo em radianos |
 | `/fly`, `/walk` | Voar sem colisão, ou andar |
-| `/gamemode <modo>` | `survival` anda, `creative` voa |
 | `/tp <x> <y> <z>` | Teleporta |
 | `/spawn` | Volta ao ponto inicial |
 | `/regen [tipo]` | Refaz o mundo, ou carrega outro |

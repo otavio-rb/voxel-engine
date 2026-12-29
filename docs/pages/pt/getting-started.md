@@ -59,10 +59,8 @@ O gerador se chama `default` porque é o nome que a dimensão padrão procura. P
 | Espaço | Pular, ou subir em voo |
 | Shift | Agachar, ou descer em voo |
 | Ctrl, ou W duas vezes | Correr |
-| Botão esquerdo e direito | Quebrar e colocar bloco |
-| 1 a 9 e roda do mouse | Escolher o bloco da `hotbar` |
 
-A engine não traz interface. Menu, chat e inventário são da sua aplicação, e há uma versão pronta em `examples/game/ui/`.
+A engine entrega o clique, a roda e as teclas, mas não decide o que fazem: ver [Cliques](runtime#cliques). Menu, chat, inventário e barra de blocos são da sua aplicação, e há uma versão pronta em `examples/game/ui/` e `examples/shared/`.
 
 ## Próximo passo
 

@@ -211,7 +211,7 @@
 <p><code>setBlockFast</code> não acorda os fluidos em volta. Se o lote abrir passagem para água, chame <code>ctx.world.fluidCA.wakeRadius(x, y, z, raio)</code>, ou use <code>editSphere</code>.</p>
 <h2 id="edicoes-e-descarregamento">Edições e descarregamento</h2>
 <p>As edições vivem na memória do chunk. <strong>Quando ele é descarregado, elas se perdem</strong>, e o gerador recria o original na volta. A engine não tem salvamento. Para manter as edições:</p>
-<ol><li>Guarde cada mudança em um mapa por chunk. <code>block:break</code>, <code>block:place</code> e o retorno de <code>editSphere</code> dão o que é preciso.</li><li>No evento <code>chunk:ready</code>, reaplique as daquele chunk com <code>setBlockFast</code>.</li><li>Grave o mapa no IndexedDB ou em um servidor.</li></ol>
+<ol><li>Guarde cada mudança em um mapa por chunk: a posição que você editou, ou o retorno de <code>editSphere</code>.</li><li>No evento <code>chunk:ready</code>, reaplique as daquele chunk com <code>setBlockFast</code>.</li><li>Grave o mapa no IndexedDB ou em um servidor.</li></ol>
 <p>O código de <a href="/docs/async-loading/#dados-ao-vivo">dados ao vivo</a> já faz os dois primeiros passos.</p>
 <h2 id="eventos-do-mundo">Eventos do mundo</h2>
 <p><code>ctx.world.events</code> emite <code>chunk:ready</code> uma vez a cada carregamento de chunk, com <code>key</code>, <code>data</code> e <code>chunkSize</code>.</p></article>
@@ -246,7 +246,7 @@
 <p><code>setBlockFast</code> does not wake the fluids around it. If the batch opens a path for water, call <code>ctx.world.fluidCA.wakeRadius(x, y, z, radius)</code>, or use <code>editSphere</code>.</p>
 <h2 id="en-edits-and-unloading">Edits and unloading</h2>
 <p>Edits live in the chunk's memory. <strong>When it is unloaded, they are lost</strong>, and the generator recreates the original on return. The engine has no save system. To keep edits:</p>
-<ol><li>Store each change in a map per chunk. <code>block:break</code>, <code>block:place</code> and the return value of <code>editSphere</code> give you what you need.</li><li>On the <code>chunk:ready</code> event, apply that chunk's changes again with <code>setBlockFast</code>.</li><li>Save the map to IndexedDB or to a server.</li></ol>
+<ol><li>Store each change in a map per chunk: the position you edited, or the return value of <code>editSphere</code>.</li><li>On the <code>chunk:ready</code> event, apply that chunk's changes again with <code>setBlockFast</code>.</li><li>Save the map to IndexedDB or to a server.</li></ol>
 <p>The <a href="/docs/async-loading/#en-live-data">live data</a> code already does the first two steps.</p>
 <h2 id="en-world-events">World events</h2>
 <p><code>ctx.world.events</code> emits <code>chunk:ready</code> once per chunk load, with <code>key</code>, <code>data</code> and <code>chunkSize</code>.</p></article>

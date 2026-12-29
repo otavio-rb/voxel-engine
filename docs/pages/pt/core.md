@@ -30,10 +30,7 @@ Os dados são copiados na passagem. Arquivos grandes, como um `ArrayBuffer`, tam
 | --- | --- | --- |
 | `stats` | `EngineStats` | A cada quadro desenhado, depois do início |
 | `lock_change` | `isLocked`, `wasLocked` | O ponteiro foi preso ou solto |
-| `block:break` | `position`, `normal`, `blockType` | O jogador quebrou um bloco |
-| `block:place` | `position`, `normal`, `blockType` | O jogador colocou um bloco |
-| `selection_change` | `type`, `slot` | Mudou o bloco selecionado |
-| `chat:message` | `text` | Um comando respondeu |
+| `command:output` | `text` | Um comando respondeu |
 | `keydown` | tecla | Tecla apertada na página |
 
 Qualquer nome emitido por um plugin com `ctx.emitToMain` chega do mesmo jeito.
@@ -61,7 +58,6 @@ Qualquer nome emitido por um plugin com `ctx.emitToMain` chega do mesmo jeito.
 | `setFlightMode(true)` | Alternar entre voar e andar |
 | `toggleShaders(true)` | Ligar e desligar os efeitos |
 | `regenerateWorld('moon')` | Trocar de mundo |
-| `setHotbar([1, 2])`, `selectBlock(1)`, `selectSlot(0)` | Barra de blocos |
 
 ## Câmera orbital
 

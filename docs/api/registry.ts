@@ -83,9 +83,6 @@ export const GROUPS: ApiGroup[] = [
           { kind: 'method', signature: 'sendMouseMove(mx, my)', desc: 'Injeta input (controles mobile, UI, testes).' },
           { kind: 'method', signature: 'sendMouseDown(button)', desc: 'Injeta input (controles mobile, UI, testes).' },
           { kind: 'method', signature: 'sendMouseUp(button)', desc: 'Injeta input (controles mobile, UI, testes).' },
-          { kind: 'method', signature: 'selectBlock(type)', desc: 'Hotbar do jogador, no worker.' },
-          { kind: 'method', signature: 'selectSlot(index)', desc: 'Hotbar do jogador, no worker.' },
-          { kind: 'method', signature: 'setHotbar(types)', desc: 'Hotbar do jogador, no worker.' },
           { kind: 'method', signature: 'sendCommand(command, args?)', desc: 'Executa no worker um comando registrado, como <code>/time</code>.' },
           { kind: 'method', signature: 'send(name, data?)', desc: 'Envia uma mensagem aos plugins, que a recebem com <code>ctx.onMessage(name, handler)</code>. <code>sendMessage</code> faz o mesmo.' },
           { kind: 'method', signature: 'setFlightMode(enabled: boolean)', desc: 'Atalhos para os comandos equivalentes.' },
@@ -93,11 +90,8 @@ export const GROUPS: ApiGroup[] = [
           { kind: 'method', signature: 'teleport(x, y, z)', desc: 'Atalhos para os comandos equivalentes.' },
           { kind: 'method', signature: 'regenerateWorld(type)', desc: 'Atalhos para os comandos equivalentes.' },
           { kind: 'event', signature: '\'stats\'', desc: 'A cada quadro desenhado: <code>fps</code>, <code>frameTimeMs</code>, <code>renderTimeMs</code>, <code>triangles</code>, <code>calls</code>, <code>loadedChunks</code>, <code>workers</code>, <code>gpuMemoryMB</code>, <code>voxelRamMB</code>, <code>dimension</code>, <code>isUnderwater</code>. Os números de memória são recalculados uma vez por segundo.' },
-          { kind: 'event', signature: '\'block:break\'', desc: 'O jogador quebrou ou colocou um bloco: <code>{ position, normal, blockType }</code>.' },
-          { kind: 'event', signature: '\'block:place\'', desc: 'O jogador quebrou ou colocou um bloco: <code>{ position, normal, blockType }</code>.' },
           { kind: 'event', signature: '\'lock_change\'', desc: 'O ponteiro foi preso ou solto: <code>{ isLocked, wasLocked }</code>.' },
-          { kind: 'event', signature: '\'selection_change\'', desc: 'Outro bloco na mão: <code>{ type, slot }</code>.' },
-          { kind: 'event', signature: '\'chat:message\'', desc: 'Texto que um comando ou plugin quer mostrar: <code>{ text }</code>.' },
+          { kind: 'event', signature: '\'command:output\'', desc: 'A resposta de um comando: <code>{ text }</code>. Mostre onde quiser.' },
           { kind: 'event', signature: '\'player:mode\'', desc: 'Um comando trocou o modo do jogador: <code>{ mode }</code>.' },
           { kind: 'event', signature: '\'engine:profile\'', desc: 'Tempo por fase do quadro, medido pelo <code>FrameProfiler</code>.' },
           { kind: 'event', signature: '\'keydown\' | \'keyup\'', desc: 'Teclas com o ponteiro preso, com o <code>KeyboardEvent</code> original.' },
@@ -117,7 +111,8 @@ const demo = engineSandbox({
 
 const engine = demo.engine;
 
-// Eventos que nasceram no worker e o VoxelEngine re-emite aqui na main thread:
+// Quebrar e colocar vêm de um plugin dos exemplos (examples/shared/blockInteraction.ts),
+// que esta página instala. Os eventos dele nascem no worker e chegam aqui na main thread:
 engine.on('block:break', (e) => print('block:break ->', e.blockType, 'em', e.position.x + ',' + e.position.y + ',' + e.position.z));
 engine.on('block:place', (e) => print('block:place ->', e.blockType));
 
@@ -276,7 +271,7 @@ print('verde nasce a cada emit; dourado só nos pares (o listener filtra).');`
         entry: "import { runEngineWorker } from '@voxel/engine/worker';",
         file: 'engine/runtime/EngineRuntime.ts',
         summary:
-          'Entrypoint do worker da engine. Espera o <code>init</code> da main thread, monta renderer, cena, câmera, mundo, player e interação, roda o <code>GameLoop</code> e chama o <code>setup</code> de cada plugin uma vez, com tudo pronto.',
+          'Entrypoint do worker da engine. Espera o <code>init</code> da main thread, monta renderer, cena, câmera, mundo e player, roda o <code>GameLoop</code> e chama o <code>setup</code> de cada plugin uma vez, com tudo pronto.',
         summaryPlain: 'O entrypoint do engine worker: monta mundo, player, render e plugins.',
         members: [
           { kind: 'property', signature: 'createChunkWorker: () =&gt; Worker', desc: 'Obrigatório. Fábrica do chunk worker; a entry dele chama <code>runChunkWorker</code>.' },
@@ -286,9 +281,8 @@ print('verde nasce a cada emit; dourado só nos pares (o listener filtra).');`
           { kind: 'property', signature: "world?: Partial&lt;Omit&lt;ProceduralWorldOptions, 'camera' | 'createChunkWorker' | 'createFluidWorker'&gt;&gt;", desc: '<code>chunkSize</code>, <code>renderDistance</code>, <code>voxelsPerBlock</code>, <code>lodRings</code>, <code>greedyMeshing</code>, <code>voxelGrain</code>, <code>voxelEdge</code>, <code>chunkRenderer</code>…' },
           { kind: 'property', signature: 'dynamicResolution?: boolean | DynamicResolutionOptions', desc: 'Baixa a resolução interna quando a GPU passa do tempo alvo. Desligada por padrão.' },
           { kind: 'property', signature: 'initialPlayerMode?: PlayerMode', desc: '<code>"debug"</code> (padrão) voa e atravessa blocos; <code>"normal"</code> anda e colide.' },
-          { kind: 'property', signature: 'player?: Partial&lt;PlayerOptions&gt; | false', desc: 'Física, tamanho e velocidade do jogador. <code>false</code> cria o mundo sem jogador nem hotbar.' },
-          { kind: 'property', signature: 'hotbar?: number[]', desc: 'Blocos nas teclas numéricas e onde o jogador nasce.' },
-          { kind: 'property', signature: 'spawnPoint?: BlockPosition', desc: 'Blocos nas teclas numéricas e onde o jogador nasce.' },
+          { kind: 'property', signature: 'player?: Partial&lt;PlayerOptions&gt; | false', desc: 'Física, tamanho e velocidade do jogador. <code>false</code> cria o mundo sem jogador.' },
+          { kind: 'property', signature: 'spawnPoint?: BlockPosition', desc: 'Onde o jogador nasce.' },
           { kind: 'property', signature: 'targetTps?: number', desc: 'Taxa do tick fixo e escala relativa do jogador (0.35 ≈ miniatura, para micro-voxel).' },
           { kind: 'property', signature: 'maxFps?: number | null', desc: 'Máximo de quadros por segundo; <code>null</code> (padrão) não limita. O real é a taxa da tela dividida por um inteiro: 90 vira 90 a 180 Hz, 72 a 144 Hz e 60 a 120 Hz.' },
           { kind: 'property', signature: 'playerScale?: number', desc: 'Taxa do tick fixo e escala relativa do jogador (0.35 ≈ miniatura, para micro-voxel).' }
@@ -330,7 +324,7 @@ print('mundo subindo com a configuração acima; clique para entrar nele.');`
         entry: "import type { EngineContext, EnginePlugin } from '@voxel/engine/worker';",
         file: 'engine/runtime/EngineRuntime.ts',
         summary:
-          'Tudo que um plugin alcança dentro do worker — mundo, player, interação, partículas, shaders, comandos — e os hooks do ciclo de vida, que chegam por <code>ctx.on(...)</code>.',
+          'Tudo que um plugin alcança dentro do worker — mundo, player, partículas, shaders, comandos — e os hooks do ciclo de vida, que chegam por <code>ctx.on(...)</code>.',
         summaryPlain: 'O que um plugin alcança dentro do worker, e os hooks do ciclo de vida.',
         members: [
           { kind: 'property', signature: 'renderer: WebGLRenderer', desc: 'Os objetos Three.js do worker.' },
@@ -338,7 +332,6 @@ print('mundo subindo com a configuração acima; clique para entrar nele.');`
           { kind: 'property', signature: 'camera: PerspectiveCamera', desc: 'Os objetos Three.js do worker.' },
           { kind: 'property', signature: 'world: ProceduralWorld', desc: 'Streaming de chunks, movimento, quebra e colocação.' },
           { kind: 'property', signature: 'player: Player | null', desc: '<code>null</code> quando o worker foi iniciado com <code>player: false</code>.' },
-          { kind: 'property', signature: 'interaction: PlayerInteraction | null', desc: '<code>null</code> quando o worker foi iniciado com <code>player: false</code>.' },
           { kind: 'property', signature: 'particles: VoxelParticles', desc: 'Pool compartilhado: a engine simula, o plugin decide o que emitir.' },
           { kind: 'property', signature: 'postProcessor', desc: 'A pilha de tela cheia e o grading.' },
           { kind: 'property', signature: 'shaders', desc: 'A pilha de tela cheia e o grading.' },
@@ -360,8 +353,10 @@ print('mundo subindo com a configuração acima; clique para entrar nele.');`
           { kind: 'event', signature: '\'shaders\' | \'shaders:quality\'', desc: 'Os efeitos foram ligados, desligados ou trocaram de preset.' },
           { kind: 'event', signature: "'keydown'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
           { kind: 'event', signature: "'keyup'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
-          { kind: 'event', signature: "'block:break'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
-          { kind: 'event', signature: "'block:place'", desc: '<code>fixedUpdate</code> traz <code>{ deltaMs, dtScale }</code>; <code>render</code> traz <code>{ alpha, frameDeltaMs }</code>. O que mexer na câmera em <code>predraw</code> precisa desfazer em <code>postdraw</code>.' },
+          { kind: 'event', signature: "'mousedown' | 'mouseup'", desc: 'Botão do mouse (0, 1 ou 2), com o ponteiro preso. A engine só entrega: quem decide o que o clique faz é o plugin.' },
+          { kind: 'event', signature: "'wheel'", desc: 'Roda do mouse: <code>1</code> para baixo, <code>-1</code> para cima.' },
+          { kind: 'event', signature: "'lock'", desc: '<code>true</code> quando o ponteiro é preso, <code>false</code> quando é solto.' },
+          { kind: 'method', signature: 'setFlight(enabled)', desc: 'Voo livre sem colisão, ou andar com gravidade. Avisa a página por <code>player:mode</code>.' },
           { kind: 'property', signature: 'spawnPoint', desc: 'Spawn adiado até o terreno em volta chegar dos workers.' },
           { kind: 'method', signature: 'teleportToSpawn()', desc: 'Spawn adiado até o terreno em volta chegar dos workers.' },
           { kind: 'method', signature: 'settleSpawn()', desc: 'Spawn adiado até o terreno em volta chegar dos workers.' }
@@ -419,7 +414,7 @@ print('/boom executado — o plugin abriu uma cratera no mundo real.');`
         entry: "import { CommandRegistry } from '@voxel/engine/worker';",
         file: 'engine/runtime/CommandRegistry.ts',
         summary:
-          'Comandos de barra do worker. Nomes normalizados (caixa e <code>/</code> não importam) e aliases por handler. O runtime já registra os nativos: <code>/start</code>, <code>/time</code>, <code>/creative</code>, <code>/survival</code>, <code>/shaders</code>, <code>/tonemap</code>, <code>/shadows</code>, <code>/ssao</code>, <code>/bloom</code>, <code>/godrays</code>, <code>/exposure</code>, <code>/grain</code>, <code>/vignette</code>, <code>/wireframe</code>, <code>/brickmap</code>, <code>/tp</code>, <code>/spawn</code>, <code>/regen</code>, <code>/set</code> e <code>/fluid</code>.',
+          'Comandos de barra do worker. Nomes normalizados (caixa e <code>/</code> não importam) e aliases por handler. O runtime já registra os nativos: <code>/start</code>, <code>/time</code>, <code>/fly</code>, <code>/walk</code>, <code>/shaders</code>, <code>/tonemap</code>, <code>/shadows</code>, <code>/ssao</code>, <code>/bloom</code>, <code>/godrays</code>, <code>/exposure</code>, <code>/grain</code>, <code>/vignette</code>, <code>/wireframe</code>, <code>/brickmap</code>, <code>/tp</code>, <code>/spawn</code>, <code>/regen</code>, <code>/set</code> e <code>/fluid</code>.',
         summaryPlain: 'Os comandos de barra do worker, com aliases e normalização de nome.',
         members: [
           { kind: 'method', signature: 'register(names: string | string[], handler, meta?): void', desc: '<code>CommandHandler = (args: string[], ctx: EngineContext) =&gt; void</code>. <code>meta</code> traz <code>usage</code>, <code>description</code> e <code>hidden</code>, usados pelo <code>/help</code>. Registrar um nome que já existe substitui o comando.' },
@@ -1397,7 +1392,7 @@ demo.onFrame(() => {
           'Uma dimensão junta gerador, física e atmosfera num objeto só. Trocar de dimensão troca o gerador do mundo e o céu. A gravidade fica à disposição do jogo, que a aplica no jogador.',
         summaryPlain: 'Gerador, física e atmosfera num objeto só; trocar troca os três.',
         members: [
-          { kind: 'property', signature: 'DimensionDefinition { id, name, generatorId, accentColor, physics, atmosphere }', desc: '<code>generatorId</code> aponta para um <code>WorldGenerator</code> registrado.' },
+          { kind: 'property', signature: 'DimensionDefinition { id, name, generatorId, physics, atmosphere }', desc: '<code>generatorId</code> aponta para um <code>WorldGenerator</code> registrado.' },
           { kind: 'property', signature: 'DimensionPhysics { gravity, … }', desc: 'A engine guarda os valores, e o jogo decide como usar. Para mudar a queda do jogador, chame <code>player.setGravity(…)</code> ao trocar de dimensão.' },
           { kind: 'property', signature: 'DimensionAtmosphere { daySkyColor, nightSkyColor, horizonColor, ambient*, hasDayNightCycle, hasClouds, hasSun, hasMoon }', desc: 'Consumida pelo <code>Sky</code> e pelos materiais do mundo.' },
           { kind: 'method', signature: 'register(dim)', desc: 'Singleton por thread; a primeira registrada é a inicial.' },
@@ -1415,7 +1410,6 @@ dimensionRegistry.register({
   id: 'docs-neon',
   name: 'Neon',
   generatorId: 'docs-plano',
-  accentColor: 0x22d3ee,
   physics: { ...DEFAULT_DIMENSION.physics, gravity: DEFAULT_DIMENSION.physics.gravity * 0.4 },
   atmosphere: {
     ...DEFAULT_DIMENSION.atmosphere,
@@ -1981,77 +1975,6 @@ print('WALK_SPEED', MOVEMENT.WALK_SPEED, '· JUMP_VELOCITY', MOVEMENT.JUMP_VELOC
 const micro = scaleMovement(8, 0.35);
 print('a mesma tabela para um mundo de 1/8 de bloco com jogador miniatura:');
 print('  WALK_SPEED', micro.WALK_SPEED.toFixed(4), '· JUMP_VELOCITY', micro.JUMP_VELOCITY.toFixed(4), '· GRAVITY', micro.GRAVITY.toFixed(4));`
-        }
-      },
-      {
-        id: 'player-interaction',
-        name: 'PlayerInteraction',
-        kind: 'class',
-        entry: "import { PlayerInteraction } from '@voxel/engine/worker';",
-        file: 'engine/player/PlayerInteraction.ts',
-        summary:
-          'A ponte entre a mira e o mundo: raycast por quadro, destaque do bloco alvo, quebra e colocação com auto-repeat, e a hotbar. Dispara <code>onBlockDestroyed</code>/<code>onBlockPlaced</code>, que o runtime converte nos eventos <code>block:break</code> e <code>block:place</code>.',
-        summaryPlain: 'Mira, destaque, quebra, colocação e hotbar.',
-        members: [
-          { kind: 'constructor', signature: 'new PlayerInteraction(camera, world, onBlockDestroyed?, onBlockPlaced?, onSelectionChange?)', desc: 'Os callbacks viram os eventos do <code>EngineContext</code>.' },
-          { kind: 'method', signature: 'setHotbar(types)', desc: 'Hotbar nas teclas numéricas e na roda do mouse.' },
-          { kind: 'method', signature: 'selectSlot(i)', desc: 'Hotbar nas teclas numéricas e na roda do mouse.' },
-          { kind: 'method', signature: 'getSelectedBlockType()', desc: 'Hotbar nas teclas numéricas e na roda do mouse.' },
-          { kind: 'method', signature: 'setSelectedBlockType(t)', desc: 'Hotbar nas teclas numéricas e na roda do mouse.' },
-          { kind: 'method', signature: 'onMouseDown(button)', desc: 'Botão 0 quebra, 2 coloca, com auto-repeat enquanto segurado.' },
-          { kind: 'property', signature: 'onMouseUp', desc: 'Botão 0 quebra, 2 coloca, com auto-repeat enquanto segurado.' },
-          { kind: 'method', signature: 'onWheel(dir)', desc: 'Botão 0 quebra, 2 coloca, com auto-repeat enquanto segurado.' },
-          { kind: 'method', signature: 'onKeyDown(key)', desc: 'Botão 0 quebra, 2 coloca, com auto-repeat enquanto segurado.' },
-          { kind: 'method', signature: 'setLock(locked)', desc: 'Botão 0 quebra, 2 coloca, com auto-repeat enquanto segurado.' },
-          { kind: 'method', signature: 'update(deltaMs)', desc: 'Faz o raycast, atualiza o destaque e aplica a ação pendente.' },
-          { kind: 'method', signature: 'triggerClick(button)', desc: 'Ação única — usada pelos controles de toque.' }
-        ],
-        example: {
-          title: 'Quebre e coloque blocos — com eco no console',
-          note: 'Clique para travar o ponteiro. <b>Esquerdo</b> quebra, <b>direito</b> coloca, <b>1-5</b> troca o bloco. Cada ação emite partículas e aparece no console.',
-          code: `const demo = worldSandbox({
-  controls: 'player',
-  world: { renderDistance: 5 },
-  spawn: [0, 48, 0],
-  hotbar: [BLOCKS.grass, BLOCKS.stone, BLOCKS.glass, BLOCKS.glowstone, BLOCKS.water],
-  shadows: true, shaders: 'medium'
-});
-
-await demo.ready();
-
-const inter = demo.interaction;
-
-inter.onBlockDestroyed = (pos, normal, tipo) => {
-  const bloco = blockRegistry.get(tipo);
-  print('quebrou', (bloco ? bloco.name : tipo), 'em', pos.x + ',' + pos.y + ',' + pos.z);
-  for (let i = 0; i < 18; i++) {
-    demo.particles.emit({
-      position: { x: pos.x + 0.5, y: pos.y + 0.5, z: pos.z + 0.5 },
-      velocity: { x: (Math.random() - 0.5) * 0.22, y: 0.2, z: (Math.random() - 0.5) * 0.22 },
-      color: blockRegistry.getColor(tipo),
-      size: 0.12, lifetime: 28
-    });
-  }
-};
-
-inter.onBlockPlaced = (pos, normal, tipo) => {
-  const bloco = blockRegistry.get(tipo);
-  print('colocou', (bloco ? bloco.name : tipo), 'em', pos.x + ',' + pos.y + ',' + pos.z);
-};
-
-inter.onSelectionChange = (tipo, slot) => {
-  const bloco = blockRegistry.get(tipo);
-  print('hotbar: slot', slot, '->', bloco ? bloco.name : tipo);
-};
-
-demo.onFrame(() => {
-  const tipo = inter.getSelectedBlockType();
-  const bloco = blockRegistry.get(tipo);
-  demo.hud(
-    'clique para travar · esquerdo quebra · direito coloca · 1-5 troca\\n' +
-    'bloco selecionado: ' + (bloco ? bloco.name : tipo) + ' (id ' + tipo + ') · partículas vivas: ' + demo.particles.count
-  );
-});`
         }
       },
       {

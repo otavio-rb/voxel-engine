@@ -22,7 +22,7 @@ import { blockRegistry } from '../../engine/blocks/BlockRegistry';
 import { worldGeneratorRegistry } from '../../engine/world/WorldGeneratorRegistry';
 import type { ChunkContext } from '../../engine/world/WorldGenerator';
 import Player from '../../engine/player/Player';
-import PlayerInteraction from '../../engine/player/PlayerInteraction';
+import PlayerInteraction from '../../examples/shared/PlayerInteraction';
 import { GameLoop } from '../../engine/core/GameLoop';
 import { VoxelParticles } from '../../engine/effects/VoxelParticles';
 import { PostProcessor } from '../../engine/render/PostProcessor';

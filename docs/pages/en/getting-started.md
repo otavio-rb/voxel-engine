@@ -59,10 +59,8 @@ The generator is called `default` because that is the name the default dimension
 | Space | Jump, or go up while flying |
 | Shift | Sneak, or go down while flying |
 | Ctrl, or W twice | Sprint |
-| Left and right button | Break and place a block |
-| 1 to 9 and mouse wheel | Pick a block from the `hotbar` |
 
-The engine ships no interface. Menus, chat and inventory belong to your application, and a ready-made version lives in `examples/game/ui/`.
+The engine delivers clicks, the wheel and keys, but does not decide what they do: see [Clicks](runtime#clicks). Menus, chat, inventory and the block bar belong to your application, and a ready-made version lives in `examples/game/ui/` and `examples/shared/`.
 
 ## Next step
 

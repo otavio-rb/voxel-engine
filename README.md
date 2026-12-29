@@ -92,7 +92,6 @@ import { registerContent } from './content';
 runEngineWorker({
   setup: registerContent,
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-  hotbar: [1, 2, 3],
   spawnPoint: { x: 0, y: 60, z: 0 }
 });
 ```
@@ -163,7 +162,7 @@ docs/               manual e referência de API, em português e inglês
 tests/              testes, com node --test
 ```
 
-`engine/` nunca importa de `examples/`. O comando `npm run check` confere isso.
+`engine/` nunca importa de `examples/` nem fala de regra de jogo: modos, barra de blocos e chat ficam em `examples/shared/` e em cada exemplo. O comando `npm run check` confere isso.
 
 ## Manual
 

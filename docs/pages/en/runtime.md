@@ -10,7 +10,6 @@
 | `plugins` | none | List of plugins |
 | `world` | see [world options](chunk-worker) | Scale, range, generator and renderer |
 | `spawnPoint` | `0, 40, 0` | Where the player appears. The engine looks for the nearest dry ground |
-| `hotbar` | none | Blocks on keys 1 to 9 |
 | `targetTps` | 60 | Fixed simulation steps per second |
 | `maxFps` | no limit | Maximum frames per second: the screen refresh divided by an integer that keeps it under the limit. Changes in game through `ctx.maxFps` |
 | `initialPlayerMode` | `'debug'` | `'debug'` flies without collision and `'normal'` walks |
@@ -31,13 +30,12 @@ The context it receives gives access to everything:
 | `ctx.world` | The world: [reading and editing](editing), dimension, time of day |
 | `ctx.scene`, `ctx.camera`, `ctx.renderer` | The Three.js objects. Add your own meshes to the scene |
 | `ctx.player` | The player, or `null` |
-| `ctx.interaction` | Targeting and blocks, or `null` |
 | `ctx.commands` | [Command](commands) registry |
 | `ctx.particles` | Voxel particles, with collision |
 | `ctx.shaders`, `ctx.postProcessor` | [Image effects](rendering) |
 | `ctx.voxelsPerBlock` | World scale |
 
-The methods `teleportToSpawn`, `executeCommand`, `setShadersEnabled` and `setShaderQuality` complete the context.
+The methods `teleportToSpawn`, `setFlight`, `executeCommand`, `setShadersEnabled` and `setShaderQuality` complete the context.
 
 ## Context events
 
@@ -49,7 +47,9 @@ The methods `teleportToSpawn`, `executeCommand`, `setShadersEnabled` and `setSha
 | `predraw`, `postdraw` | none | Right before and right after drawing |
 | `shaders`, `shaders:quality` | state | The effects changed |
 | `keydown`, `keyup` | key | Keyboard |
-| `block:break`, `block:place` | `position`, `normal`, `blockType` | The player edited the world |
+| `mousedown`, `mouseup` | button | Click, while the pointer is locked |
+| `wheel` | `1` or `-1` | Mouse wheel |
+| `lock` | `true` or `false` | The pointer was locked or released |
 
 Camera changes made in `predraw` must be undone in `postdraw`.
 
@@ -59,6 +59,10 @@ The simulation advances in steps of constant size, separate from the frame rate.
 
 To animate in `render` something that moves in `fixedUpdate`, interpolate with `alpha`.
 
-## Intercepting clicks
+## Clicks
 
-`ctx.interaction.clickHandler` receives the button before the engine does. Return `true` to say the click was handled, and no block is broken or placed. The [lidar](practical#drone-lidar) example uses this to measure distances.
+The engine breaks and places nothing on its own: it delivers the click, and a plugin decides.
+
+@code clicks.plugin.ts
+
+The games in the repository use a complete version, with an outline, repeat while held and a block bar, in `examples/shared/blockInteraction.ts`. The [lidar](practical#drone-lidar) example uses the same event to measure distances.

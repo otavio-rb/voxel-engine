@@ -33,7 +33,7 @@ All voxel reads and writes happen in the engine worker, through `ctx.world`.
 
 Edits live in the chunk's memory. **When it is unloaded, they are lost**, and the generator recreates the original on return. The engine has no save system. To keep edits:
 
-1. Store each change in a map per chunk. `block:break`, `block:place` and the return value of `editSphere` give you what you need.
+1. Store each change in a map per chunk: the position you edited, or the return value of `editSphere`.
 2. On the `chunk:ready` event, apply that chunk's changes again with `setBlockFast`.
 3. Save the map to IndexedDB or to a server.
 

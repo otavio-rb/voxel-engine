@@ -1,4 +1,4 @@
-Commands are text. Run them from the page with `engine.sendCommand('/time', ['noon'])`, or connect them to a chat of your own. Replies arrive in the `chat:message` event, in Portuguese.
+Commands are text. Run them from the page with `engine.sendCommand('/time', ['noon'])`, or connect them to a chat of your own. Replies arrive in the `command:output` event, in Portuguese.
 
 ## World and player
 
@@ -7,7 +7,6 @@ Commands are text. Run them from the page with `engine.sendCommand('/time', ['no
 | `/help` | Lists the commands |
 | `/time <hour>` | `day`, `noon`, `sunset`, `night`, `midnight`, or an angle in radians |
 | `/fly`, `/walk` | Fly without collision, or walk |
-| `/gamemode <mode>` | `survival` walks, `creative` flies |
 | `/tp <x> <y> <z>` | Teleports |
 | `/spawn` | Returns to the starting point |
 | `/regen [type]` | Rebuilds the world, or loads another |
