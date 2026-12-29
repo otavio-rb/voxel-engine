@@ -47,6 +47,8 @@ export interface FluidWorkerOptions {
 
 /** Passos entregues e ainda nao aplicados pelo mundo. Com mais, um quadro lento vira fila. */
 const MAX_IN_FLIGHT = 2;
+/** Passos atrasados que a agua que corre recupera de uma vez. */
+const MAX_SPAN = 3;
 /** De quantos em quantos passos procurar bricks que dormem. */
 const DROP_EVERY = 4;
 
@@ -65,6 +67,9 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
   let lastSeq = 0;
   let every = 1;
   let beats = 0;
+  /** Passos que o relogio ja pediu e ainda nao foram dados, e quando foi conferido. */
+  let owed = 0;
+  let last = 0;
   const spares: FluidBricks[] = [];
 
   self.onmessage = ({ data }: MessageEvent<FluidRequest>) => {
@@ -119,7 +124,12 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
     // Agua correndo nao entra em camera lenta quando se olha para o outro lado.
     if (sim.brickCount === 0 || (++beats % every !== 0 && sim.rushingBricks === 0)) return;
     const start = performance.now();
-    sim.step();
+    // A agua que corre recupera o atraso num passo maior, e nao em mais passos: menos quadros, na velocidade certa.
+    owed = sim.rushingBricks > 0 ? owed + Math.min(MAX_SPAN, (start - last) * stepsPerSecond / 1000) : 1;
+    last = start;
+    const span = Math.min(MAX_SPAN, Math.max(1, Math.floor(owed + 0.25)));
+    owed = Math.min(1, Math.max(-0.5, owed - span));
+    sim.step(span);
     const stepMs = performance.now() - start;
 
     const spare = spares.pop() ?? null;

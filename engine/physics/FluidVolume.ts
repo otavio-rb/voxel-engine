@@ -1,4 +1,4 @@
-import { AIR, blockRegistry, type FluidCurrent } from '../blocks/BlockRegistry';
+import { AIR, SWAY_GRASS, SWAY_PLANT, blockRegistry, type FluidCurrent } from '../blocks/BlockRegistry';
 import { FluidMomentum, type MomentumBrick } from './FluidMomentum';
 
 /** Lado do brick de fluido, em celulas. O mesmo do brickmap, para um brick mudado ser um envio. */
@@ -96,6 +96,8 @@ function isDry(brick: Brick): boolean {
   return true;
 }
 
+/** Voxels de planta que caem, no maximo, quando a agua leva um. */
+const MAX_UPROOTED = 64;
 const cellIndex = (x: number, y: number, z: number) => (((y << 3) | z) << 3) | x;
 
 /**
@@ -339,6 +341,8 @@ export class FluidVolume {
         this.sweep(from as Brick, i, into as Brick);
         return true;
       },
+      uprooted: (b, i) => this.uproot(b as Brick, i),
+      plant: (id) => this.plant(id),
       calmed: (b) => this.wake(b as Brick),
       started: (b) => {
         this.wake(b as Brick);
@@ -394,6 +398,44 @@ export class FluidVolume {
     }
   }
 
+  /** Capim ou planta. Copa de arvore nao conta. */
+  private plant(id: number): boolean {
+    if (id < 0) return false;
+    const sway = blockRegistry.getSway(id);
+    return sway === SWAY_GRASS || sway === SWAY_PLANT;
+  }
+
+  /** A agua tomou o lugar de uma planta: cai o que ficou sem base em cima, com a folha que se inclina e as petalas. */
+  private uproot(brick: Brick, i: number): void {
+    const { atBrick, atIndex } = this, lost = [brick.bx * 8 + (i & 7), brick.by * 8 + (i >> 6), brick.bz * 8 + ((i >> 3) & 7)];
+    const [x0, y0, z0] = [brick.bx * 8, brick.by * 8, brick.bz * 8];
+    for (let n = 0; n < lost.length && lost.length < 3 * MAX_UPROOTED; n += 3) {
+      for (let dy = 0; dy <= 1; dy++) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+        const x = lost[n] + dx, y = lost[n + 1] + dy, z = lost[n + 2] + dz;
+        // So o brick e os vizinhos dele: mais longe a planta nao chega.
+        const lx = x - x0, ly = y - y0, lz = z - z0;
+        if (lx < -8 || lx > 15 || ly < -8 || ly > 15 || lz < -8 || lz > 15) continue;
+        if (!brick.near[((ly >> 3) + 1) * 9 + ((lz >> 3) + 1) * 3 + (lx >> 3) + 1]) continue;
+        this.locate(brick, lx, ly, lz);
+        const b = this.atBrick, j = this.atIndex;
+        if (!this.plant(b.ids[j])) continue;
+        // Com chao ou outra planta embaixo, ela tem a propria base.
+        if (ly > -8 && brick.near[(((ly - 1) >> 3) + 1) * 9 + ((lz >> 3) + 1) * 3 + (lx >> 3) + 1]) {
+          this.locate(brick, lx, ly - 1, lz);
+          const under = this.atBrick.ids[this.atIndex];
+          if (under >= 0 && (this.barrier[under] === 1 || this.plant(under))) continue;
+        }
+        b.ids[j] = AIR;
+        b.levels[j] = 0;
+        this.carried(b, j);
+        lost.push(x, y, z);
+      }
+    }
+    this.stepChanged = true;
+    this.atBrick = atBrick;
+    this.atIndex = atIndex;
+  }
+
   private kindAt(brick: Brick, i: number): number {
     const id = brick.ids[i];
     return id < 0 ? PLAIN : this.kinds[id];
@@ -409,8 +451,8 @@ export class FluidVolume {
     this.active.add(brick);
   }
 
-  /** Um passo fixo. */
-  public step(): void {
+  /** Um passo fixo. `span`: por quantos ele vale para a agua que corre, quando houve atraso. O automato anda um so. */
+  public step(span = 1): void {
     this.tick++;
     this.pouring = 0;
     for (const brick of this.active) if (!brick.resting) this.pouring += brick.springs.length;
@@ -422,7 +464,7 @@ export class FluidVolume {
       brick.check = true;
       this.wake(brick);
     }
-    this.momentum?.step();
+    this.momentum?.step(span);
     const order = [...this.active].sort((a, b) => a.by - b.by || a.key - b.key);
     if (this.tick & 1) this.reverseLayers(order);
     for (const brick of order) {
@@ -666,6 +708,7 @@ export class FluidVolume {
       brick.springs.push(i);
       brick.resting = false;
     }
+    const uproots = this.momentum !== null && id >= 0 && this.plant(brick.ids[i]);
     if (this.momentum) this.rewritten(brick, i, id);
     if (matters && after !== PLAIN && after !== DROP) brick.steady = true;
     brick.ids[i] = id;
@@ -673,6 +716,7 @@ export class FluidVolume {
     this.changed.add(brick);
     this.stepChanged = true;
     this.touch(brick, i & 7, i >> 6, (i >> 3) & 7, matters);
+    if (uproots) this.uproot(brick, i);
   }
 
   // --- Agua corrente ---------------------------------------------------------

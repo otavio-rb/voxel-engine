@@ -8,10 +8,14 @@ const SWEEPS = 16;
 const RELAX = 1.6;
 /** Quanto da velocidade antiga cada porcao guarda. O resto vem da grade, e e o que amortece. */
 const KEEP = 0.97;
-/** Atrito com o chao, por passo. */
+/** Atrito com o chao, por passo, e o da lamina de um voxel que ja anda devagar: a frente da onda nao freia. */
 const FLOOR = 0.95;
+const FILM = 0.85;
+const FILM_SPEED = 1;
 /** Voxels por passo. Perto de um brick, o vizinho nao chegaria a tempo. */
 const MAX_SPEED = 7;
+/** Voxels que uma porcao anda de uma vez, quando um passo vale por varios. */
+const MAX_REACH = 14;
 /** Acima disto, em voxels por passo, o brick chama a agua dos vizinhos. */
 const PULL = 0.4;
 /** Degraus que uma porcao desce de lado num passo, e a velocidade com que sai, em voxels por passo. */
@@ -86,6 +90,9 @@ export interface MomentumHost {
   missing(brick: MomentumBrick, dx: number, dy: number, dz: number): void;
   /** A corrente em regime constante levou esta porcao embora? */
   drains(from: MomentumBrick, i: number, into: MomentumBrick, j: number): boolean;
+  plant(id: number): boolean;
+  /** A agua tomou o lugar de uma planta. */
+  uprooted(brick: MomentumBrick, i: number): void;
   calmed(brick: MomentumBrick): void;
   started(brick: MomentumBrick): void;
 }
@@ -120,6 +127,8 @@ export class FluidMomentum {
   /** Onde cada porcao da corrente que se empurra quer chegar, por profundidade. */
   private readonly reach = Array.from({ length: MAX_CHAIN + 1 }, () => new Float64Array(3));
   private tick = 0;
+  /** Passos normais que o de agora vale. */
+  private span = 1;
 
   private slots: MomentumBrick[] = [];
   /** Estados devolvidos, para reusar. */
@@ -197,9 +206,11 @@ export class FluidMomentum {
     for (const n of NEAR) { const other = brick.near[13 + n]; if (other) other.faces = null; }
   }
 
-  public step(): void {
+  /** `span`: por quantos passos este vale. Quem se atrasou anda mais de uma vez, em vez de ficar em camera lenta. */
+  public step(span = 1): void {
     if (this.rushing.size === 0) { this.cellCount = 0; return; }
     this.tick++;
+    this.span = span;
     this.layout();
     this.toGrid();
     this.solve();
@@ -307,6 +318,7 @@ export class FluidMomentum {
 
   private toGrid(): void {
     const { fluid, u, weight, next, mass, slack, gravity } = this;
+    const fall = gravity * this.span;
     let cells = 0, wet = 0;
     for (const brick of this.rushing) {
       const rush = brick.rush!, { vel, off } = rush, { ids, levels } = brick, o = brick.slot * COARSE;
@@ -322,7 +334,7 @@ export class FluidMomentum {
           continue;
         }
         rush.list[rush.cells++] = i;
-        vel[i * 3 + 1] -= gravity;
+        vel[i * 3 + 1] -= fall;
         mass[o + CELL[i]] += level / FULL;
       }
       const { list, cells: count } = rush;
@@ -362,7 +374,7 @@ export class FluidMomentum {
     for (let e = 0; e < wetCount; e++) {
       const c = wet[e], x = nx[c], y = ny[c], z = nz[c], start = p[c];
       open[c] = ax[c] + ax[x] + ay[c] + ay[y] + az[c] + az[z];
-      slack[c] = Math.max(0, slack[c] - mass[c]);
+      slack[c] = Math.max(0, slack[c] - mass[c]) / this.span;
       if (start === 0) continue;
       if (ax[c]) ux[c] -= start; if (ax[x]) ux[x] += start;
       if (ay[c]) uy[c] -= start; if (ay[y]) uy[y] += start;
@@ -383,26 +395,32 @@ export class FluidMomentum {
   }
 
   private fromGrid(): void {
-    const { u, old, next } = this;
+    const { u, old, next, span } = this;
+    const keep = KEEP ** span, floor = FLOOR ** span, film = FILM ** span, top = Math.min(MAX_SPEED, MAX_REACH / span);
     for (const brick of this.rushing) {
       const rush = brick.rush!, { vel, off, pressure } = rush, { ids } = brick, o = brick.slot * COARSE;
       let total = 0, down = 0;
       for (let c = 0; c < COARSE; c++) pressure[c] = this.p[o + c] * 0.95;
-      const { list, cells } = rush, below = brick.near[4];
+      const { list, cells } = rush, below = brick.near[4], above = brick.near[22];
       for (let a = 0; a < 3; a++) {
         const ua = u[a], wa = old[a], na = next[a], half = HALF[a];
         for (let e = 0; e < cells; e++) {
           const i = list[e], k = i * 3 + a, c = o + CELL[i], n = na[c], f = (half[i] + off[k]) * 0.5;
           const now = (1 - f) * ua[c] + f * ua[n], was = (1 - f) * wa[c] + f * wa[n];
-          let v = KEEP * (vel[k] + now - was) + (1 - KEEP) * now;
-          v = v > MAX_SPEED ? MAX_SPEED : v < -MAX_SPEED ? -MAX_SPEED : v;
+          let v = keep * (vel[k] + now - was) + (1 - keep) * now;
+          v = v > top ? top : v < -top ? -top : v;
           vel[k] = v;
           total += v < 0 ? -v : v;
         }
       }
       for (let e = 0; e < cells; e++) {
         const i = list[e], under = i >= 64 ? ids[i - 64] : below ? below.ids[i + 448] : AIR;
-        if (this.blocked(under)) { vel[i * 3] *= FLOOR; vel[i * 3 + 2] *= FLOOR; }
+        if (this.blocked(under)) {
+          const over = i < 448 ? brick.levels[i + 64] : above ? above.levels[i - 448] : 0, vx = vel[i * 3], vz = vel[i * 3 + 2];
+          const drag = over > 0 || vx * vx + vz * vz > FILM_SPEED * FILM_SPEED ? floor : film;
+          vel[i * 3] *= drag;
+          vel[i * 3 + 2] *= drag;
+        }
         down -= vel[i * 3 + 1];
       }
       rush.speed = rush.cells > 0 ? total / rush.cells : 0;
@@ -418,18 +436,18 @@ export class FluidMomentum {
    * andou neste passo, ela anda primeiro: uma coluna inteira desce junta, sem abrir falhas.
    */
   private advance(brick: MomentumBrick, i: number, depth: number): void {
-    const { tick, fluid } = this;
+    const { tick, fluid, span } = this;
     let b = brick, rush = brick.rush!;
     rush.stamp[i] = tick;
     let k = i * 3;
-    const px = this.reach[depth], x0 = rush.off[k] + rush.vel[k], y0 = rush.off[k + 1] + rush.vel[k + 1], z0 = rush.off[k + 2] + rush.vel[k + 2];
+    const px = this.reach[depth], x0 = rush.off[k] + rush.vel[k] * span, y0 = rush.off[k + 1] + rush.vel[k + 1] * span, z0 = rush.off[k + 2] + rush.vel[k + 2] * span;
     if (x0 >= 0 && x0 < 1 && y0 >= 0 && y0 < 1 && z0 >= 0 && z0 < 1) {
       rush.off[k] = x0; rush.off[k + 1] = y0; rush.off[k + 2] = z0;
       return;
     }
     px[0] = x0; px[1] = y0; px[2] = z0;
     let stuck = 0, slips = 0, fall = false;
-    for (let guard = 0; guard < 24; guard++) {
+    for (let guard = 0; guard < 48; guard++) {
       let axis = -1, most = 0;
       for (let a = 0; a < 3; a++) {
         if (stuck & (1 << a)) continue;
@@ -465,6 +483,7 @@ export class FluidMomentum {
         rush.moves++;
         this.host.moved(b, i);
         this.host.moved(to, j);
+        if (id >= 0 && this.host.plant(id)) this.host.uprooted(to, j);
         b = to; rush = tr; i = j; k = q;
         px[axis] -= side;
         if (fall) { fall = false; px[1] = -0.5; stuck &= ~2; }

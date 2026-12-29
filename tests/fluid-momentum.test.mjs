@@ -2,29 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadEngine, random } from './helpers.mjs';
 
-const STONE = 1, WATER = 2, V = 25, STEPS = 25;
+const STONE = 1, WATER = 2, STEM = 3, V = 25, STEPS = 25;
 
 /** Um mundo de mentira, com a resposta aos pedidos atrasada como a da thread do mundo. */
 async function setup(t, solid, water, delay = 2) {
   const [{ FluidVolume }, { blockRegistry }] = await loadEngine(t, '/engine/physics/FluidVolume.ts', '/engine/blocks/BlockRegistry.ts');
   blockRegistry.register({ id: STONE, name: 'pedra', color: 1 });
   blockRegistry.register({ id: WATER, name: 'agua', color: 1, solid: false, opaque: false, fluid: true, fluidConfig: { viscosity: 1 } });
+  blockRegistry.register({ id: STEM, name: 'haste', color: 1, solid: false, opaque: false, sway: 'plant' });
   const sim = new FluidVolume();
   sim.enableMomentum(V, STEPS);
   const load = (bx, by, bz, wake = false) => {
     const ids = new Int16Array(512), levels = new Uint8Array(512);
     for (let i = 0; i < 512; i++) {
       const at = [bx * 8 + (i & 7), by * 8 + (i >> 6), bz * 8 + ((i >> 3) & 7)], wet = water(...at);
-      ids[i] = wet ? WATER : solid(...at) ? STONE : -1;
+      const hard = solid(...at);
+      ids[i] = wet ? WATER : typeof hard === 'number' ? hard : hard ? STONE : -1;
       levels[i] = wet ? 255 : 0;
     }
     sim.load(bx, by, bz, ids, levels, wake);
   };
   const late = [];
   let n = 0;
-  const step = () => {
+  const step = (span = 1) => {
     while (late.length && late[0][0] <= n) { const [, ...at] = late.shift(); if (!sim.has(...at)) load(...at); }
-    sim.step();
+    sim.step(span);
     const need = sim.takeRequests();
     for (let i = 0; i < need.length; i += 3) late.push([n + delay, ...need.slice(i, i + 3)]);
     sim.takeChanges();
@@ -107,4 +109,31 @@ test('agua demais de uma vez nao fica em pe nem pendurada', async (t) => {
   }
   assert.ok(hanging < 50, `${hanging} voxels no ar`);
   assert.equal(sim.volume, before);
+});
+
+test('atrasada, a agua anda mais por passo: nem camera lenta, nem volume perdido', async (t) => {
+  const reached = [];
+  for (const span of [1, 2, 3]) {
+    const { sim, step, loadBox } = await setup(t, channel, tank);
+    loadBox([-7, 0, 0], [-1, 3, 3], true);
+    const before = sim.volume;
+    let at = 0;
+    for (let n = span; n <= 3 * STEPS && !at; n += span) {
+      step(span);
+      for (let z = 0; z < 25; z++) for (let y = 0; y < 3; y++) if (sim.levelAt(4 * V, y, z) > 0) at = n / STEPS;
+    }
+    reached.push(at);
+    assert.equal(sim.volume, before);
+  }
+  assert.ok(reached.every((s) => s > 0 && Math.abs(s - reached[0]) < 0.6), `chegou em ${reached} s`);
+});
+
+test('a agua que leva o pe de uma planta leva o resto dela', async (t) => {
+  const flower = (x, y, z) => (x === 20 && z === 12 && y >= 0 && y < 9) || (y === 8 && Math.abs(x - 20) + Math.abs(z - 12) === 1);
+  const { sim, step, loadBox } = await setup(t, (...p) => channel(...p) || (flower(...p) && STEM), tank);
+  loadBox([-7, 0, 0], [-1, 3, 3], true);
+  for (let n = 0; n < 2 * STEPS; n++) step();
+  let left = 0;
+  for (let x = 18; x < 23; x++) for (let z = 10; z < 15; z++) for (let y = 0; y < 10; y++) if (sim.idAt(x, y, z) === STEM) left++;
+  assert.equal(left, 0);
 });
