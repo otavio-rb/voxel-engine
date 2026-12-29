@@ -6,6 +6,7 @@ import { VoxelParticles } from '../effects/VoxelParticles';
 import { EventEmitter } from '../core/EventEmitter';
 import { SoundStage } from '../audio/SoundStage';
 import { BlockPosition } from '../types';
+import type { DimensionDefinition } from '../dimension/Dimension';
 import { CommandRegistry } from './CommandRegistry';
 import { registerCoreCommands } from './coreCommands';
 import { DynamicResolution, type DynamicResolutionOptions } from '../render/DynamicResolution';
@@ -168,6 +169,13 @@ export class EngineContext extends EventEmitter {
     const mode: PlayerMode = enabled ? 'debug' : 'normal';
     this.player.setMode(mode);
     this.emitToMain('player:mode', { mode });
+  }
+
+  /** Troca de dimensao e leva o jogador: gerador, atmosfera, gravidade e posicao, em voxels. */
+  public switchDimension(dimension: DimensionDefinition, position: Vector3): void {
+    this.world.switchDimension(dimension, position);
+    this.player?.setGravity(dimension.physics.gravity);
+    this.player?.teleport(position.x, position.y, position.z);
   }
 
   public executeCommand(command: string, args: string[] = []): boolean {

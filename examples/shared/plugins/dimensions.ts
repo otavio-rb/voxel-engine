@@ -19,7 +19,7 @@ export const dimensionsPlugin: EnginePlugin = {
     const { camera, world, player, commands } = ctx;
     if (!player) return;
 
-    const dimensionManager = new DimensionManager();
+    const dimensionManager = new DimensionManager(ctx, player);
     const warp = new PortalWarp();
     ctx.postProcessor.add(warp);
 
@@ -53,7 +53,7 @@ export const dimensionsPlugin: EnginePlugin = {
 
     let tick = 0;
     ctx.on<FixedUpdateEvent>('fixedUpdate', ({ deltaMs }) => {
-      dimensionManager.update(deltaMs / 1000, world, player);
+      dimensionManager.update(deltaMs / 1000);
       if (++tick % 6 === 0) {
         for (const rift of dimensionManager.rifts) applyShaderQuality(rift, ctx.shadersEnabled);
       }
@@ -76,7 +76,7 @@ export const dimensionsPlugin: EnginePlugin = {
       }
 
       ctx.started = true;
-      dimensionManager.travelTo(sub, world, player, {
+      dimensionManager.travelTo(sub, {
         createReturnPortal: true,
         useCoordinateScaling: true
       });
@@ -89,7 +89,7 @@ export const dimensionsPlugin: EnginePlugin = {
       const spawnPos = camera.position.clone().add(dir.multiplyScalar(3.8));
       spawnPos.y = Math.max(player.camera.position.y - 0.2, 5);
 
-      dimensionManager.spawnDimensionalRift(world, spawnPos, targetDim);
+      dimensionManager.spawnDimensionalRift(spawnPos, targetDim);
     });
 
     // Substitui o /regen da engine: tipos que são dimensões viajam até elas.
@@ -97,7 +97,7 @@ export const dimensionsPlugin: EnginePlugin = {
       ctx.started = true;
       const worldType = args[0]?.toLowerCase();
       if (worldType && gameDimensions.has(worldType)) {
-        dimensionManager.travelTo(worldType, world, player, { createReturnPortal: false });
+        dimensionManager.travelTo(worldType, { createReturnPortal: false });
       } else {
         world.reset(worldType ? { worldType } : undefined);
         ctx.teleportToSpawn();

@@ -1,6 +1,5 @@
 import { Vector3, Color } from 'three';
-import { ProceduralWorld } from '@voxel/engine/worker';
-import { Player } from '@voxel/engine/worker';
+import type { EngineContext, Player } from '@voxel/engine/worker';
 import { gameDimensions, type DimensionTravelOptions, type GameDimension } from '../gameDimensions';
 import { DimensionalRift } from '../effects/DimensionalRift';
 
@@ -31,7 +30,7 @@ export class DimensionManager {
   public onWarpEffect?: (dim: GameDimension, isEntering: boolean) => void;
   public onAbsorptionProgress?: (progress: number, targetDimId: string, colorHex: number) => void;
 
-  constructor() {
+  constructor(private readonly ctx: EngineContext, private readonly player: Player) {
     this.savedPositions.set('overworld', new Vector3(0, 42, 0));
   }
 
@@ -52,7 +51,6 @@ export class DimensionManager {
    * Rasga uma Fenda Dimensional flutuante no espaço (sem blocos, apenas a fenda cósmica)
    */
   public spawnDimensionalRift(
-    world: ProceduralWorld,
     pos: Vector3,
     targetDimId: string = 'nether'
   ): DimensionalRift {
@@ -65,7 +63,7 @@ export class DimensionManager {
       accentColor
     });
 
-    world.add(rift);
+    this.ctx.world.add(rift);
     this.activeRifts.add(rift);
 
     if (!this.riftsByDimension.has(this.currentDimensionId)) {
@@ -81,28 +79,13 @@ export class DimensionManager {
   }
 
   /**
-   * Mantido para compatibilidade com o comando de portal
-   */
-  public buildPortalFrame(
-    world: ProceduralWorld,
-    basePos: Vector3,
-    _axis: 'x' | 'z' = 'x',
-    targetDimId: string = 'nether'
-  ): void {
-    // Agora gera uma fenda dimensional pura sem blocos
-    const riftPos = new Vector3(basePos.x, basePos.y + 1.8, basePos.z);
-    this.spawnDimensionalRift(world, riftPos, targetDimId);
-  }
-
-  /**
    * Realiza a travessia dimensional
    */
   public async travelTo(
     targetDimId: string,
-    world: ProceduralWorld,
-    player: Player,
     options: DimensionTravelOptions = {}
   ): Promise<boolean> {
+    const { player, ctx: { world } } = this;
     const targetDim = gameDimensions.get(targetDimId);
     if (!targetDim) {
       this.onChatMessage?.(`❌ Dimensão "${targetDimId}" não encontrada no registro da engine.`);
@@ -146,13 +129,9 @@ export class DimensionManager {
 
     // 4. Executa transição no mundo
     this.onWarpEffect?.(targetDim, true);
-    world.switchDimension(targetDim, dest);
+    this.ctx.switchDimension(targetDim, dest);
 
-    // 5. Atualiza física e teletransporta o jogador com câmera limpa
-    player.setGravity(targetDim.physics.gravity);
-    player.teleport(dest.x, dest.y, dest.z);
-
-    // 6. Restaura ou cria rifts da dimensão de destino
+    // 5. Restaura ou cria rifts da dimensão de destino
     const prevRifts = this.riftsByDimension.get(targetDim.id);
     if (prevRifts && prevRifts.length > 0) {
       for (const r of prevRifts) {
@@ -166,7 +145,7 @@ export class DimensionManager {
     // Gera fenda de retorno flutuante se solicitado (sem blocos!)
     if (options.createReturnPortal !== false) {
       const returnPos = dest.clone().add(new Vector3(2.5, 1.8, 0));
-      this.spawnDimensionalRift(world, returnPos, this.currentDimensionId);
+      this.spawnDimensionalRift(returnPos, this.currentDimensionId);
     }
 
     this.currentDimensionId = targetDim.id;
@@ -187,7 +166,8 @@ export class DimensionManager {
   /**
    * Monitoramento contínuo: sucção gravitacional suave e absorção óptica
    */
-  public update(dtSeconds: number, world: ProceduralWorld, player: Player): void {
+  public update(dtSeconds: number): void {
+    const { player } = this;
     // Atualiza shaders, fragmentos e partículas dos rifts ativos
     for (const rift of this.activeRifts) {
       if (rift.isDisposed) {
@@ -218,7 +198,7 @@ export class DimensionManager {
       this.onAbsorptionProgress?.(1, rift.targetDimId, this.approachColor);
 
       if (this.transit >= 1 || rift.isDisposed) {
-        this.travelTo(rift.targetDimId, world, player, {
+        this.travelTo(rift.targetDimId, {
           createReturnPortal: true,
           useCoordinateScaling: true
         });
