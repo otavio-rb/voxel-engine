@@ -92,3 +92,19 @@ test('um metro cubico cai com a gravidade certa', async (t) => {
   const right = Math.sqrt(2 * (79 / V) / 9.8);
   assert.ok(Math.abs(first - right) < 0.15, `${first} s, devia ser ${right.toFixed(2)}`);
 });
+
+test('agua demais de uma vez nao fica em pe nem pendurada', async (t) => {
+  const hill = (x, z) => Math.floor(7.5 * Math.sin(x / 42) + 6 * Math.cos(z / 32));
+  const { sim, step, loadBox } = await setup(t, (x, y, z) => y < hill(x, z), (x, y, z) => (x + 0.5) ** 2 + (y - 64.5) ** 2 + (z + 0.5) ** 2 < 625);
+  loadBox([-4, 4, -4], [3, 11, 3], true);
+  const before = sim.volume;
+  for (let n = 0; n < 2.5 * STEPS; n++) step();
+  let hanging = 0;
+  for (const { bx, by, bz, levels } of sim.bricks.values()) for (let i = 0; i < 512; i++) {
+    if (levels[i] === 0) continue;
+    const x = bx * 8 + (i & 7), y = by * 8 + (i >> 6), z = bz * 8 + ((i >> 3) & 7);
+    if ([1, 2, 3].every((d) => sim.idAt(x, y - d, z) < 0)) hanging++;
+  }
+  assert.ok(hanging < 50, `${hanging} voxels no ar`);
+  assert.equal(sim.volume, before);
+});

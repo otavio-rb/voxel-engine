@@ -4,7 +4,7 @@ import { AIR } from '../blocks/BlockRegistry';
 const COARSE = 64;
 const FULL = 255;
 /** Varreduras da pressao por passo. A do passo anterior serve de partida, entao poucas bastam. */
-const SWEEPS = 24;
+const SWEEPS = 16;
 const RELAX = 1.6;
 /** Quanto da velocidade antiga cada porcao guarda. O resto vem da grade, e e o que amortece. */
 const KEEP = 0.97;
@@ -14,12 +14,31 @@ const FLOOR = 0.95;
 const MAX_SPEED = 7;
 /** Acima disto, em voxels por passo, o brick chama a agua dos vizinhos. */
 const PULL = 0.4;
+/** Degraus que uma porcao desce de lado num passo, e a velocidade com que sai, em voxels por passo. */
+const MAX_SLIPS = 3;
+const SLIP_SPEED = 0.8;
+/** Ordem em que os outros lados sao tentados: o preferido, os dois de lado, o de tras. */
+const ORDER = [0, 2, 3, 1];
 /** Corrente de porcoes que se empurram num passo. */
 const MAX_CHAIN = 300;
 /** Passos quase parado ate devolver o brick ao automato. */
 const CALM_STEPS = 10;
-/** Celulas em movimento ao mesmo tempo. O que passar disso fica no automato. */
-const MAX_CELLS = 40000;
+/**
+ * Com mais celulas que isto em movimento, a agua parada ao lado nao e mais chamada, e a que menos
+ * anda volta ao automato. A que ja corre nunca e barrada: barrada, ela ficaria em pe, como parede.
+ */
+const MAX_CELLS = 20000;
+/** Fracao das porcoes de um brick que precisa andar para ele seguir correndo. */
+const LIVELY = 0.05;
+/** Passos que um brick dispensado espera antes de poder ser chamado de novo. */
+const REST_STEPS = 25;
+/**
+ * Velocidade media, em voxels por passo, abaixo da qual um brick pode ser dispensado pelo teto. Cresce
+ * com o excesso: a lamina que so escorre anda igual no automato, e custa muito menos la.
+ */
+const SLOW = 0.3;
+/** Velocidade media de queda a partir da qual ele nunca e dispensado. */
+const SINKING = 0.2;
 
 /** O que uma celula de agua em movimento leva alem do nivel. */
 export interface Rush {
@@ -29,10 +48,11 @@ export interface Rush {
   /** Em que passo a celula ja andou. */
   stamp: Int32Array;
   pressure: Float32Array;
-  slot: number;
   calm: number;
   moves: number;
+  /** Velocidade media, e quanto dela e para baixo. */
   speed: number;
+  sink: number;
   /** Porcoes no ultimo passo, e onde estavam. */
   cells: number;
   list: Uint16Array;
@@ -47,9 +67,16 @@ export interface MomentumBrick {
   levels: Uint8Array;
   near: Array<MomentumBrick | null>;
   rush: Rush | null;
+  /** Passo ate o qual ele nao e chamado de novo. */
+  rests: number;
   /** Vaos abertos por face da grade de pressao, 0 a 4, e voxels abertos por celula. `null`: refazer. */
   faces: Uint8Array | null;
   room: Uint8Array | null;
+  /** Os niveis de quatro em quatro, para achar depressa um brick seco. */
+  words: Uint32Array;
+  /** Trecho da grade de pressao, e o passo em que foi dado. */
+  slot: number;
+  slotTick: number;
 }
 
 export interface MomentumHost {
@@ -66,6 +93,12 @@ export interface MomentumHost {
 const STRIDE = [1, 64, 8];
 /** Vizinho em `near` para um passo em cada eixo: x, y, z. */
 const NEAR = [1, 9, 3];
+/** Por voxel do brick: a celula da grade de pressao, e em cada eixo se ele e a metade de tras (0) ou da frente (1). */
+const CELL = Uint8Array.from({ length: 512 }, (_, i) => coarse(i));
+const HALF = [0, 6, 3].map((shift) => Uint8Array.from({ length: 512 }, (_, i) => (i >> shift) & 1));
+/** Passo da grade de pressao em cada eixo, e por celula se ela e a ultima do brick. */
+const COARSE_STRIDE = [1, 16, 4];
+const LAST = [0, 4, 2].map((shift) => Uint8Array.from({ length: COARSE }, (_, c) => ((c >> shift) & 3) === 3 ? 1 : 0));
 const at3 = (i: number, axis: number) => axis === 0 ? i & 7 : axis === 1 ? i >> 6 : (i >> 3) & 7;
 
 /**
@@ -84,9 +117,13 @@ export class FluidMomentum {
   public fluid = -1;
   public cellCount = 0;
   private readonly gravity: number;
+  /** Onde cada porcao da corrente que se empurra quer chegar, por profundidade. */
+  private readonly reach = Array.from({ length: MAX_CHAIN + 1 }, () => new Float64Array(3));
   private tick = 0;
 
   private slots: MomentumBrick[] = [];
+  /** Estados devolvidos, para reusar. */
+  private readonly spare: Rush[] = [];
   private capacity = 0;
   private u: Float32Array[] = [];
   private old: Float32Array[] = [];
@@ -116,24 +153,37 @@ export class FluidMomentum {
   }
 
   public forget(brick: MomentumBrick): void {
-    this.rushing.delete(brick);
+    if (this.rushing.delete(brick) && this.spare.length < 512) this.spare.push(brick.rush!);
     brick.rush = null;
   }
 
-  /** Passa um brick a este regime. Falso se o teto ja foi atingido. */
+  /** Passa um brick a este regime. */
   public start(brick: MomentumBrick): boolean {
     if (brick.rush) { brick.rush.calm = 0; return true; }
-    if (this.fluid < 0 || this.cellCount >= MAX_CELLS) return false;
+    if (this.fluid < 0) return false;
     let cells = 0;
     for (let i = 0; i < 512; i++) if (brick.ids[i] === this.fluid) cells++;
     this.cellCount += cells;
-    brick.rush = {
+    const used = this.spare.pop();
+    if (used) {
+      used.vel.fill(0);
+      used.off.fill(0.5);
+      used.stamp.fill(-1);
+      used.pressure.fill(0);
+      Object.assign(used, { calm: 0, moves: 0, speed: 0, sink: 0, cells, mixed: true });
+    }
+    brick.rush = used ?? {
       vel: new Float32Array(1536), off: new Float32Array(1536).fill(0.5), stamp: new Int32Array(512).fill(-1),
-      pressure: new Float32Array(COARSE), slot: -1, calm: 0, moves: 0, speed: 0, cells, list: new Uint16Array(512), mixed: true
+      pressure: new Float32Array(COARSE), calm: 0, moves: 0, speed: 0, sink: 0, cells, list: new Uint16Array(512), mixed: true
     };
     this.rushing.add(brick);
     this.host.started(brick);
     return true;
+  }
+
+  /** Dispensado ha pouco pelo teto. Chamado logo de volta, ele recomecaria sempre do zero e nunca cairia. */
+  public resting(brick: MomentumBrick): boolean {
+    return brick.rests > this.tick;
   }
 
   public hasFluid(brick: MomentumBrick): boolean {
@@ -184,14 +234,23 @@ export class FluidMomentum {
     this.wet = new Int32Array(n);
   }
 
-  /** Um trecho da grade por brick em movimento e por vizinho de face, com as faces abertas de cada um. */
+  private give(brick: MomentumBrick): void {
+    brick.slot = this.slots.length;
+    brick.slotTick = this.tick;
+    this.slots.push(brick);
+  }
+
+  /** Um trecho da grade por brick em movimento e por vizinho de face que importa, com as faces abertas de cada um. */
   private layout(): void {
-    const slots = this.slots = [...this.rushing], index = new Map<MomentumBrick, number>();
-    slots.forEach((brick, k) => { index.set(brick, k); brick.rush!.slot = k; });
+    const slots = this.slots, { tick } = this;
+    slots.length = 0;
+    for (const brick of this.rushing) this.give(brick);
     const moving = slots.length;
-    for (let k = 0; k < moving; k++) for (const n of NEAR) for (const side of [13 - n, 13 + n]) {
-      const other = slots[k].near[side];
-      if (other && !index.has(other)) { index.set(other, slots.length); slots.push(other); }
+    for (let k = 0; k < moving; k++) for (const n of NEAR) {
+      const after = slots[k].near[13 + n], before = slots[k].near[13 - n];
+      if (after && after.slotTick !== tick) this.give(after);
+      // A face com o de tras fica neste brick: seco, ele nao tem o que dizer.
+      if (before && before.slotTick !== tick && !dry(before)) this.give(before);
     }
     const cells = slots.length * COARSE;
     this.grow(cells);
@@ -202,23 +261,23 @@ export class FluidMomentum {
       this.u[a][nowhere] = this.weight[a][nowhere] = this.area[a][nowhere] = 0;
     }
     this.mass.fill(0, 0, cells);
-    const step = [1, 16, 4];
     for (let k = 0; k < slots.length; k++) {
-      const brick = slots[k], o = k * COARSE, faces = brick.faces ?? this.readFaces(brick), room = brick.room!;
+      const brick = slots[k], o = k * COARSE, faces = brick.faces ?? this.readFaces(brick);
       for (let a = 0; a < 3; a++) {
-        const after = brick.near[13 + NEAR[a]], to = after ? index.get(after) : undefined, area = this.area[a], next = this.next[a];
-        for (let c = 0; c < COARSE; c++) {
-          area[o + c] = faces[a * COARSE + c];
-          const last = ((c / step[a]) & 3) === 3;
-          next[o + c] = !last ? o + c + step[a] : to === undefined ? nowhere : to * COARSE + c - 3 * step[a];
+        const after = brick.near[13 + NEAR[a]], area = this.area[a], next = this.next[a], stride = COARSE_STRIDE[a], last = LAST[a];
+        const known = after !== null && after !== undefined && after.slotTick === tick, to = known ? after.slot * COARSE - 3 * stride : 0;
+        for (let c = 0, f = a * COARSE; c < COARSE; c++) {
+          area[o + c] = faces[f + c];
+          next[o + c] = last[c] === 0 ? o + c + stride : known ? to + c : nowhere;
         }
       }
-      for (let c = 0; c < COARSE; c++) this.slack[o + c] = room[c];
+      if (k < moving) this.slack.set(brick.room!, o);
     }
     // Agua que dorme ao lado segura a que se mexe, ate ser chamada.
     for (let k = moving; k < slots.length; k++) {
+      if (dry(slots[k])) continue;
       const { levels } = slots[k], o = k * COARSE;
-      for (let i = 0; i < 512; i++) if (levels[i] > 0) this.mass[o + coarse(i)] += levels[i] / FULL;
+      for (let i = 0; i < 512; i++) if (levels[i] > 0) this.mass[o + CELL[i]] += levels[i] / FULL;
       for (let c = o; c < o + COARSE; c++) if (this.mass[c] >= 4) for (let a = 0; a < 3; a++) {
         this.area[a][c] = 0;
         this.area[a][this.next[a][c]] = 0;
@@ -250,7 +309,7 @@ export class FluidMomentum {
     const { fluid, u, weight, next, mass, slack, gravity } = this;
     let cells = 0, wet = 0;
     for (const brick of this.rushing) {
-      const rush = brick.rush!, { vel, off } = rush, { ids, levels } = brick, o = rush.slot * COARSE;
+      const rush = brick.rush!, { vel, off } = rush, { ids, levels } = brick, o = brick.slot * COARSE;
       rush.cells = 0;
       rush.mixed = false;
       for (let i = 0; i < 512; i++) {
@@ -259,19 +318,23 @@ export class FluidMomentum {
         if (ids[i] !== fluid) {
           rush.mixed = true;
           // Agua de outro papel (a que cai da cachoeira) ocupa lugar, mas anda por conta propria.
-          if (!this.blocked(ids[i])) slack[o + coarse(i)] -= level / FULL;
+          if (!this.blocked(ids[i])) slack[o + CELL[i]] -= level / FULL;
           continue;
         }
         rush.list[rush.cells++] = i;
-        const m = level / FULL, k = i * 3, c = o + coarse(i);
-        vel[k + 1] -= gravity;
-        mass[c] += m;
-        for (let a = 0; a < 3; a++) {
-          const f = ((at3(i, a) & 1) + off[k + a]) * 0.5, n = next[a][c], v = vel[k + a];
-          u[a][c] += m * (1 - f) * v;
-          weight[a][c] += m * (1 - f);
-          u[a][n] += m * f * v;
-          weight[a][n] += m * f;
+        vel[i * 3 + 1] -= gravity;
+        mass[o + CELL[i]] += level / FULL;
+      }
+      const { list, cells: count } = rush;
+      for (let a = 0; a < 3; a++) {
+        const ua = u[a], wa = weight[a], na = next[a], half = HALF[a];
+        for (let e = 0; e < count; e++) {
+          const i = list[e], k = i * 3 + a, c = o + CELL[i], n = na[c], m = levels[i] / FULL;
+          const ahead = m * (half[i] + off[k]) * 0.5, behind = m - ahead, v = vel[k];
+          ua[c] += behind * v;
+          wa[c] += behind;
+          ua[n] += ahead * v;
+          wa[n] += ahead;
         }
       }
       cells += rush.cells;
@@ -279,10 +342,13 @@ export class FluidMomentum {
     }
     this.cellCount = cells;
     const size = this.slots.length * COARSE;
-    for (let a = 0; a < 3; a++) for (let c = 0; c < size; c++) {
-      const w = weight[a][c], v = w > 0 ? u[a][c] / w : 0;
-      this.old[a][c] = v;
-      u[a][c] = this.area[a][c] > 0 ? v : 0;
+    for (let a = 0; a < 3; a++) {
+      const ua = u[a], wa = weight[a], was = this.old[a], area = this.area[a];
+      for (let c = 0; c < size; c++) {
+        const w = wa[c], v = w > 0 ? ua[c] / w : 0;
+        was[c] = v;
+        ua[c] = area[c] > 0 ? v : 0;
+      }
     }
     this.old[0][this.capacity - 1] = this.old[1][this.capacity - 1] = this.old[2][this.capacity - 1] = 0;
     for (let a = 0; a < 3; a++) u[a][this.capacity - 1] = 0;
@@ -319,24 +385,28 @@ export class FluidMomentum {
   private fromGrid(): void {
     const { u, old, next } = this;
     for (const brick of this.rushing) {
-      const rush = brick.rush!, { vel, off, pressure } = rush, { ids } = brick, o = rush.slot * COARSE;
-      let fastest = 0;
+      const rush = brick.rush!, { vel, off, pressure } = rush, { ids } = brick, o = brick.slot * COARSE;
+      let total = 0, down = 0;
       for (let c = 0; c < COARSE; c++) pressure[c] = this.p[o + c] * 0.95;
-      for (let e = 0; e < rush.cells; e++) {
-        const i = rush.list[e], k = i * 3, c = o + coarse(i);
-        for (let a = 0; a < 3; a++) {
-          const f = ((at3(i, a) & 1) + off[k + a]) * 0.5, n = next[a][c];
-          const now = (1 - f) * u[a][c] + f * u[a][n], was = (1 - f) * old[a][c] + f * old[a][n];
-          let v = KEEP * (vel[k + a] + now - was) + (1 - KEEP) * now;
+      const { list, cells } = rush, below = brick.near[4];
+      for (let a = 0; a < 3; a++) {
+        const ua = u[a], wa = old[a], na = next[a], half = HALF[a];
+        for (let e = 0; e < cells; e++) {
+          const i = list[e], k = i * 3 + a, c = o + CELL[i], n = na[c], f = (half[i] + off[k]) * 0.5;
+          const now = (1 - f) * ua[c] + f * ua[n], was = (1 - f) * wa[c] + f * wa[n];
+          let v = KEEP * (vel[k] + now - was) + (1 - KEEP) * now;
           v = v > MAX_SPEED ? MAX_SPEED : v < -MAX_SPEED ? -MAX_SPEED : v;
-          vel[k + a] = v;
-          const speed = v < 0 ? -v : v;
-          if (speed > fastest) fastest = speed;
+          vel[k] = v;
+          total += v < 0 ? -v : v;
         }
-        const under = i >= 64 ? ids[i - 64] : brick.near[4]?.ids[i + 448] ?? AIR;
-        if (this.blocked(under)) { vel[k] *= FLOOR; vel[k + 2] *= FLOOR; }
       }
-      rush.speed = fastest;
+      for (let e = 0; e < cells; e++) {
+        const i = list[e], under = i >= 64 ? ids[i - 64] : below ? below.ids[i + 448] : AIR;
+        if (this.blocked(under)) { vel[i * 3] *= FLOOR; vel[i * 3 + 2] *= FLOOR; }
+        down -= vel[i * 3 + 1];
+      }
+      rush.speed = rush.cells > 0 ? total / rush.cells : 0;
+      rush.sink = rush.cells > 0 ? down / rush.cells : 0;
       rush.moves = 0;
     }
   }
@@ -352,8 +422,13 @@ export class FluidMomentum {
     let b = brick, rush = brick.rush!;
     rush.stamp[i] = tick;
     let k = i * 3;
-    const px = [rush.off[k] + rush.vel[k], rush.off[k + 1] + rush.vel[k + 1], rush.off[k + 2] + rush.vel[k + 2]];
-    let stuck = 0;
+    const px = this.reach[depth], x0 = rush.off[k] + rush.vel[k], y0 = rush.off[k + 1] + rush.vel[k + 1], z0 = rush.off[k + 2] + rush.vel[k + 2];
+    if (x0 >= 0 && x0 < 1 && y0 >= 0 && y0 < 1 && z0 >= 0 && z0 < 1) {
+      rush.off[k] = x0; rush.off[k + 1] = y0; rush.off[k + 2] = z0;
+      return;
+    }
+    px[0] = x0; px[1] = y0; px[2] = z0;
+    let stuck = 0, slips = 0, fall = false;
     for (let guard = 0; guard < 24; guard++) {
       let axis = -1, most = 0;
       for (let a = 0; a < 3; a++) {
@@ -392,6 +467,7 @@ export class FluidMomentum {
         this.host.moved(to, j);
         b = to; rush = tr; i = j; k = q;
         px[axis] -= side;
+        if (fall) { fall = false; px[1] = -0.5; stuck &= ~2; }
         continue;
       }
       if (id === fluid) {
@@ -420,36 +496,85 @@ export class FluidMomentum {
         if (this.host.drains(b, i, to, j)) return;
         rush.vel[k + axis] = 0;
       }
+      if (axis === 1 && side < 0 && slips < MAX_SLIPS) {
+        // Em cima de outra porcao e com um degrau vazio ao lado: escorrega para ele. Sem isto, uma
+        // coluna fina ficaria em pe, porque nao enche nem uma celula da grade de pressao.
+        const way = this.slope(b, i, rush.vel[k], rush.vel[k + 2]);
+        if (way >= 0) {
+          const h = way < 2 ? 0 : 2, to = way & 1 ? 1 : -1;
+          slips++;
+          stuck &= ~(1 << h);
+          px[h] = to < 0 ? -0.5 : 1.5;
+          if (rush.vel[k + h] * to < SLIP_SPEED) rush.vel[k + h] = to * SLIP_SPEED;
+          // O lado vem antes: a queda recomeca na coluna nova.
+          px[1] = 0;
+          fall = true;
+          continue;
+        }
+      }
       stuck |= 1 << axis;
       px[axis] = side < 0 ? 0 : 0.999;
     }
     for (let a = 0; a < 3; a++) rush.off[k + a] = Math.min(0.999, Math.max(0, px[a]));
   }
 
+  /** Lado para onde a porcao desce um degrau: 0 e 1 em x, 2 e 3 em z, para tras e para a frente. -1 = nenhum. */
+  private slope(b: MomentumBrick, i: number, vx: number, vz: number): number {
+    const first = Math.abs(vx) > Math.abs(vz) ? (vx > 0 ? 1 : 0) : Math.abs(vz) > 0 ? (vz > 0 ? 3 : 2) : (this.tick + i) & 3;
+    for (let n = 0; n < 4; n++) {
+      const way = first ^ ORDER[n], axis = way < 2 ? 0 : 2, side = way & 1 ? 1 : -1, v = at3(i, axis) + side, crosses = v < 0 || v > 7;
+      const to = crosses ? b.near[13 + side * NEAR[axis]] : b;
+      if (!to) continue;
+      const j = i + side * STRIDE[axis] * (crosses ? -7 : 1);
+      if (to.levels[j] > 0 || this.blocked(to.ids[j])) continue;
+      const under = j >= 64 ? to : to.near[4], u = j >= 64 ? j - 64 : j + 448;
+      if (under && under.levels[u] === 0 && !this.blocked(under.ids[u])) return way;
+    }
+    return -1;
+  }
+
   /** Quem parou volta ao automato, que nivela o resto e dorme. Quem corre chama a agua ao lado. */
   private settle(): void {
+    const full = this.cellCount > MAX_CELLS;
     for (const brick of [...this.rushing]) {
-      const rush = brick.rush!;
-      if (rush.speed > PULL && rush.moves > rush.cells * 0.04) {
-        for (const n of NEAR) for (const side of [13 - n, 13 + n]) {
-          const other = brick.near[side];
-          if (other && !other.rush && this.hasFluid(other)) this.start(other);
-        }
-      }
+      const rush = brick.rush!, share = rush.moves / Math.max(1, rush.cells);
       if (rush.cells === 0 && rush.moves === 0 && !this.hasFluid(brick)) {
         this.forget(brick);
         continue;
       }
-      if (rush.moves > rush.cells * 0.02) rush.calm = 0;
-      else if (++rush.calm > CALM_STEPS) {
-        this.forget(brick);
-        this.host.calmed(brick);
+      if (!full && rush.speed > PULL && share > LIVELY) {
+        for (const n of NEAR) for (const side of [13 - n, 13 + n]) {
+          const other = brick.near[side];
+          if (other && !other.rush && !this.resting(other) && this.hasFluid(other)) this.start(other);
+        }
       }
+      if (share > LIVELY) rush.calm = 0;
+      else if (++rush.calm > CALM_STEPS) this.release(brick);
     }
+    if (!full) return;
+    const limit = SLOW * this.cellCount / MAX_CELLS;
+    const slow = [...this.rushing].filter(({ rush }) => rush!.cells > 0 && rush!.speed < limit && rush!.sink < SINKING);
+    slow.sort((a, b) => a.rush!.speed - b.rush!.speed);
+    for (const brick of slow) {
+      if (this.cellCount <= MAX_CELLS) return;
+      this.cellCount -= brick.rush!.cells;
+      brick.rests = this.tick + REST_STEPS;
+      this.release(brick);
+    }
+  }
+
+  private release(brick: MomentumBrick): void {
+    this.forget(brick);
+    this.host.calmed(brick);
   }
 }
 
 /** Celula da grade de pressao, dentro do brick, de um voxel. */
 function coarse(i: number): number {
   return ((i >> 7) << 4) | (((i >> 4) & 3) << 2) | ((i >> 1) & 3);
+}
+
+function dry(brick: MomentumBrick): boolean {
+  for (let w = 0; w < 128; w++) if (brick.words[w] !== 0) return false;
+  return true;
 }

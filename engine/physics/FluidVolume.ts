@@ -211,7 +211,7 @@ export class FluidVolume {
       near: new Array<Brick | null>(27).fill(null),
       sentIds: Int16Array.from(ids), sentLevels: Uint8Array.from(levels),
       springs: [], check: wake, resting: !wake, idle: 0,
-      rush: null, faces: null, room: null, steady: false
+      rush: null, rests: 0, slot: 0, slotTick: -1, faces: null, room: null, steady: false
     };
     for (let i = 0; i < FLUID_CELLS; i++) {
       const id = brick.ids[i];
@@ -363,6 +363,7 @@ export class FluidVolume {
     const momentum = this.momentum;
     if (!momentum) return false;
     if (brick.rush) return momentum.start(brick);
+    if (momentum.resting(brick)) return false;
     if (momentum.fluid < 0) for (let i = 0; i < FLUID_CELLS && momentum.fluid < 0; i++) if (this.runs(brick.ids[i])) momentum.fluid = brick.ids[i];
     return momentum.fluid >= 0 && momentum.hasFluid(brick) && momentum.start(brick);
   }
