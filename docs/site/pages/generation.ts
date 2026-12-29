@@ -303,7 +303,7 @@ cena.add(voxelObject(40, (ctx) => gerador.generate(ctx)));`)
   },
   {
     id: 'create-world',
-    lead: t('Junta relevo, biomas, camadas de solo, minérios e cavernas em um gerador pronto. Você só descreve.', 'Combines terrain, biomes, soil layers, ores and caves into a ready generator. You only describe it.'),
+    lead: t('Junta relevo, água, biomas, camadas de solo, minérios e cavernas em um gerador pronto. Você só descreve.', 'Combines terrain, water, biomes, soil layers, ores and caves into a ready generator. You only describe it.'),
     demo: {
       hint: t('Um recorte de 64 voxels. Mude a altura das montanhas ou a seed.', 'A 64-voxel cutout. Change the height of the mountains or the seed.'),
       code: code(`
@@ -343,20 +343,25 @@ cena.add(voxelObject(64, (ctx) => gerador.generate(ctx), { seed }));`)
     runsIn: t('Chunk worker. O resultado é um [WorldGenerator](world-generator), que precisa ser registrado.', 'Chunk worker. The result is a [WorldGenerator](world-generator), which has to be registered.'),
     entry: from('createWorld, baseTerrain, mountains, hills, worldGeneratorRegistry'),
     sections: [
+      {
+        title: t('O mínimo', 'The minimum'),
+        intro: t('Só `id` e `layers` são obrigatórios. Este é o mundo do [guia inicial](first-world), com relevo, água e cavernas.', 'Only `id` and `layers` are required. This is the world of the [starting guide](first-world), with terrain, water and caves.'),
+        code: [{ label: 'content.ts', file: 'start/content.ts' }]
+      },
       api('Opções', 'Options', [
         e('id', 'string', '!', 'O nome do gerador.', 'The generator name.'),
-        e('terrain', 'TerrainLayer[]', '!', 'O relevo, em [camadas](terrain-layers) aplicadas na ordem.', 'The terrain, in [layers](terrain-layers) applied in order.'),
+        e('terrain', 'TerrainLayer[]', '', 'O relevo, em [camadas](terrain-layers) aplicadas na ordem. Sem ele, há planícies, morros e montanhas em torno de y = 40.', 'The terrain, in [layers](terrain-layers) applied in order. Without it, there are plains, hills and mountains around y = 40.'),
         e('overrides', 'TerrainOverride[]', '[]', '[Regiões](regions) com outro relevo.', '[Regions](regions) with another terrain.'),
-        e('biomes', '{ rules, temperature?, moisture? }', '!', 'As regras dos [biomas](biomes).', 'The [biome](biomes) rules.'),
-        e('layers', 'Record<string, SurfaceLayerConfig>', '!', 'Os blocos da [superfície](surface-and-ores) de cada bioma. A chave é o `id` do bioma.', 'The [surface](surface-and-ores) blocks of each biome. The key is the biome `id`.'),
+        e('biomes', '{ rules, temperature?, moisture? }', '', 'As regras dos [biomas](biomes). Obrigatório quando `layers` é por bioma.', 'The [biome](biomes) rules. Required when `layers` is per biome.'),
+        e('layers', 'SurfaceLayerConfig | Record<string, SurfaceLayerConfig>', '!', 'Os blocos da [superfície](surface-and-ores): um conjunto para o mundo todo, ou um por bioma, com o `id` do bioma como chave.', 'The [surface](surface-and-ores) blocks: one set for the whole world, or one per biome, with the biome `id` as the key.'),
+        e('water', '{ blockId, level }', '', 'Enche de água as colunas mais baixas que `level`, até essa altura.', 'Fills the columns lower than `level` with water, up to that height.'),
         e('ores', 'OreRule[]', '[]', 'Os [minérios](surface-and-ores).', 'The [ores](surface-and-ores).'),
         e('oreMinDepth', 'number', '8', 'A partir de quantos voxels abaixo do chão eles aparecem.', 'How many voxels below the ground they start.'),
-        e('caves', 'CaveCarverOptions', '', 'As opções do [CaveCarver](cave-carver). Aqui `sampleSurfaceHeight` é opcional, porque a altura já é conhecida.', 'The [CaveCarver](cave-carver) options. Here `sampleSurfaceHeight` is optional, because the height is already known.')
+        e('caves', 'true | Partial<CaveCarverOptions>', '', '`true` escava túneis, salões e entradas na rocha nua. Com um objeto, o que faltar nas opções do [CaveCarver](cave-carver) vem de `water`, `layers` e do relevo.', '`true` digs tunnels, chambers and entrances in bare rock. With an object, whatever is missing from the [CaveCarver](cave-carver) options comes from `water`, `layers` and the terrain.')
       ])
     ],
     cautions: [
       t('**Um bioma sem entrada em `layers` fica vazio.** Não há rocha padrão, e o mundo ganha um buraco ali.', '**A biome with no entry in `layers` stays empty.** There is no default rock, and the world gets a hole there.'),
-      t('**Não há mar.** `createWorld` só coloca terra. Para alagar, embrulhe o gerador e preencha de água o que estiver vazio abaixo do nível desejado.', '**There is no sea.** `createWorld` only places land. To flood it, wrap the generator and fill with water whatever is empty below the level you want.'),
       t('**As medidas são em voxels.** Com `voxelsPerBlock` maior que 1, multiplique as alturas e as escalas.', '**Measures are in voxels.** With `voxelsPerBlock` above 1, multiply heights and scales.')
     ],
     related: ['terrain-layers', 'biomes', 'surface-and-ores', 'regions', 'cave-carver'],
