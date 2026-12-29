@@ -1138,41 +1138,57 @@ export default class ProceduralWorld extends Group {
     return this.store.loaded.has(this.store.keyForBlock(bx, by, bz));
   }
 
+  /** O chunk desse voxel esta no alcance, foi ou sera pedido, e ainda nao chegou. */
+  public isPending(bx: number, by: number, bz: number): boolean {
+    if (this.isColumnLoaded(bx, by, bz)) return false;
+    const s = this.chunkSize;
+    return this.isDesiredAt(Math.floor(bx / s), Math.floor(by / s), Math.floor(bz / s), 1)
+      && !this.failedChunks.has(this.store.keyForBlock(bx, by, bz));
+  }
+
   /**
-   * Topo solido e seco da coluna `(bx, bz)`, em voxels, ou `null`.
+   * Chao solido e seco da coluna `(bx, bz)`, em voxels, com `clearance` voxels de ar em cima.
    *
-   * `null` cobre tres casos que, para quem procura um lugar de nascer, dao no mesmo: a
-   * coluna ainda nao chegou dos workers, o topo dela esta submerso, ou o topo nao e solido.
-   * Em qualquer um deles a resposta e procurar em outro lugar.
-   *
-   * A varredura e por CHUNK, e nao por voxel: o teste de "carregado" e uma busca em Map, e
-   * fazer uma por voxel ao longo de centenas de metros de coluna custaria mais que o resto
-   * do tick. Dentro de um chunk carregado, os voxels sao lidos direto do array.
+   * Se ha ar em `topY`, procura para baixo, ate `bottomY`. Se `topY` esta dentro da rocha, ou numa
+   * fresta menor que `clearance`, procura para cima. `null`: nao ha lugar nesta coluna, ou ele esta
+   * submerso. `undefined`: depende de um chunk que ainda nao chegou, entao vale perguntar de novo.
    */
-  public drySurfaceAt(bx: number, bz: number, topY: number, bottomY: number): number | null {
-    const size = this.chunkSize;
-    const topChunk = Math.floor(topY / size);
-    const bottomChunk = Math.floor(bottomY / size);
-    let sawLoaded = false;
+  public findGround(bx: number, bz: number, topY: number, bottomY: number, clearance = 1): number | null | undefined {
+    const s = this.chunkSize;
+    let air = 0;
+    // O teste de "carregado" e uma busca em Map: uma por chunk, e nao uma por voxel.
+    const unknown = (y: number, edge: number) =>
+      (y === topY || ((y % s) + s) % s === edge) && this.isPending(bx, y, bz);
 
-    for (let cy = topChunk; cy >= bottomChunk; cy--) {
-      const baseY = cy * size;
-      if (!this.isColumnLoaded(bx, baseY, bz)) {
-        // Antes de entrar na faixa carregada e normal; depois de sair dela, acabou.
-        if (sawLoaded) return null;
-        continue;
-      }
-      sawLoaded = true;
-
-      const from = Math.min(topY, baseY + size - 1);
-      for (let y = from; y >= baseY; y--) {
-        const b = this.getBlock(bx, y, bz);
-        if (b === AIR) continue;
-        if (blockRegistry.isFluid(b)) return null;        // topo submerso
-        return blockRegistry.isSolid(b) ? y : null;
-      }
+    let y = topY;
+    for (; y >= bottomY; y--) {
+      if (unknown(y, s - 1)) return undefined;
+      const b = this.getBlock(bx, y, bz);
+      if (b === AIR) { air++; continue; }
+      if (!blockRegistry.isSolid(b)) return null;
+      break;
     }
-    return null;
+    if (y < bottomY) return null;
+    const floor = y;
+
+    // O ar entre o chao e `topY` pode ser so parte do vao: conta o resto, e segue subindo se for baixo.
+    let ground = floor;
+    for (y = topY + 1; air < clearance; y++) {
+      if (unknown(y, 0)) return undefined;
+      // Acima do que o mundo carrega nao ha o que esperar: so serve o que ja estava aberto.
+      if (!this.isColumnLoaded(bx, y, bz)) return air > 0 ? ground : null;
+      const b = this.getBlock(bx, y, bz);
+      if (b === AIR) { air++; continue; }
+      if (blockRegistry.isFluid(b)) return null;
+      air = 0;
+      ground = y;
+    }
+    return ground;
+  }
+
+  /** Como `findGround`, com `null` tambem para a coluna que ainda nao chegou. */
+  public drySurfaceAt(bx: number, bz: number, topY: number, bottomY: number): number | null {
+    return this.findGround(bx, bz, topY, bottomY) ?? null;
   }
 
   private updateChunks(force: boolean): void {

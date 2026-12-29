@@ -228,7 +228,7 @@
         </div>
         <div class="entry">
           <h3><code>spawnPoint</code><span class="type">{ x, y, z }</span></h3>
-          <div><p data-lang="pt">Onde o jogador nasce. A engine procura o chão seco mais próximo e o põe em cima. Com <code>exact: true</code> no ponto, ela espera aquela coluna carregar e só procura em volta se não houver chão.</p><p data-lang="en" lang="en" hidden>Where the player starts. The engine looks for the nearest dry ground and places the player on it. With <code>exact: true</code> in the point, it waits for that column to load and only looks around if there is no ground.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>{ x: 0, y: 40, z: 0 }</code></p></div>
+          <div><p data-lang="pt">Onde o jogador nasce. A engine procura o chão seco mais próximo em que o corpo inteiro cabe, e o põe em cima. Ela espera o terreno em volta carregar por até 8 segundos. Com <code>exact: true</code> no ponto, espera aquela coluna sem prazo e só procura em volta se não houver lugar nela.</p><p data-lang="en" lang="en" hidden>Where the player starts. The engine looks for the nearest dry ground where the whole body fits and places the player on it. It waits up to 8 seconds for the surrounding terrain to load. With <code>exact: true</code> in the point, it waits for that column with no limit and only looks around if there is no room in it.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>{ x: 0, y: 40, z: 0 }</code></p></div>
         </div>
         <div class="entry">
           <h3><code>initialPlayerMode</code><span class="type">'debug' | 'normal'</span></h3>

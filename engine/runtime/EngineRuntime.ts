@@ -1,5 +1,6 @@
 import { Color, PerspectiveCamera, Scene, Vector3, WebGLRenderer } from 'three';
 import ProceduralWorld, { type ChunkErrorEvent, type ProceduralWorldOptions } from '../world/ProceduralWorld';
+import { KinematicBody } from '../physics/AABBPhysics';
 import Player, { type PlayerMode, type PlayerOptions } from '../player/Player';
 import { GameLoop } from '../core/GameLoop';
 import { VoxelParticles } from '../effects/VoxelParticles';
@@ -187,6 +188,8 @@ export class EngineContext extends EventEmitter {
    * Zero = encaixe concluido (ou desistido). Ver `settleSpawn`.
    */
   private spawnSettleTicks = 0;
+  /** Colunas em volta do ponto ja descartadas nesta busca. */
+  private spawnColumn = 0;
 
   public teleportToSpawn(): void {
     if (!this.player) return;
@@ -195,8 +198,9 @@ export class EngineContext extends EventEmitter {
     const yaw = (sp as any)?.yaw;
     const pitch = (sp as any)?.pitch;
     this.player.teleport(sp.x, sp.y, sp.z, yaw, pitch);
-    // ~8 segundos a 20 tps: tempo de o terreno em volta chegar dos workers.
-    this.spawnSettleTicks = 160;
+    // 8 segundos a 60 tps: tempo de o terreno em volta chegar dos workers.
+    this.spawnSettleTicks = 480;
+    this.spawnColumn = 0;
   }
 
   /**
@@ -208,48 +212,69 @@ export class EngineContext extends EventEmitter {
    * do jogo vira boiar. Pior: nao da para saber de antemao, porque a altura do terreno so
    * existe depois que o chunk chega do worker.
    *
-   * Entao o encaixe e adiado: a cada tick, enquanto houver orcamento, procura-se a coluna
-   * seca mais proxima do ponto de spawn numa espiral quadrada. Na primeira que responder,
-   * o jogador e posto um pouco acima dela e o encaixe termina.
+   * Entao o encaixe e adiado: as colunas sao vistas numa espiral quadrada, da mais proxima para
+   * a mais distante, e a primeira com chao seco e espaco para o corpo inteiro fica com o jogador.
+   *
+   * Uma coluna que ainda nao chegou faz a busca ESPERAR, com o jogador parado no ponto. Passar
+   * para a seguinte fazia o lugar depender da ordem em que os workers respondiam, e a mesma
+   * semente nascia num lugar diferente a cada carga.
    */
   public settleSpawn(): void {
     if (this.spawnSettleTicks <= 0 || !this.player) return;
 
-    // Spawn exato (`spawnPoint.exact`): o jogador espera nele ate a coluna carregar, em vez de
-    // cair no vazio e parar na primeira vizinha que chegar. O prazo so corre com ela carregada;
-    // se nele nao aparecer chao seco, vale a busca em volta.
-    const target = (this.world.activeDimension?.spawnPoint ?? this.spawnPoint) as BlockPosition & { exact?: boolean };
-    const loaded = !target.exact || this.world.isColumnLoaded(Math.round(target.x), Math.round(target.y), Math.round(target.z));
-    if (target.exact) this.player.teleport(target.x + 0.5, target.y, target.z + 0.5);
-    if (loaded) this.spawnSettleTicks--;
-    const rings = target.exact && this.spawnSettleTicks > 0 ? 0 : 10;
+    const target = (this.world.activeDimension?.spawnPoint ?? this.spawnPoint) as BlockPosition & { exact?: boolean; yaw?: number; pitch?: number };
+    const step = Math.max(1, Math.round(3 * this.player.voxelsPerBlock));
+    for (; this.spawnColumn < SPAWN_COLUMNS.length; this.spawnColumn++) {
+      const [dx, dz] = SPAWN_COLUMNS[this.spawnColumn];
+      const place = this.standingPlace(Math.round(target.x) + dx * step, Math.round(target.z) + dz * step, target.y);
+      if (place) {
+        this.player.teleport(place.x, place.y, place.z, target.yaw, target.pitch);
+        this.spawnSettleTicks = 0;
+        return;
+      }
+      if (place === null) continue;
 
-    const scale = this.player.voxelsPerBlock;
-    // O teto da busca acompanha a faixa VERTICAL carregada em volta do jogador, nao um
-    // offset arbitrario acima do spawn: comecar acima do que esta carregado fazia toda
-    // coluna responder "ainda nao sei" e o encaixe nunca acontecia.
-    const topY = Math.round(this.player.body.position.y + 8 * scale);
-    const bottomY = Math.round(this.player.body.position.y - 80 * scale);
-    const step = Math.max(1, Math.round(3 * scale));
+      // O ponto exato (`spawnPoint.exact`) espera a propria coluna sem prazo; as outras, ate ele acabar.
+      const exact = target.exact && this.spawnColumn === 0;
+      if (exact || --this.spawnSettleTicks > 0) {
+        this.player.teleport(target.x + 0.5, target.y, target.z + 0.5);
+        return;
+      }
+      this.spawnSettleTicks = 1;
+    }
+    this.spawnSettleTicks = 0;
+  }
 
-    for (let ring = 0; ring <= rings; ring++) {
-      for (let dx = -ring; dx <= ring; dx++) {
-        for (let dz = -ring; dz <= ring; dz++) {
-          // So a casca do anel: o interior ja foi visto nos aneis anteriores.
-          if (ring > 0 && Math.abs(dx) !== ring && Math.abs(dz) !== ring) continue;
-          const dim = this.world.activeDimension;
-          const sp = dim?.spawnPoint ?? this.spawnPoint;
-          const bx = Math.round(sp.x) + dx * step;
-          const bz = Math.round(sp.z) + dz * step;
-          const y = this.world.drySurfaceAt(bx, bz, topY, bottomY);
-          if (y === null) continue;
-          const yaw = (sp as any)?.yaw;
-          const pitch = (sp as any)?.pitch;
-          this.player.teleport(bx + 0.5, y + 1 + this.player.body.eyeHeight, bz + 0.5, yaw, pitch);
-          this.spawnSettleTicks = 0;
-          return;
+  /** Onde os olhos ficam com o corpo em pe na coluna. `null`: nao cabe. `undefined`: falta chegar chunk. */
+  private standingPlace(x: number, z: number, y: number): Vector3 | null | undefined {
+    const { world } = this;
+    const { body, voxelsPerBlock: scale } = this.player!;
+    const ground = world.findGround(x, z, Math.round(y + 8 * scale), Math.round(y - 80 * scale), Math.ceil(body.dimensions.height));
+    if (typeof ground !== 'number') return ground;
+
+    const place = new Vector3(x + 0.5, ground + 1 + body.eyeHeight, z + 0.5);
+    const blocked = { isBlockSolid: (bx: number, by: number, bz: number) => world.isBlockSolid(bx, by, bz) || world.isBlockFluid(bx, by, bz) };
+    // Com voxels pequenos o corpo cobre varias colunas: numa encosta, ele se apoia na mais alta.
+    for (let lift = 0; lift < scale; lift++, place.y++) {
+      const box = body.getBounds(place);
+      for (const by of [box.minY, box.maxY]) {
+        for (const bx of [box.minX, box.maxX]) for (const bz of [box.minZ, box.maxZ]) {
+          if (world.isPending(Math.floor(bx), Math.floor(by), Math.floor(bz))) return undefined;
         }
       }
+      if (KinematicBody.intersectsSolid(blocked, box)) continue;
+      return KinematicBody.intersectsSolid(world, { ...box, minY: box.minY - 1, maxY: box.minY }) ? place : null;
+    }
+    return null;
+  }
+}
+
+/** Uma espiral quadrada de 10 aneis em volta do ponto, em passos de 3 blocos. */
+const SPAWN_COLUMNS: Array<[number, number]> = [];
+for (let ring = 0; ring <= 10; ring++) {
+  for (let dx = -ring; dx <= ring; dx++) {
+    for (let dz = -ring; dz <= ring; dz++) {
+      if (Math.max(Math.abs(dx), Math.abs(dz)) === ring) SPAWN_COLUMNS.push([dx, dz]);
     }
   }
 }

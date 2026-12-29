@@ -249,7 +249,15 @@
         </div>
         <div class="entry">
           <h3><code>drySurfaceAt(x, z, topY, bottomY)</code><span class="type">number | null</span></h3>
-          <div><p data-lang="pt">A altura do chão seco naquela coluna. Devolve <code>null</code> se ainda não carregou ou se está debaixo d’água.</p><p data-lang="en" lang="en" hidden>The height of dry ground in that column. Returns <code>null</code> if it has not loaded yet or is under water.</p></div>
+          <div><p data-lang="pt">A altura do chão seco naquela coluna. Se <code>topY</code> está dentro da rocha, procura para cima. Devolve <code>null</code> se ainda não carregou ou se está debaixo d’água.</p><p data-lang="en" lang="en" hidden>The height of dry ground in that column. If <code>topY</code> is inside rock, it searches upwards. Returns <code>null</code> if it has not loaded yet or is under water.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>findGround(x, z, topY, bottomY, clearance?)</code><span class="type">number | null | undefined</span></h3>
+          <div><p data-lang="pt">O mesmo, exigindo <code>clearance</code> voxels de ar em cima do chão. Devolve <code>undefined</code> enquanto o chunk de que depende não chega.</p><p data-lang="en" lang="en" hidden>The same, requiring <code>clearance</code> voxels of air above the ground. Returns <code>undefined</code> while the chunk it depends on has not arrived.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isPending(x, y, z)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Se o chunk daquele voxel está no alcance e ainda vai chegar.</p><p data-lang="en" lang="en" hidden>Whether the chunk holding that voxel is in range and still to arrive.</p></div>
         </div>
       </section>
       <section>
