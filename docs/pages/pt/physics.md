@@ -37,6 +37,22 @@ Uma entidade é um corpo com malha. Estenda `Entity`, mova em `update` e chame `
 
 A altura de `position` é a dos pés.
 
+## Objetos de cena
+
+O que tem geometria própria e não colide com a grade, como um marcador, um feixe ou um planeta, estende `SceneObject`: um `Group` do Three.js com `update`, em segundos, e `dispose`, que o tira de cena e libera a geometria e os materiais. `SceneObjects` guarda os de um tipo:
+
+@code scene.object.ts
+
+O terreno cobre o objeto e o objeto cobre o terreno, com malha ou com raymarch. A luz, a sombra e a névoa do mundo não chegam nele: elas são do material que você escolher. A posição é em voxels.
+
+Material guardado fora do objeto não é liberado sozinho. Faça isso em `release`.
+
+## Empurrar e puxar
+
+`bodiesWithin(mundo, jogador, centro, raio)` devolve o jogador e as entidades ao alcance de um ponto, com a direção, a distância e a proximidade, de 0 a 1. `push` soma uma velocidade ao corpo, em voxels por passo. Para puxar, use a direção com sinal trocado.
+
+Para escavar junto, use `ctx.world.editSphere`.
+
 ## Raio
 
 `raycastVoxel(mundo, origem, direcao, alcance)` responde o que está na mira. O último parâmetro, opcional, decide quais blocos param o raio. Ver [Leitura e edição](editing).

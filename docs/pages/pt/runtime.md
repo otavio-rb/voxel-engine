@@ -35,7 +35,7 @@ O contexto que ele recebe dá acesso a tudo:
 | `ctx.shaders`, `ctx.postProcessor` | [Efeitos de imagem](rendering) |
 | `ctx.voxelsPerBlock` | Escala do mundo |
 
-Os métodos `teleportToSpawn`, `setFlight`, `executeCommand`, `setShadersEnabled` e `setShaderQuality` completam o contexto.
+Os métodos `teleportToSpawn`, `switchDimension`, `setFlight`, `executeCommand`, `setShadersEnabled` e `setShaderQuality` completam o contexto.
 
 ## Eventos do contexto
 

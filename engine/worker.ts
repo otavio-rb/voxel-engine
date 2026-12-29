@@ -44,6 +44,7 @@ export {
   type VoxelToolOptions
 } from './world/VoxelTool';
 export { default as Sky } from './world/Sky';
+export { blendEnvironment, clearEnvironment, type Environment } from './world/Environment';
 export { Wind, WIND_GLSL, type WindOptions, type WindVector } from './world/Wind';
 export type { WorldGenerator, ChunkContext } from './world/WorldGenerator';
 export { WorldGeneratorRegistry, worldGeneratorRegistry } from './world/WorldGeneratorRegistry';

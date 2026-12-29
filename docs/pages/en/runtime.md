@@ -35,7 +35,7 @@ The context it receives gives access to everything:
 | `ctx.shaders`, `ctx.postProcessor` | [Image effects](rendering) |
 | `ctx.voxelsPerBlock` | World scale |
 
-The methods `teleportToSpawn`, `setFlight`, `executeCommand`, `setShadersEnabled` and `setShaderQuality` complete the context.
+The methods `teleportToSpawn`, `switchDimension`, `setFlight`, `executeCommand`, `setShadersEnabled` and `setShaderQuality` complete the context.
 
 ## Context events
 

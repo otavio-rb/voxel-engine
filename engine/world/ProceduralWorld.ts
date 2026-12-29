@@ -17,6 +17,7 @@ import {
 import WorkerPool, { type WorkerPoolStats } from './WorkerPool';
 import { ShadowMap, SHADOW_LAYER, type ShadowMapOptions } from '../render/ShadowMap';
 import Sky from './Sky';
+import { clearEnvironment, type Environment } from './Environment';
 import { createTerrainMaterials } from './terrainMaterials';
 import type { ChunkRenderer } from './ChunkRenderer';
 import { ChunkStore, type LoadedChunk, type StoredChunkData } from './ChunkStore';
@@ -225,10 +226,6 @@ export default class ProceduralWorld extends Group {
   private readonly waterMaterial: ShaderMaterial;
   private wireframeEnabled = false;
   private readonly sky: Sky;
-  private weatherFogNear: number | null = null;
-  private weatherFogFar: number | null = null;
-  private weatherFogColor: Color | null = null;
-  private stormChoppiness = 0.0;
 
   // ─── Water Simulation ─────────────────────────────────────────────────────
   private waterTickTimer = 0;
@@ -734,10 +731,13 @@ export default class ProceduralWorld extends Group {
     return this.waterMaterial;
   }
 
-  public setWeatherFog(near: number | null, far: number | null, color: Color | null): void {
-    this.weatherFogNear = near;
-    this.weatherFogFar = far;
-    this.weatherFogColor = color;
+  /**
+   * Muda o ar por cima da atmosfera da dimensao; `null` volta a so ela. Vale ate a proxima
+   * chamada: para uma passagem suave, chame a cada tick com `blendEnvironment`.
+   */
+  public setEnvironment(environment: Environment | null): void {
+    this.sky.environment = environment ?? clearEnvironment();
+    this.waterMaterial.uniforms.uStormChoppiness.value = Math.max(0, Math.min(1, this.sky.environment.waterRoughness));
   }
 
   /**
@@ -872,13 +872,6 @@ export default class ProceduralWorld extends Group {
     this.shadowEnabled = false;
   }
 
-  public setStormChoppiness(amount: number): void {
-    this.stormChoppiness = Math.max(0, Math.min(1.0, amount));
-    if (this.waterMaterial.uniforms.uStormChoppiness) {
-      this.waterMaterial.uniforms.uStormChoppiness.value = this.stormChoppiness;
-    }
-  }
-
   private updateVolumeFluids(): void {
     const start = performance.now();
     this.volumeFluids?.update(this.camera.position, this.camera.getWorldDirection(this.lookDirection), 0);
@@ -905,20 +898,21 @@ export default class ProceduralWorld extends Group {
       levelsDown: Math.min(this.verticalRenderDistanceDown, this.chunkYMax - this.chunkYMin)
     });
 
+    const { fogColor, fogNear, fogFar } = this.sky.environment;
     [this.opaqueMaterial, this.waterMaterial].forEach(mat => {
         mat.uniforms.uTime.value = this.elapsedTime;
         if (!this.isUnderwater) {
-          if (this.weatherFogColor) {
-            mat.uniforms.uSkyColor.value.copy(this.weatherFogColor);
+          if (fogColor) {
+            mat.uniforms.uSkyColor.value.copy(fogColor);
           } else {
             mat.uniforms.uSkyColor.value.copy(this.sky.ambient.color);
           }
         }
-        if (this.weatherFogNear !== null) {
-          mat.uniforms.uFogNear.value = this.weatherFogNear * this.voxelsPerBlock;
+        if (fogNear !== null) {
+          mat.uniforms.uFogNear.value = fogNear * this.voxelsPerBlock;
         }
-        if (this.weatherFogFar !== null) {
-          mat.uniforms.uFogFar.value = this.weatherFogFar * this.voxelsPerBlock;
+        if (fogFar !== null) {
+          mat.uniforms.uFogFar.value = fogFar * this.voxelsPerBlock;
         }
         mat.uniforms.uSunDirection.value.copy(this.sky.directional.position).normalize();
         mat.uniforms.uDaylight.value = this.sky.daylight;

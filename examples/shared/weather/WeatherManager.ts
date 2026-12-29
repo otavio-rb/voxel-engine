@@ -1,5 +1,5 @@
 import { Color, PerspectiveCamera, Scene, Vector2, Vector3 } from 'three';
-import { SceneObjects, type EngineContext, type Player, type ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, blendEnvironment, type EngineContext, type Environment, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 import { WeatherPass } from './WeatherPass';
 import { WeatherParticles } from './WeatherParticles';
 import { Tornado } from './Tornado';
@@ -13,18 +13,11 @@ export class WeatherManager {
   private readonly transitionDuration = 5.0; // 5 seconds smooth blending
 
   // Interpolated properties
-  private curCloudDensity = 0.0;
-  private curCloudColor = new Color(0xffffff);
-  private curSkyColor = new Color(0x87ceeb);
-  private curFogNear = 128.0;
-  private curFogFar = 256.0;
-  private curFogColor = new Color(0x87ceeb);
-  private curDaylightMult = 1.0;
+  private environment: Environment = WEATHER_PRESETS.clear.environment;
   private curWindSpeed = 2.0;
   private curWindDir = new Vector2(1, 0);
   private curRainIntensity = 0.0;
   private curSandIntensity = 0.0;
-  private curStormIntensity = 0.0;
 
   private weatherPass: WeatherPass;
   private particles: WeatherParticles;
@@ -103,7 +96,7 @@ export class WeatherManager {
     if (immediate) {
       this.currentWeather = type;
       this.transitionTimer = this.transitionDuration;
-      this.applyPreset(WEATHER_PRESETS[type], 1.0);
+      this.lerpPresets(WEATHER_PRESETS[type], WEATHER_PRESETS[type], 1);
     } else {
       this.transitionTimer = 0;
     }
@@ -142,7 +135,7 @@ export class WeatherManager {
         this.currentWeather = this.targetWeather;
       }
     } else {
-      this.applyPreset(toPreset, 1.0);
+      this.lerpPresets(toPreset, toPreset, 1);
     }
 
     // ── 2. Natural Weather Cycle ──
@@ -170,23 +163,15 @@ export class WeatherManager {
 
     // Em biomas de gelo, nevoeiro e nuvens adaptam para clima gélido
     if (isCold && effectiveRain > 0) {
-      this.curFogColor.lerp(new Color(0xd5e2f0), 0.7);
-      this.curCloudColor.lerp(new Color(0xc5d4e4), 0.6);
-      this.curDaylightMult = Math.max(0.4, this.curDaylightMult * 1.15); // Reflexo da neve
+      const env = this.environment;
+      env.fogColor?.lerp(new Color(0xd5e2f0), 0.7);
+      env.cloudColor?.lerp(new Color(0xc5d4e4), 0.6);
+      env.daylight = Math.max(0.4, env.daylight * 1.15); // Reflexo da neve
     }
 
     // ── 4. Atmospheric Sky & World Updates ──
-    const sky = this.world.getSky();
-    if (sky) {
-      sky.weatherCloudDensity = this.curCloudDensity;
-      sky.weatherCloudColor = this.curCloudColor;
-      sky.weatherSkyColor = this.curSkyColor;
-      sky.weatherDaylightFactor = this.curDaylightMult;
-      sky.weatherLightningFlash = this.lightningDecay;
-    }
-
-    this.world.setWeatherFog(this.curFogNear, this.curFogFar, this.curFogColor);
-    this.world.setStormChoppiness(this.curStormIntensity);
+    this.environment.flash = this.lightningDecay;
+    this.world.setEnvironment(this.environment);
 
     // ── 5. Particles (Rain, Snow in cold biomes, Sand in desert) ──
     this.particles.update(
@@ -226,33 +211,11 @@ export class WeatherManager {
   }
 
   private lerpPresets(a: WeatherPreset, b: WeatherPreset, t: number): void {
-    this.curCloudDensity = a.cloudDensity + (b.cloudDensity - a.cloudDensity) * t;
-    this.curCloudColor.set(a.cloudColor).lerp(new Color(b.cloudColor), t);
-    this.curSkyColor.set(a.skyColor).lerp(new Color(b.skyColor), t);
-    this.curFogNear = a.fogNear + (b.fogNear - a.fogNear) * t;
-    this.curFogFar = a.fogFar + (b.fogFar - a.fogFar) * t;
-    this.curFogColor.set(a.fogColor).lerp(new Color(b.fogColor), t);
-    this.curDaylightMult = a.daylightMultiplier + (b.daylightMultiplier - a.daylightMultiplier) * t;
+    this.environment = blendEnvironment(a.environment, b.environment, t);
     this.curWindSpeed = a.windSpeed + (b.windSpeed - a.windSpeed) * t;
     this.curWindDir.copy(a.windDir).lerp(b.windDir, t).normalize();
     this.curRainIntensity = a.rainIntensity + (b.rainIntensity - a.rainIntensity) * t;
     this.curSandIntensity = a.sandIntensity + (b.sandIntensity - a.sandIntensity) * t;
-    this.curStormIntensity = a.stormIntensity + (b.stormIntensity - a.stormIntensity) * t;
-  }
-
-  private applyPreset(p: WeatherPreset, intensity: number): void {
-    this.curCloudDensity = p.cloudDensity * intensity;
-    this.curCloudColor.set(p.cloudColor);
-    this.curSkyColor.set(p.skyColor);
-    this.curFogNear = p.fogNear;
-    this.curFogFar = p.fogFar;
-    this.curFogColor.set(p.fogColor);
-    this.curDaylightMult = p.daylightMultiplier;
-    this.curWindSpeed = p.windSpeed;
-    this.curWindDir.copy(p.windDir);
-    this.curRainIntensity = p.rainIntensity * intensity;
-    this.curSandIntensity = p.sandIntensity * intensity;
-    this.curStormIntensity = p.stormIntensity * intensity;
   }
 
   public triggerLightningStrike(targetPosition?: Vector3): void {

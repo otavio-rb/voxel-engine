@@ -6,7 +6,7 @@ Registre as dimensões no engine worker. O campo `generatorId` aponta para um ge
 
 ## Física
 
-`gravity` é a aceleração por passo, e 0,008 equivale à gravidade normal. A engine guarda os valores de `physics`, mas **não os aplica ao jogador**: chame `ctx.player.setGravity` ao trocar de dimensão, como no exemplo abaixo.
+`gravity` é a aceleração por passo, e 0,008 equivale à gravidade normal. `ctx.switchDimension` a aplica ao jogador; `friction` e `jumpForce` ficam guardados para a sua aplicação ler.
 
 ## Atmosfera
 
@@ -23,11 +23,27 @@ Registre as dimensões no engine worker. O campo `generatorId` aponta para um ge
 
 Para mostrar dados, use uma atmosfera neutra: sem ciclo de dia, com `alwaysLit` e luz branca. A cor de um voxel não deve mudar com a hora.
 
+## Mudanças no ar
+
+`ctx.world.setEnvironment` muda nuvens, luz, névoa e agitação da água por cima da atmosfera da dimensão. `blendEnvironment` calcula um ponto da passagem entre dois estados:
+
+@code environment.plugin.ts
+
+| Campo | Descrição |
+| --- | --- |
+| `cloudCover`, `cloudColor`, `skyColor` | Nuvens, de 0 a 1, e as cores que tingem o céu |
+| `fogNear`, `fogFar`, `fogColor` | Névoa, em blocos |
+| `daylight` | Multiplica a luz do sol e a ambiente |
+| `flash` | Clarão no céu inteiro, de 0 a 1 |
+| `waterRoughness` | Agitação da superfície da água, de 0 a 1 |
+
+Um campo `null` deixa o valor da dimensão. `setEnvironment(null)` desfaz tudo.
+
 ## Trocar
 
 - Na abertura, `world.initialDimension`.
 - Da página, `engine.regenerateWorld('moon')`.
-- De um plugin, `ctx.world.switchDimension`:
+- De um plugin, `ctx.switchDimension`, que também leva o jogador:
 
 @code dimension.plugin.ts
 

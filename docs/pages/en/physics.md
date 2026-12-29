@@ -37,6 +37,22 @@ An entity is a body with a mesh. Extend `Entity`, move it in `update` and call `
 
 The height of `position` is at the feet.
 
+## Scene objects
+
+Whatever has its own geometry and does not collide with the grid, such as a marker, a beam or a planet, extends `SceneObject`: a Three.js `Group` with `update`, in seconds, and `dispose`, which takes it out of the scene and frees its geometry and materials. `SceneObjects` holds those of one type:
+
+@code scene.object.ts
+
+The terrain covers the object and the object covers the terrain, with meshes or with raymarching. The world's light, shadow and fog do not reach it: they belong to the material you choose. The position is in voxels.
+
+A material kept outside the object is not freed on its own. Do that in `release`.
+
+## Pushing and pulling
+
+`bodiesWithin(world, player, center, radius)` returns the player and the entities within reach of a point, with the direction, the distance and the proximity, from 0 to 1. `push` adds a velocity to the body, in voxels per step. To pull, flip the direction.
+
+To dig as well, use `ctx.world.editSphere`.
+
 ## Rays
 
 `raycastVoxel(world, origin, direction, reach)` answers what is being targeted. The last, optional parameter decides which blocks stop the ray. See [Reading and editing](editing).

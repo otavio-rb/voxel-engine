@@ -153,10 +153,14 @@
       <nav data-lang="pt" class="text-xs text-slate-600"><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#o-jogador">O jogador</a>
 <a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#colisao">Colisão</a>
 <a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#entidades">Entidades</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#objetos-de-cena">Objetos de cena</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#empurrar-e-puxar">Empurrar e puxar</a>
 <a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#raio">Raio</a></nav>
 <nav data-lang="en" class="text-xs text-slate-600" lang="en" hidden><a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-the-player">The player</a>
 <a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-collision">Collision</a>
 <a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-entities">Entities</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-scene-objects">Scene objects</a>
+<a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-pushing-and-pulling">Pushing and pulling</a>
 <a class="block hover:text-emerald-700 py-1 pl-2 transition-colors" href="#en-rays">Rays</a></nav>
     </aside>
   <div class="md:pl-72 xl:pr-60">
@@ -215,6 +219,47 @@
 <span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
 <p><code>ctx.world.getEntityManager()</code> guarda as entidades e chama o <code>update</code> de cada uma a cada passo fixo, com o tempo em milissegundos. <code>entityRegistry</code> guarda fábricas por nome, para criar entidades a partir de um comando ou de um arquivo.</p>
 <p>A altura de <code>position</code> é a dos pés.</p>
+<h2 id="objetos-de-cena">Objetos de cena</h2>
+<p>O que tem geometria própria e não colide com a grade, como um marcador, um feixe ou um planeta, estende <code>SceneObject</code>: um <code>Group</code> do Three.js com <code>update</code>, em segundos, e <code>dispose</code>, que o tira de cena e libera a geometria e os materiais. <code>SceneObjects</code> guarda os de um tipo:</p>
+<figure class="code"><figcaption>scene.object.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">SceneObject</span><span class="tok-pun">,</span> <span class="tok-cls">SceneObjects</span><span class="tok-pun">,</span> bodiesWithin<span class="tok-pun">,</span> type <span class="tok-cls">EnginePlugin</span><span class="tok-pun">,</span> type <span class="tok-cls">FixedUpdateEvent</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">Mesh</span><span class="tok-pun">,</span> <span class="tok-cls">MeshBasicMaterial</span><span class="tok-pun">,</span> <span class="tok-cls">SphereGeometry</span><span class="tok-pun">,</span> type <span class="tok-cls">Vector3</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
+
+<span class="tok-com">/** Um pulso que cresce por dois segundos e some. */</span>
+<span class="tok-kw">class</span> <span class="tok-cls">Pulse</span> <span class="tok-kw">extends</span> <span class="tok-cls">SceneObject</span> <span class="tok-pun">{</span>
+  private age <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span>
+
+  <span class="tok-fn">constructor</span><span class="tok-pun">(</span>at<span class="tok-pun">:</span> <span class="tok-cls">Vector3</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">super</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span>position<span class="tok-pun">.</span><span class="tok-fn">copy</span><span class="tok-pun">(</span>at<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span><span class="tok-fn">add</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Mesh</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">SphereGeometry</span><span class="tok-pun">(</span><span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-kw">new</span> <span class="tok-fn">MeshBasicMaterial</span><span class="tok-pun">(</span><span class="tok-pun">{</span> color<span class="tok-pun">:</span> <span class="tok-num">0x66ccff</span><span class="tok-pun">,</span> wireframe<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+
+  <span class="tok-fn">update</span><span class="tok-pun">(</span>dtSeconds<span class="tok-pun">:</span> number<span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span>age <span class="tok-pun">+</span><span class="tok-pun">=</span> dtSeconds<span class="tok-pun">;</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span>scale<span class="tok-pun">.</span><span class="tok-fn">setScalar</span><span class="tok-pun">(</span><span class="tok-num">1</span> <span class="tok-pun">+</span> <span class="tok-kw">this</span><span class="tok-pun">.</span>age <span class="tok-pun">*</span> <span class="tok-num">6</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-kw">this</span><span class="tok-pun">.</span>age <span class="tok-pun">&gt;</span> <span class="tok-num">2</span><span class="tok-pun">)</span> <span class="tok-kw">this</span><span class="tok-pun">.</span><span class="tok-fn">dispose</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> pulsePlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'pulse'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">const</span> pulses <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">SceneObjects</span><span class="tok-pun">&lt;</span><span class="tok-cls">Pulse</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>scene<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    ctx<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">FixedUpdateEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'fixedUpdate'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> deltaMs <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> pulses<span class="tok-pun">.</span><span class="tok-fn">update</span><span class="tok-pun">(</span>deltaMs <span class="tok-pun">/</span> <span class="tok-num">1000</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>commands<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-str">'/pulse'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> center <span class="tok-pun">=</span> pulses<span class="tok-pun">.</span><span class="tok-fn">add</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Pulse</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>camera<span class="tok-pun">.</span>position<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">.</span>position<span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> <span class="tok-pun">{</span> entity<span class="tok-pun">,</span> away<span class="tok-pun">,</span> proximity<span class="tok-pun">,</span> push <span class="tok-pun">}</span> <span class="tok-kw">of</span> <span class="tok-fn">bodiesWithin</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>player<span class="tok-pun">,</span> center<span class="tok-pun">,</span> <span class="tok-num">12</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">if</span> <span class="tok-pun">(</span>entity<span class="tok-pun">)</span> <span class="tok-fn">push</span><span class="tok-pun">(</span>away<span class="tok-pun">.</span><span class="tok-fn">multiplyScalar</span><span class="tok-pun">(</span>proximity <span class="tok-pun">*</span> <span class="tok-num">0.4</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>O terreno cobre o objeto e o objeto cobre o terreno, com malha ou com raymarch. A luz, a sombra e a névoa do mundo não chegam nele: elas são do material que você escolher. A posição é em voxels.</p>
+<p>Material guardado fora do objeto não é liberado sozinho. Faça isso em <code>release</code>.</p>
+<h2 id="empurrar-e-puxar">Empurrar e puxar</h2>
+<p><code>bodiesWithin(mundo, jogador, centro, raio)</code> devolve o jogador e as entidades ao alcance de um ponto, com a direção, a distância e a proximidade, de 0 a 1. <code>push</code> soma uma velocidade ao corpo, em voxels por passo. Para puxar, use a direção com sinal trocado.</p>
+<p>Para escavar junto, use <code>ctx.world.editSphere</code>.</p>
 <h2 id="raio">Raio</h2>
 <p><code>raycastVoxel(mundo, origem, direcao, alcance)</code> responde o que está na mira. O último parâmetro, opcional, decide quais blocos param o raio. Ver <a href="/docs/editing/">Leitura e edição</a>.</p></article>
 <article data-lang="en" class="manual" lang="en" hidden><h2 id="en-the-player">The player</h2>
@@ -252,6 +297,47 @@
 <span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
 <p><code>ctx.world.getEntityManager()</code> holds the entities and calls <code>update</code> on each at every fixed step, with the time in milliseconds. <code>entityRegistry</code> stores factories by name, to create entities from a command or a file.</p>
 <p>The height of <code>position</code> is at the feet.</p>
+<h2 id="en-scene-objects">Scene objects</h2>
+<p>Whatever has its own geometry and does not collide with the grid, such as a marker, a beam or a planet, extends <code>SceneObject</code>: a Three.js <code>Group</code> with <code>update</code>, in seconds, and <code>dispose</code>, which takes it out of the scene and frees its geometry and materials. <code>SceneObjects</code> holds those of one type:</p>
+<figure class="code"><figcaption>scene.object.ts</figcaption><pre tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">SceneObject</span><span class="tok-pun">,</span> <span class="tok-cls">SceneObjects</span><span class="tok-pun">,</span> bodiesWithin<span class="tok-pun">,</span> type <span class="tok-cls">EnginePlugin</span><span class="tok-pun">,</span> type <span class="tok-cls">FixedUpdateEvent</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
+<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">Mesh</span><span class="tok-pun">,</span> <span class="tok-cls">MeshBasicMaterial</span><span class="tok-pun">,</span> <span class="tok-cls">SphereGeometry</span><span class="tok-pun">,</span> type <span class="tok-cls">Vector3</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
+
+<span class="tok-com">/** Um pulso que cresce por dois segundos e some. */</span>
+<span class="tok-kw">class</span> <span class="tok-cls">Pulse</span> <span class="tok-kw">extends</span> <span class="tok-cls">SceneObject</span> <span class="tok-pun">{</span>
+  private age <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span>
+
+  <span class="tok-fn">constructor</span><span class="tok-pun">(</span>at<span class="tok-pun">:</span> <span class="tok-cls">Vector3</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">super</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span>position<span class="tok-pun">.</span><span class="tok-fn">copy</span><span class="tok-pun">(</span>at<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span><span class="tok-fn">add</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Mesh</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">SphereGeometry</span><span class="tok-pun">(</span><span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-kw">new</span> <span class="tok-fn">MeshBasicMaterial</span><span class="tok-pun">(</span><span class="tok-pun">{</span> color<span class="tok-pun">:</span> <span class="tok-num">0x66ccff</span><span class="tok-pun">,</span> wireframe<span class="tok-pun">:</span> <span class="tok-kw">true</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+
+  <span class="tok-fn">update</span><span class="tok-pun">(</span>dtSeconds<span class="tok-pun">:</span> number<span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span>age <span class="tok-pun">+</span><span class="tok-pun">=</span> dtSeconds<span class="tok-pun">;</span>
+    <span class="tok-kw">this</span><span class="tok-pun">.</span>scale<span class="tok-pun">.</span><span class="tok-fn">setScalar</span><span class="tok-pun">(</span><span class="tok-num">1</span> <span class="tok-pun">+</span> <span class="tok-kw">this</span><span class="tok-pun">.</span>age <span class="tok-pun">*</span> <span class="tok-num">6</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-kw">this</span><span class="tok-pun">.</span>age <span class="tok-pun">&gt;</span> <span class="tok-num">2</span><span class="tok-pun">)</span> <span class="tok-kw">this</span><span class="tok-pun">.</span><span class="tok-fn">dispose</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">const</span> pulsePlugin<span class="tok-pun">:</span> <span class="tok-cls">EnginePlugin</span> <span class="tok-pun">=</span> <span class="tok-pun">{</span>
+  name<span class="tok-pun">:</span> <span class="tok-str">'pulse'</span><span class="tok-pun">,</span>
+  <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
+    <span class="tok-kw">const</span> pulses <span class="tok-pun">=</span> <span class="tok-kw">new</span> <span class="tok-cls">SceneObjects</span><span class="tok-pun">&lt;</span><span class="tok-cls">Pulse</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>scene<span class="tok-pun">)</span><span class="tok-pun">;</span>
+    ctx<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">FixedUpdateEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'fixedUpdate'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> deltaMs <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> pulses<span class="tok-pun">.</span><span class="tok-fn">update</span><span class="tok-pun">(</span>deltaMs <span class="tok-pun">/</span> <span class="tok-num">1000</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+    ctx<span class="tok-pun">.</span>commands<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-str">'/pulse'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+      <span class="tok-kw">const</span> center <span class="tok-pun">=</span> pulses<span class="tok-pun">.</span><span class="tok-fn">add</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Pulse</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>camera<span class="tok-pun">.</span>position<span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">.</span>position<span class="tok-pun">;</span>
+      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">const</span> <span class="tok-pun">{</span> entity<span class="tok-pun">,</span> away<span class="tok-pun">,</span> proximity<span class="tok-pun">,</span> push <span class="tok-pun">}</span> <span class="tok-kw">of</span> <span class="tok-fn">bodiesWithin</span><span class="tok-pun">(</span>ctx<span class="tok-pun">.</span>world<span class="tok-pun">,</span> ctx<span class="tok-pun">.</span>player<span class="tok-pun">,</span> center<span class="tok-pun">,</span> <span class="tok-num">12</span><span class="tok-pun">)</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
+        <span class="tok-kw">if</span> <span class="tok-pun">(</span>entity<span class="tok-pun">)</span> <span class="tok-fn">push</span><span class="tok-pun">(</span>away<span class="tok-pun">.</span><span class="tok-fn">multiplyScalar</span><span class="tok-pun">(</span>proximity <span class="tok-pun">*</span> <span class="tok-num">0.4</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-pun">}</span>
+    <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-pun">}</span>
+<span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre></figure>
+<p>The terrain covers the object and the object covers the terrain, with meshes or with raymarching. The world's light, shadow and fog do not reach it: they belong to the material you choose. The position is in voxels.</p>
+<p>A material kept outside the object is not freed on its own. Do that in <code>release</code>.</p>
+<h2 id="en-pushing-and-pulling">Pushing and pulling</h2>
+<p><code>bodiesWithin(world, player, center, radius)</code> returns the player and the entities within reach of a point, with the direction, the distance and the proximity, from 0 to 1. <code>push</code> adds a velocity to the body, in voxels per step. To pull, flip the direction.</p>
+<p>To dig as well, use <code>ctx.world.editSphere</code>.</p>
 <h2 id="en-rays">Rays</h2>
 <p><code>raycastVoxel(world, origin, direction, reach)</code> answers what is being targeted. The last, optional parameter decides which blocks stop the ray. See <a href="/docs/editing/">Reading and editing</a>.</p></article>
 
