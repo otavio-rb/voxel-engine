@@ -1,6 +1,6 @@
 import type { EnginePlugin, FixedUpdateEvent, VoxelEditEvent } from '@voxel/engine/worker';
 import NetworkClient from '../network/NetworkClient';
-import { WORLD_REGENERATED, type WorldRegeneratedEvent } from './dimensions';
+import { WORLD_REGENERATED, type WorldRegeneratedEvent } from '../../shared/plugins/dimensions';
 
 /** Multiplayer sync over WebSocket (`/ws`), connected when the game starts. */
 export const networkPlugin: EnginePlugin = {

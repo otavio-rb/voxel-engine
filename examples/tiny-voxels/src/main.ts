@@ -1,5 +1,5 @@
 import { SpatialAudio, VoxelEngine, type EngineStats, type PadBrand } from '@voxel/engine';
-import UI from '../../game/ui/UI';
+import UI from '../../shared/ui/UI';
 import { registerBlocks, TINY_BLOCK_METAS } from './content/blocks';
 import { DEFAULT_HOTBAR, VOXELS_PER_BLOCK } from './config';
 import { BRUSH_RADII, DEFAULT_BRUSH, brushLabel, type BrushAction } from './brush';
@@ -40,7 +40,7 @@ function categories(): Record<string, Set<number>> {
 }
 
 /**
- * Tela do tiny-voxels: a mesma interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele),
+ * Tela do tiny-voxels: a interface comum dos exemplos (`examples/shared/ui/UI.ts` e o CSS dela),
  * com os blocos daqui e um menu com o que faz sentido aqui.
  */
 class TinyGame implements ActionTarget {

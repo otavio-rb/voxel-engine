@@ -60,7 +60,7 @@ The generator is called `default` because that is the name the default dimension
 | Shift | Sneak, or go down while flying |
 | Ctrl, or W twice | Sprint |
 
-The engine delivers clicks, the wheel and keys, but does not decide what they do: see [Clicks](runtime#clicks). Menus, chat, inventory and the block bar belong to your application, and a ready-made version lives in `examples/game/ui/` and `examples/shared/`.
+The engine delivers clicks, the wheel and keys, but does not decide what they do: see [Clicks](runtime#clicks). Menus, chat, inventory and the block bar belong to your application, and a ready-made version lives in `examples/shared/`.
 
 ## Next step
 

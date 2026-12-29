@@ -1,7 +1,7 @@
 import { Vector3, Color } from 'three';
 import { ProceduralWorld } from '@voxel/engine/worker';
 import { Player } from '@voxel/engine/worker';
-import { gameDimensions, type DimensionTravelOptions, type GameDimension } from '../../shared/gameDimensions';
+import { gameDimensions, type DimensionTravelOptions, type GameDimension } from '../gameDimensions';
 import { DimensionalRift } from '../effects/DimensionalRift';
 
 export class DimensionManager {

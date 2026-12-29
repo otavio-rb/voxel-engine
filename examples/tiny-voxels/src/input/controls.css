@@ -1,4 +1,4 @@
-/* Toque e controle de videogame, no mesmo estilo da interface do jogo (../../../game/style.css). */
+/* Toque e controle de videogame, no mesmo estilo da interface do jogo (../../../shared/style.css). */
 .touch, .chat-quick, #options [data-for], .options-reload[hidden] { display: none; }
 
 .options { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }

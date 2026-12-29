@@ -1,10 +1,10 @@
 import type { EnginePlugin } from '@voxel/engine/worker';
-import { blockParticlesPlugin } from './blockParticles';
-import { dimensionsPlugin } from './dimensions';
-import { effectsPlugin } from './effects';
-import { volcanoPlugin } from './volcano';
-import { weatherPlugin } from './weather';
-import { wildlifePlugin } from './wildlife';
+import { blockParticlesPlugin } from '../../shared/plugins/blockParticles';
+import { dimensionsPlugin } from '../../shared/plugins/dimensions';
+import { effectsPlugin } from '../../shared/plugins/effects';
+import { volcanoPlugin } from '../../shared/plugins/volcano';
+import { weatherPlugin } from '../../shared/plugins/weather';
+import { wildlifePlugin } from '../../shared/plugins/wildlife';
 
 const menuPlugin: EnginePlugin = {
   name: 'menu',

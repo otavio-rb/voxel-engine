@@ -1,4 +1,4 @@
-/* Tamanho do pincel, no estilo da barra de blocos do jogo (../../game/style.css). */
+/* Tamanho do pincel, no estilo da barra de blocos do jogo (../../shared/style.css). */
 .brush {
   display: flex;
   flex-direction: column;

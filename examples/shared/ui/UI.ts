@@ -2,7 +2,7 @@ import { blockRegistry, BlockConfig, type EngineStats } from '@voxel/engine';
 
 export type UIStats = EngineStats;
 
-const BLOCK_NAMES: Record<number, string> = {
+export const BLOCK_NAMES: Record<number, string> = {
   0: 'Pedra',
   1: 'Terra',
   2: 'Grama',
@@ -74,73 +74,34 @@ const BLOCK_NAMES: Record<number, string> = {
   69: 'Flor de Esporos',
   70: 'Flor da Caverna',
   71: 'Raízes Suspensas',
-  72: 'Folha-Gota',
-  73: 'Preto Profundo',
-  74: 'Asfalto / Solo Escuro',
-  75: 'Grafite Urbano',
-  76: 'Concreto Escuro',
-  77: 'Concreto Estrutural',
-  78: 'Concreto Médio',
-  79: 'Concreto Claro',
-  80: 'Pedra / Pavimento',
-  81: 'Mármore Claro',
-  82: 'Reboco Alvo',
-  83: 'Branco Aparente',
-  84: 'Branco Puro',
-  85: 'Terracota Escura',
-  86: 'Cerâmica Clara',
-  87: 'Vermelho Nobre',
-  88: 'Cobre / Bronze',
-  89: 'Ocre / Areia',
-  90: 'Argila Queimada',
-  91: 'Dourado / Mostarda',
-  92: 'Amarelo Claro',
-  93: 'Oliva Escuro',
-  94: 'Oliva Médio',
-  95: 'Verde Musgo',
-  96: 'Verde Oliva Claro',
-  97: 'Verde Floresta',
-  98: 'Verde Esmeralda',
-  99: 'Verde Folhagem',
-  100: 'Verde Primavera',
-  101: 'Folhagem Natural',
-  102: 'Menta / Turquesa',
-  103: 'Verde Água',
-  104: 'Verde Mar',
-  105: 'Ciano Urbano',
-  106: 'Azul Celeste',
-  107: 'Azul Petróleo',
-  108: 'Azul Cobalto',
-  109: 'Azul Escuro',
-  110: 'Azul Índigo',
-  111: 'Azul Céu',
-  112: 'Azul Real',
-  113: 'Vidro / Água',
-  114: 'Violeta Profundo',
-  115: 'Púrpura',
-  116: 'Lavanda',
-  117: 'Lilás Claro',
-  118: 'Magenta Escuro',
-  119: 'Bordeaux',
-  120: 'Rosa Antigo',
-  121: 'Carmim',
-  122: 'Rosa Claro',
-  123: 'Coral Escuro',
-  124: 'Coral Claro',
-  125: 'Verde Gramado',
-  126: 'Vermelho Puro',
-  127: 'Verde Copa'
+  72: 'Folha-Gota'
 };
 
-const CATEGORIES: Record<string, Set<number>> = {
-  urban: new Set([73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]),
-  building: new Set([0, 41, 42, 56, 57, 11, 14, 15, 19, 20, 30, 40, 44, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114, 115, 116, 117, 118, 119, 120, 121, 122, 123, 124, 125, 126, 127]),
-  nature: new Set([1, 2, 3, 4, 9, 10, 27, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 58, 59, 60, 68, 69, 70, 71, 72, 17, 18, 97, 98, 99, 100, 101, 125, 127]),
+export const CATEGORIES: Record<string, Set<number>> = {
+  building: new Set([0, 41, 42, 56, 57, 11, 14, 15, 19, 20, 30, 40, 44]),
+  nature: new Set([1, 2, 3, 4, 9, 10, 27, 28, 29, 32, 33, 34, 35, 36, 37, 38, 39, 58, 59, 60, 68, 69, 70, 71, 72, 17, 18]),
   fungi: new Set([53, 63, 64, 65, 66, 61, 62, 67, 49, 50, 51, 52, 45, 46, 47, 48, 69, 70, 71, 72, 43, 54, 55]),
   special: new Set([6, 13, 12, 7, 8, 16, 21, 22, 23, 24, 25, 26, 31, 68])
 };
 
+/** O que muda de um exemplo para outro. Sem nada, vale o que esta aqui. */
+export interface UIOptions {
+  blockNames?: Record<number, string>;
+  /** Blocos de cada aba do inventario, pela chave `data-cat` do botao. */
+  categories?: Record<string, Set<number>>;
+  /** Os 9 blocos iniciais da barra. */
+  hotbar?: number[];
+  /** So estes blocos aparecem no inventario. Sem a lista, todos os registrados. */
+  catalog?: Set<number>;
+  /** Falso para abrir o inventario sem o cursor na busca: no celular o teclado cobriria os blocos. */
+  focusSearch?: () => boolean;
+  /** Uma secao a mais no painel F3, montada a cada atualizacao. */
+  extraStats?: () => { title: string; rows: Array<[label: string, value: string]> };
+}
+
 export default class UI {
+  private readonly blockNames: Record<number, string>;
+  private readonly categories: Record<string, Set<number>>;
   private readonly statsEl: HTMLElement | null;
   private readonly chatEl: HTMLElement;
   private readonly inputContainerEl: HTMLElement | null;
@@ -157,7 +118,7 @@ export default class UI {
   private readonly invCategoryBtns: NodeListOf<HTMLButtonElement>;
 
   // Hotbar state (strictly 9 slots)
-  private hotbarSlots: number[] = [74, 77, 80, 81, 84, 101, 125, 126, 113];
+  private hotbarSlots: number[] = [2, 0, 1, 9, 10, 53, 63, 61, 66];
   private selectedSlotIndex = 0;
   private currentCategory = 'all';
   private hoveredCatalogBlockId: number | null = null;
@@ -186,7 +147,10 @@ export default class UI {
   private measuredProcessMemoryBytes = 0;
   private lastMeasureTime = 0;
 
-  constructor() {
+  constructor(private readonly options: UIOptions = {}) {
+    this.blockNames = options.blockNames ?? BLOCK_NAMES;
+    this.categories = options.categories ?? CATEGORIES;
+    if (options.hotbar) this.hotbarSlots = [...options.hotbar];
     this.statsEl   = document.querySelector<HTMLElement>('#stats');
     this.initPerformanceHUD();
     this.chatEl    = document.querySelector<HTMLElement>('.chat')!;
@@ -359,7 +323,7 @@ export default class UI {
       this.renderCatalog();
       if (this.invSearchEl) {
         this.invSearchEl.value = '';
-        setTimeout(() => this.invSearchEl?.focus(), 50);
+        if (this.options.focusSearch?.() ?? true) setTimeout(() => this.invSearchEl?.focus(), 50);
       }
       this.onToggleInventory?.(true);
       return true;
@@ -473,16 +437,17 @@ export default class UI {
     // Filtra blocos que devem ser visíveis no inventário criativo
     const visibleBlocks = allBlocks.filter((b) => {
       if (b.id < 0 || b.air) return false;
+      if (this.options.catalog && !this.options.catalog.has(b.id)) return false;
 
       // Filtro de categoria
       if (this.currentCategory !== 'all') {
-        const catSet = CATEGORIES[this.currentCategory];
+        const catSet = this.categories[this.currentCategory];
         if (!catSet || !catSet.has(b.id)) return false;
       }
 
       // Filtro de busca por nome ou ID
       if (query !== '') {
-        const ptName = (BLOCK_NAMES[b.id] || '').toLowerCase();
+        const ptName = (this.blockNames[b.id] || '').toLowerCase();
         const enName = b.name.toLowerCase();
         const idStr = b.id.toString();
         return ptName.includes(query) || enName.includes(query) || idStr === query;
@@ -557,7 +522,7 @@ export default class UI {
   }
 
   public getBlockDisplayName(blockId: number): string {
-    if (BLOCK_NAMES[blockId]) return BLOCK_NAMES[blockId];
+    if (this.blockNames[blockId]) return this.blockNames[blockId];
     const b = blockRegistry.get(blockId);
     if (b) {
       return b.name.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
@@ -941,6 +906,13 @@ export default class UI {
     const renderCalls = `${stats.calls} chamadas / ${stats.triangles.toLocaleString('pt-BR')} triângulos`;
     const memory = `${stats.geometries} geometrias / ${stats.textures} texturas`;
 
+    const extra = this.options.extraStats?.();
+    const extraSection = extra ? `
+      <div class="stat-section">
+        <div class="stat-section-title">${extra.title}</div>
+        ${extra.rows.map(([label, value]) => `<div class="stat-row"><span class="stat-label">${label}</span> <span class="stat-value">${value}</span></div>`).join('')}
+      </div>` : '';
+
     this.statsEl.innerHTML = `
       <div class="stat-section">
         <div class="stat-section-title">DESEMPENHO (F3)</div>
@@ -970,7 +942,7 @@ export default class UI {
         <div class="stat-row"><span class="stat-label">Dimensão</span> <span class="stat-value">${dimension} (${chunks})</span></div>
         <div class="stat-row"><span class="stat-label">Cena</span> <span class="stat-value">${renderCalls}</span></div>
         <div class="stat-row"><span class="stat-label">Buffers</span> <span class="stat-value">${memory}</span></div>
-      </div>
+      </div>${extraSection}
     `;
   }
 }

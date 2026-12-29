@@ -1,7 +1,8 @@
 import { VoxelEngine, EngineStats } from '@voxel/engine';
 import EngineWorker from './workers/engine.worker.ts?worker';
-import UI, { UIStats } from './ui/UI';
-import MobileControls from './ui/MobileControls';
+import UI, { UIStats } from '../shared/ui/UI';
+import { GEO_UI } from './ui/options';
+import MobileControls from '../shared/ui/MobileControls';
 import { WorldType } from './types';
 import { registerBlocks } from './content/blocks';
 import { clearGeoCache, type GeoStatusPayload } from './content/generators/Google3DTilesVoxelizer';
@@ -34,7 +35,7 @@ class Game {
 
   constructor() {
     registerBlocks();
-    this.ui = new UI();
+    this.ui = new UI(GEO_UI);
 
     const canvas = document.querySelector<HTMLCanvasElement>('#scene')!;
     this.engine = new VoxelEngine({

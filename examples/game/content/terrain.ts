@@ -1,5 +1,5 @@
-import { registerBlocks } from './blocks';
-import { registerGenerators } from './generators';
+import { registerBlocks } from '../../shared/content/blocks';
+import { registerGenerators } from '../../shared/content/generators';
 
 /**
  * Content needed by chunk workers: block definitions (meshing) and terrain generators.

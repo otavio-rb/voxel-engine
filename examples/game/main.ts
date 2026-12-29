@@ -1,9 +1,9 @@
 import EngineWorker from './workers/engine.worker.ts?worker';
 import { VoxelEngine, EngineStats } from '@voxel/engine';
-import UI, { UIStats } from './ui/UI';
-import MobileControls from './ui/MobileControls';
+import UI, { UIStats } from '../shared/ui/UI';
+import MobileControls from '../shared/ui/MobileControls';
 import { WorldType } from './types';
-import { registerBlocks } from './content/blocks';
+import { registerBlocks } from '../shared/content/blocks';
 
 const WORLD_DESCRIPTIONS: Record<string, string> = {
   [WorldType.Standard]: 'Mundo padrão: Vastas florestas (carvalho, bétula, pinheiros, cerejeiras, selva), desertos com cactos e tundras com biomas em macro-escala. Por baixo, cavernas em camadas: rocha nua à superfície e, à medida que se desce, carso calcário, grutas verdejantes, florestas fúngicas, veios de cristal com geodos de ametista e, no fundo, o abismo de lava. Ravinas, poços e salões com lagos ligam tudo.',

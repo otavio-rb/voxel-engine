@@ -2,7 +2,7 @@ import { runEngineWorker } from '@voxel/engine/worker';
 import { gameModesPlugin } from '../../shared/gameModes';
 import { HotbarPlugin } from '../../shared/hotbar';
 import { registerGameContent } from '../content';
-import { BlockType } from '../content/blocks';
+import { BlockType } from '../../shared/content/blocks';
 import { gamePlugins } from '../plugins';
 import ChunkWorker from './chunk.worker.ts?worker';
 

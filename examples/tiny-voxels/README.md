@@ -190,7 +190,7 @@ src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
   plugins/      escultor (pincel de cavar e construir), jogador, fluidos e som ambiente
   sounds.ts     os sons, gerados por codigo
-  main.ts       menu, atalhos e a interface do jogo de blocos (`examples/game/ui/UI.ts` e o CSS dele)
+  main.ts       menu, atalhos e a interface comum dos exemplos (`examples/shared/ui/UI.ts` e o CSS dela)
   workers/      entradas do engine worker, do chunk worker e do worker de fluido
 ```
 

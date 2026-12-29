@@ -1,6 +1,6 @@
 import { Vector3 } from 'three';
 import { type EnginePlugin, type FixedUpdateEvent, type RenderEvent } from '@voxel/engine/worker';
-import { gameDimensions } from '../../shared/gameDimensions';
+import { gameDimensions } from '../gameDimensions';
 import { DimensionManager } from '../dimensions/DimensionManager';
 import { PortalWarp } from '../effects/PortalWarp';
 import { applyShaderQuality } from '../effects/ShaderQuality';
