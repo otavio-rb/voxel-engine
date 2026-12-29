@@ -61,8 +61,17 @@ Para animar em `render` algo que se move em `fixedUpdate`, interpole com `alpha`
 
 ## Cliques
 
-A engine não quebra nem coloca nada sozinha: ela entrega o clique, e um plugin decide.
+A engine entrega o clique, e um plugin decide o que ele faz. Para editar voxels, use a `VoxelTool`: ela mira, mostra o contorno, repete enquanto o botão está segurado e emite `voxel:edit` no worker e na página.
 
 @code clicks.plugin.ts
 
-Os jogos do repositório usam uma versão completa, com contorno, repetição ao segurar e barra de blocos, em `examples/shared/blockInteraction.ts`. O exemplo de [lidar](practical#lidar-de-drone) usa o mesmo evento para medir distâncias.
+`before` recebe a edição antes de ela acontecer. Mude `radius`, `center` ou `material`, ou devolva `false` para cancelar. Com `radius` zero, a edição é de um voxel só.
+
+| Campo de `voxel:edit` | Conteúdo |
+| --- | --- |
+| `action` | `remove` ou `add` |
+| `position`, `normal` | O voxel editado e a face atingida |
+| `material` | O bloco que saiu ou que entrou |
+| `radius` | Raio da esfera, ou zero |
+
+Troque `tool.material` quando a pessoa escolher outro bloco. A barra de blocos dos jogos do repositório faz isso, em `examples/shared/hotbar.ts`. O exemplo de [lidar](practical#lidar-de-drone) usa o clique para medir distâncias, sem a ferramenta.

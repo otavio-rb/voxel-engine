@@ -36,6 +36,13 @@ export {
 } from './blocks/BlockRegistry';
 
 export { default as ProceduralWorld, type ProceduralWorldOptions, type ChunkReadyEvent, type SphereEditMode } from './world/ProceduralWorld';
+export {
+  VoxelTool,
+  type VoxelAction,
+  type VoxelEdit,
+  type VoxelEditEvent,
+  type VoxelToolOptions
+} from './world/VoxelTool';
 export { default as Sky } from './world/Sky';
 export { Wind, WIND_GLSL, type WindOptions, type WindVector } from './world/Wind';
 export type { WorldGenerator, ChunkContext } from './world/WorldGenerator';

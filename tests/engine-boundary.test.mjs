@@ -62,33 +62,34 @@ test('exemplos: criativo e sobrevivencia trocam o modo e respondem no chat; o at
   assert.equal(ctx.commands.entries().filter((e) => [e.name, ...e.aliases].includes('/fly')).length, 1);
 });
 
-test('exemplos: a barra de blocos, quebrar e colocar vem do plugin, pela entrada que a engine entrega', async (t) => {
-  const { ctx, sent, rest: [{ BlockInteractionPlugin }, { blockRegistry }] } =
-    await setup(t, '/examples/shared/blockInteraction.ts', '/engine/blocks/BlockRegistry.ts');
+test('ferramenta de voxel: sem barra, edita um voxel ou uma esfera, repete, e pode ser cancelada; a barra dos exemplos escolhe o material', async (t) => {
+  const { ctx, sent, rest: [{ HotbarPlugin }, { VoxelTool }, { blockRegistry }] } =
+    await setup(t, '/examples/shared/hotbar.ts', '/engine/world/VoxelTool.ts', '/engine/blocks/BlockRegistry.ts');
   for (const id of [1, 2, 3]) blockRegistry.register({ id, name: `b${id}`, color: 0xffffff });
   const blocks = new Map([['0,0,-3', 1]]), edits = [];
   ctx.world = {
     voxelsPerBlock: 1, getBlock: (x, y, z) => blocks.get(`${x},${y},${z}`) ?? -1,
     destroyBlock: () => edits.push('destroy'), addBlock: (_p, _n, type) => edits.push(type),
+    editSphere: (c, radius, mode, type) => edits.push([c.x, c.y, c.z, radius, mode, type].join()),
     setBlockOutline: (...at) => edits.push(at.slice(0, 3).join()), clearBlockOutline() {}
   };
   ctx.camera.position.set(0.5, 0.5, 0.5);
   ctx.camera.updateMatrixWorld();
-  const click = (button) => { sent.length = 0; ctx.emit('mousedown', button); ctx.emit('mouseup', button); return sent.map(([event, p]) => [event, p.position, p.blockType]); };
+  const click = (button) => { sent.length = 0; ctx.emit('mousedown', button); ctx.emit('mouseup', button); return sent.map(([event, p]) => [event, p.action, p.position, p.material]); };
 
   assert.deepEqual(click(0), [], 'sem o plugin, o clique nao edita nada');
   assert.deepEqual(edits, []);
 
-  const plugin = new BlockInteractionPlugin([1, 2]), heard = [];
+  const plugin = new HotbarPlugin([1, 2]), heard = [];
   plugin.setup(ctx);
   assert.deepEqual(sent, [], 'a barra inicial nao avisa ninguem');
-  ctx.on('block:break', (e) => heard.push(e.blockType));
+  ctx.on('voxel:edit', (e) => heard.push(e.material));
 
-  assert.deepEqual(click(0), [['block:break', { x: 0, y: 0, z: -3 }, 1]]);
+  assert.deepEqual(click(0), [['voxel:edit', 'remove', { x: 0, y: 0, z: -3 }, 1]]);
   assert.deepEqual(heard, [1]);
   const selected = (act) => { sent.length = 0; act(); return sent.map(([event, p]) => [event, p.type, p.slot]); };
   assert.deepEqual(selected(() => ctx.emit('keydown', '2')), [['selection_change', 2, 1]]);
-  assert.deepEqual(click(2), [['block:place', { x: 0, y: 0, z: -2 }, 2]]);
+  assert.deepEqual(click(2), [['voxel:edit', 'add', { x: 0, y: 0, z: -2 }, 2]]);
   assert.deepEqual(selected(() => ctx.emit('wheel', 1)), [['selection_change', 1, 0]]);
   assert.deepEqual(selected(() => ctx.emit('message:hotbar:set', [3, 2])), [['selection_change', 3, 0]]);
   assert.deepEqual(selected(() => ctx.emit('message:hotbar:slot', 1)), [['selection_change', 2, 1]]);
@@ -98,6 +99,23 @@ test('exemplos: a barra de blocos, quebrar e colocar vem do plugin, pela entrada
   ctx.emit('lock', true);
   ctx.emit('render', { alpha: 0, frameDeltaMs: 16 });
   assert.equal(edits.at(-1), '0,0,-3', 'contorno no bloco da mira');
+
+  const { tool } = plugin;
+  edits.length = 0;
+  tool.setActive(false);
+  tool.before = ({ action }) => action !== 'remove';
+  assert.deepEqual([click(0), edits], [[], []], 'cancelada');
+
+  const free = new VoxelTool(ctx, { material: 7, before: (edit) => { edit.radius = 2; edit.center.set(1, 2, 3); } });
+  free.press('add');
+  assert.deepEqual(edits, ['1,2,3,2,fill,7']);
+  free.setActive(true);
+  free.update(69);
+  assert.equal(edits.filter((e) => e.endsWith?.('7')).length, 1);
+  free.update(1);
+  free.release('add');
+  free.update(500);
+  assert.equal(edits.filter((e) => e.endsWith?.('7')).length, 2, 'repete a cada 70 ms, ate soltar');
 });
 
 test('fronteira: vocabulario de jogo e nome de exemplo em engine/ reprovam, tambem dentro de nomes e comentarios', (t) => {

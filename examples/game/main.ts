@@ -1,6 +1,5 @@
 import EngineWorker from './workers/engine.worker.ts?worker';
 import { VoxelEngine, EngineStats } from '@voxel/engine';
-import type { BlockInteractionEvent } from '../shared/blockInteraction';
 import UI, { UIStats } from './ui/UI';
 import MobileControls from './ui/MobileControls';
 import { WorldType } from './types';
@@ -209,14 +208,6 @@ class Game {
       } else if (type === 'kamehameha') {
         this.playKamehamehaSound(charge ?? 1.0);
       }
-    });
-
-    this.engine.on<BlockInteractionEvent>('block:break', ({ position, blockType }) => {
-      // Evento de bloco quebrado disparado pela engine
-    });
-
-    this.engine.on<BlockInteractionEvent>('block:place', ({ position, blockType }) => {
-      // Evento de bloco colocado disparado pela engine
     });
 
     this.engine.on<{ isLocked: boolean; wasLocked: boolean }>('lock_change', ({ isLocked, wasLocked }) => {

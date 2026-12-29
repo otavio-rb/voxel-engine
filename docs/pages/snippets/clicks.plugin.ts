@@ -1,15 +1,15 @@
-import { raycastVoxel, type EnginePlugin } from '@voxel/engine/worker';
-import { Vector3 } from 'three';
+import { VoxelTool, type EnginePlugin } from '@voxel/engine/worker';
 
 export const buildPlugin: EnginePlugin = {
   name: 'build',
   setup(ctx) {
-    const direction = new Vector3();
-    ctx.on<number>('mousedown', (button) => {
-      const hit = raycastVoxel(ctx.world, ctx.camera.position, ctx.camera.getWorldDirection(direction), 8);
-      if (!hit) return;
-      if (button === 0) ctx.world.destroyBlock(hit.point, hit.faceNormal);
-      if (button === 2) ctx.world.addBlock(hit.point, hit.faceNormal, 1);
+    const tool = new VoxelTool(ctx, {
+      material: 1,
+      before: (edit) => {
+        if (edit.center.y < 4) return false; // o piso do mundo nao se edita
+        if (edit.action === 'remove') edit.radius = 3;
+      }
     });
+    tool.listen(ctx);
   }
 };

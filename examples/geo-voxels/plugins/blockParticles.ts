@@ -1,5 +1,4 @@
-import { blockRegistry, type EnginePlugin } from '@voxel/engine/worker';
-import type { BlockInteractionEvent } from '../../shared/blockInteraction';
+import { blockRegistry, type EnginePlugin, type VoxelEditEvent } from '@voxel/engine/worker';
 
 /** Fragments per axis inside the broken block (4×4×4 = 64, like Minecraft). */
 const GRID = 4;
@@ -8,9 +7,9 @@ const GRID = 4;
 export const blockParticlesPlugin: EnginePlugin = {
   name: 'block-particles',
   setup(ctx) {
-    ctx.on<BlockInteractionEvent>('block:break', ({ position: { x, y, z }, blockType }) => {
-      if (blockType === undefined || blockType < 0) return;
-      const baseColor = blockRegistry.getColor(blockType);
+    ctx.on<VoxelEditEvent>('voxel:edit', ({ action, position: { x, y, z }, material }) => {
+      if (action !== 'remove') return;
+      const baseColor = blockRegistry.getColor(material);
 
       for (let i = 0; i < GRID; i++) {
         for (let j = 0; j < GRID; j++) {

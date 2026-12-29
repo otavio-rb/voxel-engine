@@ -1,6 +1,6 @@
 import { BufferGeometry, Float32BufferAttribute, LineBasicMaterial, LineSegments, Vector3 } from 'three';
-import { type EngineContext, type EnginePlugin, blockRegistry, raycastVoxel } from '@voxel/engine/worker';
-import type { BlockInteractionPlugin } from '../../../shared/blockInteraction';
+import { type EngineContext, type EnginePlugin, blockRegistry, type VoxelAction, type VoxelRaycastHit } from '@voxel/engine/worker';
+import type { HotbarPlugin } from '../../../shared/hotbar';
 import { BRUSH_RADII, DEFAULT_BRUSH, brushCenter, keepForward, playerBox, type BrushAction, type BrushSizes } from '../brush';
 import { PLAYER_BODY, REACH } from '../config';
 import type { SetBrushMessage } from '../types';
@@ -28,13 +28,13 @@ export class SculptorPlugin implements EnginePlugin {
   private readonly look = new Vector3();
   private readonly center = new Vector3();
 
-  constructor(private readonly blocks: BlockInteractionPlugin) {}
+  constructor(private readonly hotbar: HotbarPlugin) {}
 
   public setup(ctx: EngineContext): void {
-    const { player } = ctx, { interaction } = this.blocks;
-    if (!interaction || !player) return;
+    const { player } = ctx, { tool } = this.hotbar;
+    if (!tool || !player) return;
 
-    interaction.reach = REACH;
+    tool.reach = REACH;
 
     const max = BRUSH_RADII[BRUSH_RADII.length - 1];
     ctx.onMessage<SetBrushMessage>('tiny:set_brush', (data) => {
@@ -55,27 +55,20 @@ export class SculptorPlugin implements EnginePlugin {
       ctx.emitToMain('tiny:notice', { text: fits ? `Escala do personagem ajustada para ${val}x.` : 'Não há espaço para crescer aqui.' });
     });
 
-    const aim = () => {
+    const place = (hit: VoxelRaycastHit, action: BrushAction) => {
       ctx.camera.getWorldDirection(this.look);
-      const hit = raycastVoxel(ctx.world, ctx.camera.position, this.look, interaction.reach);
-      return hit?.hit ? hit : null;
-    };
-    type Hit = NonNullable<ReturnType<typeof aim>>;
-    const place = (hit: Hit, action: BrushAction) => {
       keepForward(this.look, ctx.camera);
-      const solid = blockRegistry.isSolid(interaction.getSelectedBlockType());
+      const solid = blockRegistry.isSolid(tool.material);
       return brushCenter(this.center, hit, this.sizes[action] * ctx.voxelsPerBlock, action, this.look,
         solid ? playerBox(player.body) : undefined);
     };
 
-    // Substitui a interacao de 1 voxel por edicao de volume.
-    interaction.clickHandler = (button: number) => {
-      const hit = aim();
-      if (!hit || (button !== 0 && button !== 2)) return true;
-      const action: BrushAction = button === 0 ? 'carve' : 'build';
-      ctx.world.editSphere(place(hit, action), this.sizes[action] * ctx.voxelsPerBlock,
-        action === 'carve' ? 'destroy' : 'fill', interaction.getSelectedBlockType());
-      return true;
+    // Cada clique edita uma esfera, no lugar de um voxel.
+    const actions: Record<VoxelAction, BrushAction> = { remove: 'carve', add: 'build' };
+    tool.before = (edit) => {
+      const action = actions[edit.action];
+      edit.radius = this.sizes[action] * ctx.voxelsPerBlock;
+      edit.center.copy(place(edit.hit, action));
     };
 
     const geometry = rings();
@@ -88,7 +81,7 @@ export class SculptorPlugin implements EnginePlugin {
     };
     const outlines = { carve: outline(0x000000, 0.8), build: outline(0xffffff, 0.4) };
     ctx.on('render', () => {
-      const hit = aim();
+      const hit = tool.aim();
       for (const action of ['carve', 'build'] as const) {
         const lines = outlines[action], radius = this.sizes[action] * ctx.voxelsPerBlock;
         // Um voxel so ja tem o contorno da mira.

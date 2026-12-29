@@ -10,14 +10,14 @@
  * chega por mensagem e é avaliado AQUI DENTRO, com o `EngineContext` real em mãos.
  */
 import { runEngineWorker, type EngineContext, type EnginePlugin } from '../../../engine/runtime/EngineRuntime';
-import { BlockInteractionPlugin } from '../../../examples/shared/blockInteraction';
+import { VoxelTool } from '../../../engine/world/VoxelTool';
 import { registerDocsContent } from '../content';
 import { DOCS_BLOCKS } from '../content';
 
 interface BootPayload {
   world?: Record<string, unknown>;
   spawnPoint?: { x: number; y: number; z: number };
-  hotbar?: number[];
+  materials?: number[];
   targetTps?: number;
   playerScale?: number;
 }
@@ -65,6 +65,15 @@ const docsBridge: EnginePlugin = {
   }
 };
 
+/** Quebra e coloca, com as teclas 1 a 9 trocando o material. */
+const docsTool = (materials: number[] = [DOCS_BLOCKS.grass, DOCS_BLOCKS.stone, DOCS_BLOCKS.sand, DOCS_BLOCKS.glass, DOCS_BLOCKS.glowstone, DOCS_BLOCKS.water]): EnginePlugin => ({
+  name: 'docs-tool',
+  setup(ctx) {
+    const tool = new VoxelTool(ctx, { material: materials[0] }).listen(ctx);
+    ctx.on<string>('keydown', (key) => { tool.material = materials[Number(key) - 1] ?? tool.material; });
+  }
+});
+
 self.addEventListener('error', (event: ErrorEvent) => {
   self.postMessage({ type: 'fatal_error', payload: { message: event.message, stack: event.error?.stack } });
 });
@@ -79,14 +88,7 @@ self.onmessage = (e: MessageEvent) => {
     setup: registerDocsContent,
     createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
     plugins: [
-      new BlockInteractionPlugin(payload.hotbar ?? [
-        DOCS_BLOCKS.grass,
-        DOCS_BLOCKS.stone,
-        DOCS_BLOCKS.sand,
-        DOCS_BLOCKS.glass,
-        DOCS_BLOCKS.glowstone,
-        DOCS_BLOCKS.water
-      ]),
+      docsTool(payload.materials),
       docsBridge
     ],
     world: {

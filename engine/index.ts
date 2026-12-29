@@ -38,3 +38,5 @@ export {
 } from './input/GamepadInput';
 export { SpatialAudio, type SoundDesign, type SpatialAudioOptions } from './audio/SpatialAudio';
 export * as synth from './audio/synth';
+
+export type { VoxelEditEvent } from './world/VoxelTool';

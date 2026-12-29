@@ -1,5 +1,4 @@
-import type { EnginePlugin, FixedUpdateEvent } from '@voxel/engine/worker';
-import type { BlockInteractionEvent } from '../../shared/blockInteraction';
+import type { EnginePlugin, FixedUpdateEvent, VoxelEditEvent } from '@voxel/engine/worker';
 import NetworkClient from '../network/NetworkClient';
 import { WORLD_REGENERATED, type WorldRegeneratedEvent } from './dimensions';
 
@@ -21,11 +20,9 @@ export const networkPlugin: EnginePlugin = {
       networkClient.update(performance.now(), deltaMs);
     });
 
-    ctx.on<BlockInteractionEvent>('block:break', ({ position: p }) => {
-      networkClient.broadcastBlockBreak(p.x, p.y, p.z);
-    });
-    ctx.on<BlockInteractionEvent>('block:place', ({ position: p, blockType }) => {
-      networkClient.broadcastBlockPlace(p.x, p.y, p.z, blockType ?? 0);
+    ctx.on<VoxelEditEvent>('voxel:edit', ({ action, position: p, material }) => {
+      if (action === 'remove') networkClient.broadcastBlockBreak(p.x, p.y, p.z);
+      else networkClient.broadcastBlockPlace(p.x, p.y, p.z, material);
     });
 
     ctx.on<WorldRegeneratedEvent>(WORLD_REGENERATED, ({ type }) => {

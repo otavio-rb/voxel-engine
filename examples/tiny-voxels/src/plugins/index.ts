@@ -1,5 +1,5 @@
-import { BlockInteractionPlugin } from '../../../shared/blockInteraction';
 import { gameModesPlugin } from '../../../shared/gameModes';
+import { HotbarPlugin } from '../../../shared/hotbar';
 import { DEFAULT_HOTBAR } from '../config';
 import { SculptorPlugin } from './sculptor';
 import { OrbitCameraPlugin } from './orbitCamera';
@@ -8,12 +8,12 @@ import { DevicePlugin } from './device';
 import { NaturePlugin, songOfBird, songPerch } from './nature';
 import { AmbiencePlugin } from './ambience';
 
-const blocks = new BlockInteractionPlugin(DEFAULT_HOTBAR);
+const hotbar = new HotbarPlugin(DEFAULT_HOTBAR);
 
 export const tinyPlugins = [
-  blocks,
+  hotbar,
   gameModesPlugin,
-  new SculptorPlugin(blocks),
+  new SculptorPlugin(hotbar),
   new OrbitCameraPlugin(),
   new FluidPlugin(),
   new NaturePlugin(),

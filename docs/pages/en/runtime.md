@@ -61,8 +61,17 @@ To animate in `render` something that moves in `fixedUpdate`, interpolate with `
 
 ## Clicks
 
-The engine breaks and places nothing on its own: it delivers the click, and a plugin decides.
+The engine delivers the click, and a plugin decides what it does. To edit voxels, use `VoxelTool`: it aims, shows the outline, repeats while the button is held and emits `voxel:edit` in the worker and on the page.
 
 @code clicks.plugin.ts
 
-The games in the repository use a complete version, with an outline, repeat while held and a block bar, in `examples/shared/blockInteraction.ts`. The [lidar](practical#drone-lidar) example uses the same event to measure distances.
+`before` receives the edit before it happens. Change `radius`, `center` or `material`, or return `false` to cancel. With `radius` zero, the edit is a single voxel.
+
+| Field of `voxel:edit` | Contents |
+| --- | --- |
+| `action` | `remove` or `add` |
+| `position`, `normal` | The edited voxel and the face that was hit |
+| `material` | The block that left or came in |
+| `radius` | Sphere radius, or zero |
+
+Set `tool.material` when the person picks another block. The block bar of the games in the repository does so, in `examples/shared/hotbar.ts`. The [lidar](practical#drone-lidar) example uses the click to measure distances, without the tool.

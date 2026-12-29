@@ -1,7 +1,7 @@
 import { runEngineWorker } from '@voxel/engine/worker';
 import ChunkWorker from './chunk.worker.ts?worker';
-import { BlockInteractionPlugin } from '../../shared/blockInteraction';
 import { gameModesPlugin } from '../../shared/gameModes';
+import { HotbarPlugin } from '../../shared/hotbar';
 import { registerGameContent } from '../content';
 import { BlockType } from '../content/blocks';
 import { gamePlugins } from '../plugins';
@@ -19,7 +19,7 @@ runEngineWorker({
   setup: registerGameContent,
   createChunkWorker: () => new ChunkWorker(),
   plugins: [
-    new BlockInteractionPlugin([
+    new HotbarPlugin([
       74,  // Asfalto Escuro
       77,  // Concreto Estrutural
       80,  // Calçada / Pavimento

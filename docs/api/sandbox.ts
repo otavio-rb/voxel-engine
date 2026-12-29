@@ -22,7 +22,7 @@ import { blockRegistry } from '../../engine/blocks/BlockRegistry';
 import { worldGeneratorRegistry } from '../../engine/world/WorldGeneratorRegistry';
 import type { ChunkContext } from '../../engine/world/WorldGenerator';
 import Player from '../../engine/player/Player';
-import PlayerInteraction from '../../examples/shared/PlayerInteraction';
+import { VoxelTool } from '../../engine/world/VoxelTool';
 import { GameLoop } from '../../engine/core/GameLoop';
 import { VoxelParticles } from '../../engine/effects/VoxelParticles';
 import { PostProcessor } from '../../engine/render/PostProcessor';
@@ -482,7 +482,7 @@ export interface WorldSandboxOptions {
   shadows?: boolean;
   /** Liga o ShaderPipeline (SSAO, volumétrica, bloom, tonemap, FXAA). */
   shaders?: ShaderQuality | false;
-  hotbar?: number[];
+  materials?: number[];
   /** Passos de simulação por segundo (padrão 20, como o jogo). */
   targetTps?: number;
   /**
@@ -504,7 +504,7 @@ export interface WorldSandbox {
   postProcessor: PostProcessor;
   shaders: ShaderPipeline;
   player: Player | null;
-  interaction: PlayerInteraction | null;
+  tool: VoxelTool | null;
   controls: OrbitControls | null;
   /** Chamado a cada tick fixo da simulação. */
   onTick(cb: (deltaMs: number) => void): void;
@@ -589,15 +589,15 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
   camera.position.set(spawn[0], spawn[1], spawn[2]);
 
   let player: Player | null = null;
-  let interaction: PlayerInteraction | null = null;
+  let tool: VoxelTool | null = null;
   let controls: OrbitControls | null = null;
 
   if (options.controls === 'player') {
     player = new Player({ camera, world, mode: 'debug', voxelsPerBlock, scale: 1 });
     player.teleport(spawn[0], spawn[1], spawn[2]);
-    interaction = new PlayerInteraction(camera, world);
-    interaction.setHotbar(options.hotbar ?? [DOCS_BLOCKS.grass, DOCS_BLOCKS.stone, DOCS_BLOCKS.glass, DOCS_BLOCKS.glowstone, DOCS_BLOCKS.water]);
-    attachPlayerInput(stage, handle, player, interaction);
+    const materials = options.materials ?? [DOCS_BLOCKS.grass, DOCS_BLOCKS.stone, DOCS_BLOCKS.glass, DOCS_BLOCKS.glowstone, DOCS_BLOCKS.water];
+    tool = new VoxelTool({ camera, world }, { material: materials[0] });
+    attachPlayerInput(stage, handle, player, tool, materials);
   } else {
     const look = options.lookAt ?? [spawn[0], spawn[1] - 8, spawn[2]];
     const distance = options.distance ?? 70 * voxelsPerBlock;
@@ -637,7 +637,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     onRender: (alpha, frameDeltaMs) => {
       if (handle.cancelled) return;
       player?.render(alpha * (1000 / targetTps), frameDeltaMs);
-      interaction?.update(frameDeltaMs);
+      tool?.update(frameDeltaMs);
       controls?.update();
       for (const cb of frameCbs) cb(frameDeltaMs);
 
@@ -686,7 +686,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
     postProcessor,
     shaders,
     player,
-    interaction,
+    tool,
     controls,
     onTick: (cb) => tickCbs.push(cb),
     onFrame: (cb) => frameCbs.push(cb),
@@ -709,7 +709,7 @@ export function createWorld(stage: Stage, handle: RunHandle, options: WorldSandb
 }
 
 /** Teclado e mouse do modo 'player', escopados ao canvas (o editor continua digitável). */
-function attachPlayerInput(stage: Stage, handle: RunHandle, player: Player, interaction: PlayerInteraction): void {
+function attachPlayerInput(stage: Stage, handle: RunHandle, player: Player, tool: VoxelTool, materials: number[]): void {
   const canvas = stage.canvas;
   let locked = false;
 
@@ -717,7 +717,7 @@ function attachPlayerInput(stage: Stage, handle: RunHandle, player: Player, inte
     if (!locked) return;
     e.preventDefault();
     player.onKeyDown(e.key);
-    interaction.onKeyDown(e.key);
+    tool.material = materials[Number(e.key) - 1] ?? tool.material;
   };
   const onKeyUp = (e: KeyboardEvent) => {
     if (!locked) return;
@@ -729,10 +729,13 @@ function attachPlayerInput(stage: Stage, handle: RunHandle, player: Player, inte
   };
   const onMouseDown = (e: MouseEvent) => {
     if (!locked) return;
-    interaction.onMouseDown(e.button);
-    if (e.button === 2) e.preventDefault();
+    if (e.button === 0) tool.press('remove');
+    if (e.button === 2) {
+      e.preventDefault();
+      tool.press('add');
+    }
   };
-  const onMouseUp = (e: MouseEvent) => interaction.onMouseUp(e.button);
+  const onMouseUp = (e: MouseEvent) => tool.release(e.button === 2 ? 'add' : 'remove');
   const onContextMenu = (e: MouseEvent) => {
     if (locked) e.preventDefault();
   };
@@ -742,7 +745,7 @@ function attachPlayerInput(stage: Stage, handle: RunHandle, player: Player, inte
   const onLockChange = () => {
     locked = document.pointerLockElement === canvas;
     player.setLock(locked);
-    interaction.setLock(locked);
+    tool.setActive(locked);
     stage.element.classList.toggle('locked', locked);
   };
 
@@ -772,7 +775,7 @@ function attachPlayerInput(stage: Stage, handle: RunHandle, player: Player, inte
 export interface EngineSandboxOptions {
   world?: Record<string, unknown>;
   spawnPoint?: { x: number; y: number; z: number };
-  hotbar?: number[];
+  materials?: number[];
   targetTps?: number;
   playerScale?: number;
   /** Chama `engine.start(...)` assim que o worker sobe (padrão: true). */
@@ -804,7 +807,7 @@ export function createEngine(stage: Stage, handle: RunHandle, options: EngineSan
     payload: {
       world: options.world,
       spawnPoint: options.spawnPoint,
-      hotbar: options.hotbar,
+      materials: options.materials,
       targetTps: options.targetTps,
       playerScale: options.playerScale
     }

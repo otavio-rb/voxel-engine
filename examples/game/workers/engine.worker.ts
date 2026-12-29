@@ -1,6 +1,6 @@
 import { runEngineWorker } from '@voxel/engine/worker';
-import { BlockInteractionPlugin } from '../../shared/blockInteraction';
 import { gameModesPlugin } from '../../shared/gameModes';
+import { HotbarPlugin } from '../../shared/hotbar';
 import { registerGameContent } from '../content';
 import { BlockType } from '../content/blocks';
 import { gamePlugins } from '../plugins';
@@ -40,7 +40,7 @@ runEngineWorker({
   setup: registerGameContent,
   createChunkWorker: () => new ChunkWorker(),
   plugins: [
-    new BlockInteractionPlugin([
+    new HotbarPlugin([
       BlockType.Grass, BlockType.Stone, BlockType.Moss, BlockType.Wood, BlockType.Leaves,
       BlockType.VictoriaRegia, BlockType.SporeBlossom, BlockType.CaveFlower, BlockType.BigDripleaf
     ]),

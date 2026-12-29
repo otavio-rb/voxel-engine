@@ -106,15 +106,14 @@ export const GROUPS: ApiGroup[] = [
 const demo = engineSandbox({
   world: { chunkSize: 32, renderDistance: 6, verticalRenderDistance: 4 },
   spawnPoint: { x: 0, y: 48, z: 0 },
-  hotbar: [BLOCKS.grass, BLOCKS.stone, BLOCKS.sand, BLOCKS.glass, BLOCKS.glowstone, BLOCKS.water]
+  materials: [BLOCKS.grass, BLOCKS.stone, BLOCKS.sand, BLOCKS.glass, BLOCKS.glowstone, BLOCKS.water]
 });
 
 const engine = demo.engine;
 
-// Quebrar e colocar vêm de um plugin dos exemplos (examples/shared/blockInteraction.ts),
-// que esta página instala. Os eventos dele nascem no worker e chegam aqui na main thread:
-engine.on('block:break', (e) => print('block:break ->', e.blockType, 'em', e.position.x + ',' + e.position.y + ',' + e.position.z));
-engine.on('block:place', (e) => print('block:place ->', e.blockType));
+// Quebrar e colocar vêm da VoxelTool, que esta página instala no worker. Cada edição chega
+// aqui na main thread:
+engine.on('voxel:edit', (e) => print('voxel:edit ->', e.action, e.material, 'em', e.position.x + ',' + e.position.y + ',' + e.position.z));
 
 demo.onStats((s) => {
   const w = s.workers || {};
@@ -372,7 +371,8 @@ demo.onLog((linha) => print('worker:', linha));
 const pluginCode = [
   "print('plugin ativo · ' + ctx.world.getLoadedChunkCount() + ' chunks · dimensão ' + ctx.world.getActiveDimensionName());",
   "",
-  "on('block:break', (e) => {",
+  "on('voxel:edit', (e) => {",
+  "  if (e.action !== 'remove') return;",
   "  for (let i = 0; i < 26; i++) {",
   "    ctx.particles.emit({",
   "      position: { x: e.position.x + 0.5, y: e.position.y + 0.5, z: e.position.z + 0.5 },",
