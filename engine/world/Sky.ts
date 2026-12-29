@@ -270,7 +270,7 @@ export default class Sky extends Group {
           vec2 pXZ = (p.xz + wind.xz * 0.25) * 0.0016;
           float macro = noise3D(vec3(pXZ, 0.0)) * 0.70 + noise3D(vec3(pXZ * 2.3, 0.8)) * 0.30;
 
-          // Clear day: ~40% coverage leaving open blue sky; stormy weather fills in smoothly
+          // Clear day: ~40% coverage leaving open blue sky; a covered sky fills in smoothly
           float coverage = mix(0.40, 0.14, clamp(uDensity, 0.0, 1.0));
           float cloudBase = smoothstep(coverage, coverage + 0.24, macro);
           if (cloudBase <= 0.001) return 0.0;

@@ -12,9 +12,14 @@ const importRe = /(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g;
 const vocabularyRe = new RegExp([
   'survival', 'sobreviv[eê]ncia', 'creative', 'criativ[oa]', 'game[ _-]?mode', 'hot[ _-]?bar',
   'chat', 'inventory', 'invent[aá]rio', 'portal', 'portais', 'nether', 'planet', 'celestial',
-  'black[ _-]?hole', 'buracos? negros?',
+  'black[ _-]?hole', 'buracos? negros?', 'weather', 'tornado',
   'tiny[ _-]?voxels', 'geo[ _-]?voxels', 'fluid[ _-]?lab', '\\blidar\\b', '(?<!three/)examples/'
 ].join('|'), 'gi');
+
+// A comment may name Minecraft as the source of a formula; text and identifiers may not.
+const codeOnlyRe = /minecraft/gi;
+const blank = (comment) => comment.replace(/[^\n]/g, ' ');
+const withoutComments = (text) => text.replace(/\/\*[\s\S]*?\*\//g, blank).replace(/(?<!:)\/\/.*/g, blank);
 
 const violations = [];
 const walk = (dir) => {
@@ -32,9 +37,11 @@ const check = (file) => {
       violations.push(`${relative(root, file)} -> ${spec}`);
     }
   }
-  text.split('\n').forEach((line, i) => {
-    for (const [word] of line.matchAll(vocabularyRe)) violations.push(`${relative(root, file)}:${i + 1} "${word}"`);
+  const report = (source, re) => source.split('\n').forEach((line, i) => {
+    for (const [word] of line.matchAll(re)) violations.push(`${relative(root, file)}:${i + 1} "${word}"`);
   });
+  report(text, vocabularyRe);
+  report(withoutComments(text), codeOnlyRe);
 };
 
 walk(engineDir);

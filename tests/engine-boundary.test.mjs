@@ -125,11 +125,12 @@ test('fronteira: vocabulario de jogo e nome de exemplo em engine/ reprovam, tamb
     writeFileSync(join(dir, 'a.ts'), code);
     return spawnSync(process.execPath, [resolve(import.meta.dirname, '../scripts/check-engine-boundary.mjs'), dir], { encoding: 'utf8' });
   };
-  for (const code of ['setHotbar();', "register('/survival')", '// como no tiny-voxels', 'allowBlackHoles: true', "emit('chat:message')", '// ver examples/game']) {
+  for (const code of ['setHotbar();', "register('/survival')", '// como no tiny-voxels', 'allowBlackHoles: true', "emit('chat:message')", '// ver examples/game', 'setWeather();', '// tornado', "text: 'como no Minecraft'"]) {
     const { status, stderr } = check(code);
     assert.equal(status, 1, code);
     assert.match(stderr, /a\.ts:1 "/);
   }
-  const clean = "import { Pass } from 'three/examples/jsm/Pass.js'; // validar e consolidar; creationTime";
-  assert.equal(check(clean).status, 0, check(clean).stderr);
+  for (const clean of ["import { Pass } from 'three/examples/jsm/Pass.js'; // validar e consolidar; creationTime", '/** Formula do\n * Minecraft 1.8. */\nstep(); // Minecraft']) {
+    assert.equal(check(clean).status, 0, check(clean).stderr);
+  }
 });

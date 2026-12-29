@@ -391,7 +391,7 @@ export function registerCoreCommands(ctx: EngineContext): void {
     } else if (sub === 'scalar') {
       ctx.world.fluidMode = 'scalar';
       ctx.world.fluidCA.enabled = false;
-      ctx.emitToMain('command:output', { text: '💧 Simulação de fluidos ativa: Escalar (Minecraft clássico).' });
+      ctx.emitToMain('command:output', { text: '💧 Simulação de fluidos ativa: Escalar.' });
     } else if (sub === 'volume') {
       if (!ctx.world.volumeFluids) {
         ctx.emitToMain('command:output', { text: '💧 Este mundo não tem o worker de fluido por volume.' });
