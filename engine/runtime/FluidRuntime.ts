@@ -107,6 +107,7 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
         break;
       case 'momentum':
         sim.enableMomentum(data.voxelsPerMetre, stepsPerSecond);
+        sim.pace();
         break;
       case 'pace':
         every = Math.max(1, data.every);
@@ -122,10 +123,10 @@ export function runFluidWorker(options: FluidWorkerOptions = {}): void {
     if (!running || inFlight >= MAX_IN_FLIGHT) return;
     // Sem recuperar atraso: passo que nao coube nao volta depois em rajada.
     // Agua correndo nao entra em camera lenta quando se olha para o outro lado.
-    if (sim.brickCount === 0 || (++beats % every !== 0 && sim.rushingBricks === 0)) return;
+    if (sim.brickCount === 0 || (++beats % every !== 0 && sim.rushingCells === 0)) return;
     const start = performance.now();
     // A agua que corre recupera o atraso num passo maior, e nao em mais passos: menos quadros, na velocidade certa.
-    owed = sim.rushingBricks > 0 ? owed + Math.min(MAX_SPAN, (start - last) * stepsPerSecond / 1000) : 1;
+    owed = sim.rushingCells > 0 ? owed + Math.min(MAX_SPAN, (start - last) * stepsPerSecond / 1000) : 1;
     last = start;
     const span = Math.min(MAX_SPAN, Math.max(1, Math.floor(owed + 0.25)));
     owed = Math.min(1, Math.max(-0.5, owed - span));

@@ -80,14 +80,16 @@ async function setup(t, seed, block, scale = 1) {
     }
     return sum;
   };
+  // Com velocidade, a agua que quase parou so vai aos voxels uma vez por segundo.
+  const calm = scale > 1 ? 240 : 60;
   const settle = (limit = 6000) => {
     let quiet = 0;
-    for (let n = 0; n < limit && quiet < 60; n++) {
+    for (let n = 0; n < limit && quiet < calm; n++) {
       const before = seen.length;
       tick();
       quiet = toWorker.length + toWorld.length === 0 && seen.length === before ? quiet + 1 : 0;
     }
-    assert.ok(quiet >= 60, 'a agua parou');
+    assert.ok(quiet >= calm, 'a agua parou');
   };
   return { store, fluids, addChunk, removeChunk, edit, tick, levels, settle, rnd };
 }
@@ -170,4 +172,26 @@ test('trocar de mundo com passos no caminho nao planta agua velha', async (t) =>
   addChunk(0, 0, 0);
   for (let n = 0; n < 100; n++) tick();
   assert.equal(levels(), 0);
+});
+
+test('duas bolas de agua que caem num morro: nada fica no ar nem de pe, e o volume e o mesmo', async (t) => {
+  const height = (x, z) => 40 + Math.floor(4 * Math.sin(x / 20) + 3 * Math.cos(z / 15));
+  const { store, addChunk, edit, tick, levels } = await setup(t, 6, (x, y, z) => y < height(x, z) ? STONE : -1, 12);
+  for (let x = -3; x < 3; x++) for (let y = 0; y < 3; y++) for (let z = -3; z < 3; z++) addChunk(x, y, z);
+  let put = 0;
+  for (const [cx, cz] of [[0, 0], [3, 2]]) {
+    for (let x = -12; x <= 12; x++) for (let y = -12; y <= 12; y++) for (let z = -12; z <= 12; z++) {
+      if (x * x + y * y + z * z >= 144 || store.getBlock(cx + x, 70 + y, cz + z) >= 0) continue;
+      edit(cx + x, 70 + y, cz + z, WATER);
+      put += 255;
+    }
+    for (let n = 0; n < 700; n++) tick();
+  }
+  for (let n = 0; n < 700; n++) tick();
+  for (let x = -96; x < 96; x++) for (let z = -96; z < 96; z++) for (let y = 30; y < 96; y++) {
+    if (store.getBlock(x, y, z) !== WATER) continue;
+    assert.ok(store.getBlock(x, y - 1, z) >= 0, `agua solta em ${x},${y},${z}`);
+    assert.ok(y - height(x, z) < 6, `torre de agua em ${x},${y},${z}`);
+  }
+  assert.ok(Math.abs(levels() - put) < put * 0.01, `${levels() / 255} de ${put / 255}`);
 });

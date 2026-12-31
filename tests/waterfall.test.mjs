@@ -137,10 +137,13 @@ for (const seed of [7, 4242, 1001, 90210, 31337, 55, 77, 12]) test(`semente ${se
   a.step(500);
   assert.ok(a.sim.airborne < flowing * 0.02, `ainda caem ${a.sim.airborne / FULL} de ${flowing / FULL}`);
   for (const [x, y, z, id] of saved) if (id < 0 || k.ids.isWater(id)) a.edit(x, y, z, -1);
-  a.step(700);
+  a.step(500);
+  // A queda refeita pulsa, entao vale a media.
+  let back = 0;
+  for (let n = 0; n < 20; n++) { a.step(10); back += a.sim.airborne / 20; }
   // Volta na largura toda. A lamina refeita pela corrente tem um voxel de espessura; a gerada, dois.
   assert.ok(whole > 10 && width() >= whole * 0.9, `largura ${width()}, era ${whole}`);
-  assert.ok(a.sim.airborne > flowing * 0.3, `voltaram ${a.sim.airborne / FULL} de ${flowing / FULL}`);
+  assert.ok(back > flowing * 0.3, `voltaram ${back / FULL} de ${flowing / FULL}`);
 });
 
 test('cavar a beira do poco e o leito nao inunda o vale', async (t) => {

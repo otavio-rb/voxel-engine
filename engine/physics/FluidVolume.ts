@@ -1,5 +1,6 @@
 import { AIR, SWAY_GRASS, SWAY_PLANT, blockRegistry, type FluidCurrent } from '../blocks/BlockRegistry';
-import { FluidMomentum, type MomentumBrick } from './FluidMomentum';
+import { FluidColumns } from './FluidColumns';
+import { FluidParticles, particlesSupported, type ParticleBrick } from './FluidParticles';
 
 /** Lado do brick de fluido, em celulas. O mesmo do brickmap, para um brick mudado ser um envio. */
 export const FLUID_BRICK = 8;
@@ -40,11 +41,7 @@ const MAX_IMPACTS = 8;
 
 const DIRECTIONS: ReadonlyArray<readonly [number, number]> = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 
-/** Mais longe que os vizinhos: para baixo e para os lados. */
-const AHEAD: ReadonlyArray<readonly [number, number, number]> = [[0, -2, 0], [2, 0, 0], [-2, 0, 0], [0, 0, 2], [0, 0, -2]];
-
-interface Brick extends MomentumBrick {
-  bx: number; by: number; bz: number;
+interface Brick extends ParticleBrick {
   /** Os 26 bricks em volta (e ele mesmo no meio); `null` = nao esta aqui. */
   near: Array<Brick | null>;
   /** Ha corrente em regime constante aqui, que precisa saber do que muda em volta. */
@@ -155,20 +152,23 @@ export class FluidVolume {
   }
 
   /** Agua com velocidade e pressao, se ligada por `enableMomentum`. */
-  private momentum: FluidMomentum | null = null;
+  private momentum: FluidColumns | null = null;
+  /** A agua agitada, em particulas. Sem WASM SIMD fica tudo nas colunas. */
+  private spray: FluidParticles | null = null;
   private barrier = new Uint8Array(1024);
 
   // Resultado de `locate`, para nao alocar por celula.
   private atBrick!: Brick;
   private atIndex = 0;
 
-  public get activeCount(): number { return this.active.size; }
+  public get activeCount(): number { return this.active.size + (this.momentum?.busy ?? 0) + this.particleCount; }
+  public get particleCount(): number { return this.spray?.count ?? 0; }
   public get brickCount(): number { return this.bricks.size; }
 
   public get volume(): number {
     let sum = 0;
     for (const { levels } of this.bricks.values()) for (let i = 0; i < FLUID_CELLS; i++) sum += levels[i];
-    return sum;
+    return sum + (this.momentum?.unwritten ?? 0) + (this.spray?.volume ?? 0);
   }
 
   public clear(): void {
@@ -182,6 +182,8 @@ export class FluidVolume {
     this.airborne = this.pooled = 0;
     this.landings.clear();
     this.momentum?.clear();
+    this.spray?.clear();
+    this.settled.clear();
     this.takeImpacts();
   }
 
@@ -189,15 +191,22 @@ export class FluidVolume {
     return this.bricks.has(brickKey(bx, by, bz));
   }
 
-  /** Nivel de uma celula, ou -1 se o brick dela nao esta aqui. */
+  /** Nivel de uma celula como o mundo a ve, com as particulas, ou -1 se o brick dela nao esta aqui. */
   public levelAt(x: number, y: number, z: number): number {
-    const brick = this.bricks.get(brickKey(x >> 3, y >> 3, z >> 3));
-    return brick ? brick.levels[cellIndex(x & 7, y & 7, z & 7)] : -1;
+    const brick = this.bricks.get(brickKey(x >> 3, y >> 3, z >> 3)), i = cellIndex(x & 7, y & 7, z & 7);
+    if (!brick) return -1;
+    return brick.show && this.covers(brick, i) ? Math.min(FULL, brick.levels[i] + brick.show[i]) : brick.levels[i];
   }
 
   public idAt(x: number, y: number, z: number): number {
-    const brick = this.bricks.get(brickKey(x >> 3, y >> 3, z >> 3));
-    return brick ? brick.ids[cellIndex(x & 7, y & 7, z & 7)] : AIR;
+    const brick = this.bricks.get(brickKey(x >> 3, y >> 3, z >> 3)), i = cellIndex(x & 7, y & 7, z & 7);
+    if (!brick) return AIR;
+    return brick.show && this.covers(brick, i) ? this.momentum!.fluid : brick.ids[i];
+  }
+
+  /** Aqui se ve a agua das particulas: numa planta, por exemplo, nao. */
+  private covers(brick: Brick, i: number): boolean {
+    return brick.show![i] > 0 && (brick.ids[i] === AIR || brick.ids[i] === this.momentum!.fluid);
   }
 
   /**
@@ -216,7 +225,7 @@ export class FluidVolume {
       near: new Array<Brick | null>(27).fill(null),
       sentIds: Int16Array.from(ids), sentLevels: Uint8Array.from(levels),
       springs: [], check: wake, resting: !wake, idle: 0,
-      rush: null, rests: 0, slot: 0, slotTick: -1, faces: null, room: null, steady: false
+      own: null, owned: 0, fetched: false, show: null, hard: null, wet: false, steady: false
     };
     for (let i = 0; i < FLUID_CELLS; i++) {
       const id = brick.ids[i];
@@ -239,13 +248,32 @@ export class FluidVolume {
       brick.near[n] = other;
       if (other && other !== brick) other.near[26 - n] = brick;
     }
-    this.momentum?.solidsChanged(brick);
     // So quem estava encostado nesta parede de mentira olha de novo: acordar todo vizinho faria os
     // bricks parados que chegam acordarem uns aos outros, e o lago inteiro viria junto.
     if (waiting) for (const other of waiting) if (this.bricks.get(other.key) === other) { other.check = true; this.wake(other); }
+    if (waiting && brick.steady && this.refed(brick)) { brick.check = true; this.wake(brick); }
     if (wake || brick.springs.some(i => this.kinds[brick.ids[i]] === PLAIN)) this.wake(brick);
-    if (wake) this.stir(brick);
     if (this.stale.delete(key) && brick.steady) { brick.check = true; this.wake(brick); }
+    if (this.momentum) {
+      this.momentum.arrived(brick);
+      if (wake) this.stir(brick);
+    }
+  }
+
+  /** Uma corrente que voltou encosta em agua que parou neste brick enquanto ele estava fora. */
+  private refed(brick: Brick): boolean {
+    for (let i = 0; i < FLUID_CELLS; i++) {
+      if (this.kindAt(brick, i) !== STILL) continue;
+      const x = i & 7, z = (i >> 3) & 7;
+      for (const [dx, dz] of DIRECTIONS) {
+        const ax = x + dx, az = z + dz;
+        if (((ax | az) & ~7) === 0) continue;
+        const other = brick.near[12 + ((az >> 3)) * 3 + (ax >> 3) + 1];
+        const kind = other ? this.kindAt(other, cellIndex(ax & 7, i >> 6, az & 7)) : PLAIN;
+        if (kind === RUN || kind === SOURCE) return true;
+      }
+    }
+    return false;
   }
 
   /** Esquece um brick. O fluido dele fica como esta no mundo. */
@@ -254,10 +282,12 @@ export class FluidVolume {
     this.asked.delete(key);
     const brick = this.bricks.get(key);
     if (!brick) return;
+    this.momentum?.leave(brick);
+    this.spray?.forget(brick);
+    this.settled.delete(brick);
     this.bricks.delete(key);
     this.active.delete(brick);
     this.landings.delete(brick);
-    if (this.momentum) { this.momentum.forget(brick); this.momentum.solidsChanged(brick); }
     for (let i = 0; i < FLUID_CELLS; i++) if (brick.levels[i] > 0 && this.kinds[brick.ids[i]] === DROP) this.airborne -= brick.levels[i];
     this.changed.delete(brick);
     for (let n = 0; n < 27; n++) {
@@ -273,27 +303,24 @@ export class FluidVolume {
     const i = cellIndex(x & 7, y & 7, z & 7);
     const fluid = blockRegistry.isFluid(id);
     const next = fluid ? level || FULL : 0;
+    this.momentum?.disturb(x, y, z);
+    if (this.spray) this.spray.tired = 0;
     if (fluid) this.fluidsSeen.add(this.base[id]);
     if (this.kindAt(brick, i) === DROP) this.airborne -= brick.levels[i];
     if (fluid && this.kinds[id] === DROP) this.airborne += next;
     this.consumed += brick.levels[i] - next;
+    // O mundo pos algo onde as particulas mostravam agua, ou tirou a agua dali.
+    if (brick.show && brick.show[i] > 0 && id < 0) this.consumed += this.spray!.remove(brick.bx, brick.by, brick.bz, i);
 
     const spring = brick.springs.indexOf(i);
     if (spring >= 0) brick.springs.splice(spring, 1);
     if (id > 0 && blockRegistry.isFluidEmitter(id)) brick.springs.push(i);
 
-    if (this.momentum) this.rewritten(brick, i, id);
+    brick.hard = null;
     brick.ids[i] = brick.sentIds[i] = id;
     brick.levels[i] = brick.sentLevels[i] = next;
     this.touch(brick, x & 7, y & 7, z & 7, true);
-    // Abriu caminho, ou pos agua nova: quem esta encostado pode correr.
-    if (this.momentum && !blockRegistry.isSolid(id)) {
-      this.stir(brick);
-      for (let n = 0; n < 6; n++) {
-        const side = n & 1 ? 1 : -1, near = this.neighbour(brick, (x & 7) + (n < 2 ? side : 0), (y & 7) + (n >> 1 === 1 ? side : 0), (z & 7) + (n > 3 ? side : 0));
-        if (near && near !== brick) this.stir(near);
-      }
-    }
+    if (this.momentum) this.learn(brick);
   }
 
   /** Liga ou desliga as bordas que soltam agua num brick. A que ja esta no ar termina de cair. */
@@ -337,75 +364,140 @@ export class FluidVolume {
       if (blockRegistry.isSolid(id) || (blockRegistry.isFluid(id) && !loose)) solid[id] = 1;
     }
     this.barrier = solid;
-    this.momentum = new FluidMomentum(voxelsPerMetre, stepsPerSecond, solid, {
+    this.momentum = new FluidColumns(voxelsPerMetre, stepsPerSecond, solid, {
+      brickAt: (bx, by, bz) => this.bricks.get(brickKey(bx, by, bz)) ?? null,
+      need: (bx, by, bz) => this.need(bx, by, bz),
       moved: (b, i) => this.carried(b as Brick, i),
-      missing: (b, dx, dy, dz) => this.request(b as Brick, dx, dy, dz),
       drains: (from, i, into, j) => {
         if (!this.sweeps(into as Brick, j, from.ids[i], false)) return false;
+        this.sweeping = true;
         this.sweep(from as Brick, i, into as Brick);
+        this.sweeping = false;
         return true;
       },
-      uprooted: (b, i) => this.uproot(b as Brick, i),
-      plant: (id) => this.plant(id),
-      calmed: (b) => {
-        this.wake(b as Brick);
-        // A agua que parou aqui virou poca, e a corrente ao lado pode passar por cima dela.
-        for (const n of [13, 12, 14, 10, 16]) {
-          const near = b.near[n] as Brick | null;
-          if (near?.steady) { near.check = true; this.wake(near); }
-        }
+      swept: (b, i, level) => {
+        const kind = this.kindAt(b as Brick, i);
+        if (kind !== RUN && kind !== SOURCE && kind !== FALL) return false;
+        this.consumed += level;
+        return true;
       },
-      started: (b) => {
-        this.wake(b as Brick);
-        // O mundo leva alguns passos para responder: pede ja o que a agua vai atravessar.
-        for (let n = 0; n < 27; n++) if (!b.near[n]) this.request(b as Brick, (n % 3) - 1, ((n / 9) | 0) - 1, (((n / 3) | 0) % 3) - 1);
-        for (const [dx, dy, dz] of AHEAD) if (!this.has((b as Brick).bx + dx, (b as Brick).by + dy, (b as Brick).bz + dz)) this.request(b as Brick, dx, dy, dz);
+      stopped: (b, i) => this.nudge(b as Brick, i),
+      plant: (id) => this.plant(id),
+      absorbed: (b, i) => {
+        if (this.kindAt(b as Brick, i) !== DROP) return;
+        const level = b.levels[i];
+        this.airborne -= level;
+        // A queda que cai em agua solta tem o mesmo limite de `splash`: a fonte dela nao seca nunca.
+        if (this.pooled + level <= POUR_POOL * FULL) { this.pooled += level; return; }
+        this.consumed += level;
+        b.levels[i] = 0;
+      },
+      uprooted: (b, i) => this.uproot(b as Brick, i),
+      stirred: (b) => b.show !== null,
+      later: (x, y, z) => { const b = this.bricks.get(brickKey(x >> 3, y >> 3, z >> 3)); if (b) this.settled.add(b); },
+      tired: () => this.spray?.tired ?? 0,
+      launch: (x, y, z, level, vx, vy, vz) => {
+        const speed = stepsPerSecond / voxelsPerMetre;
+        if (!this.spray) return false;
+        this.spray.fluid = this.momentum!.fluid;
+        return this.spray.launch(x, y, z, level, vx * speed, vy * speed, vz * speed);
       }
+    });
+    if (!particlesSupported()) return;
+    this.spray = new FluidParticles(voxelsPerMetre, stepsPerSecond, {
+      brickAt: (bx, by, bz) => this.bricks.get(brickKey(bx, by, bz)) ?? null,
+      need: (bx, by, bz) => this.need(bx, by, bz),
+      blocked: (id) => id >= 0 && solid[id] === 1,
+      plant: (id) => this.plant(id),
+      tear: (b, i) => {
+        b.ids[i] = AIR;
+        b.levels[i] = 0;
+        this.uproot(b as Brick, i);
+        this.carried(b as Brick, i);
+      },
+      still: (b, i) => this.momentum!.yieldCell(b, i),
+      grab: (b, i) => {
+        this.momentum!.yieldCell(b, i);
+        const level = b.levels[i];
+        b.ids[i] = AIR;
+        b.levels[i] = 0;
+        this.carried(b as Brick, i);
+        return level;
+      },
+      lay: (b, i, level) => {
+        const { fluid } = this.momentum!, had = b.ids[i] === fluid ? b.levels[i] : 0;
+        b.ids[i] = fluid;
+        b.levels[i] = had + level;
+        this.carried(b as Brick, i);
+        this.settled.add(b as Brick);
+      },
+      swept: (b, i, level) => {
+        const kind = this.kindAt(b as Brick, i);
+        if (kind !== RUN && kind !== SOURCE && kind !== FALL) return false;
+        this.consumed += level;
+        return true;
+      },
+      spare: (x, y, z, level) => this.momentum!.spare(x, y, z, level),
+      leave: (x, y, z) => this.momentum!.adopt(x, y, z),
+      shown: (b) => { this.changed.add(b as Brick); }
     });
   }
 
-  /** Bricks e porcoes com velocidade propria, para o relatorio. */
-  public get rushingBricks(): number { return this.momentum?.rushing.size ?? 0; }
-  public get rushingCells(): number { return this.momentum?.cellCount ?? 0; }
+  /** O numero de particulas segue o tempo que a maquina leva: para quando ha alguem esperando o passo. */
+  public pace(): void {
+    if (this.spray) this.spray.paced = true;
+  }
+
+  /** Agua que as particulas deixaram parada: as colunas alisam o que ficou torto. */
+  private readonly settled = new Set<Brick>();
+
+  /** Colunas em conta e porcoes no ar, para o relatorio. */
+  public get rushingCells(): number { return (this.momentum?.cells ?? 0) + this.particleCount; }
 
   /** Fluido comum e pouco viscoso: o que pode correr. */
   private runs(id: number): boolean {
     return id >= 0 && this.kinds[id] === PLAIN && blockRegistry.isFluid(id) && blockRegistry.getFluidViscosity(id) === 1;
   }
 
-  /** Passa a agua de um brick ao regime com velocidade. Falso se nao ha agua que corra. */
-  private stir(brick: Brick): boolean {
-    const momentum = this.momentum;
-    if (!momentum) return false;
-    if (brick.rush) return momentum.start(brick);
-    if (momentum.resting(brick)) return false;
-    if (momentum.fluid < 0) for (let i = 0; i < FLUID_CELLS && momentum.fluid < 0; i++) if (this.runs(brick.ids[i])) momentum.fluid = brick.ids[i];
-    return momentum.fluid >= 0 && momentum.hasFluid(brick) && momentum.start(brick);
+  /** Qual fluido anda em colunas: o primeiro que aparecer. */
+  private learn(brick: Brick): boolean {
+    const momentum = this.momentum!;
+    for (let i = 0; i < FLUID_CELLS && momentum.fluid < 0; i++) if (this.runs(brick.ids[i])) momentum.fluid = brick.ids[i];
+    return momentum.fluid >= 0;
   }
 
-  private neighbour(brick: Brick, x: number, y: number, z: number): Brick | null {
-    return brick.near[((y >> 3) + 1) * 9 + ((z >> 3) + 1) * 3 + (x >> 3) + 1];
+  /** Entrega as colunas a agua deste brick que ainda nao tem quem a mova. */
+  private stir(brick: Brick): void {
+    if (!this.learn(brick)) return;
+    const { fluid } = this.momentum!;
+    for (let i = 0; i < FLUID_CELLS; i++) if (brick.ids[i] === fluid && (i < 64 || brick.ids[i - 64] !== fluid)) this.momentum!.adopt(brick.bx * 8 + (i & 7), brick.by * 8 + (i >> 6), brick.bz * 8 + ((i >> 3) & 7));
   }
 
-  /** Uma celula vai trocar de dono por fora do movimento. */
-  private rewritten(brick: Brick, i: number, id: number): void {
-    const { rush } = brick, before = brick.ids[i];
-    if (rush && before !== id) for (let a = 0; a < 3; a++) { rush.vel[i * 3 + a] = 0; rush.off[i * 3 + a] = 0.5; }
-    if ((before >= 0 && this.barrier[before] === 1) !== (id >= 0 && this.barrier[id] === 1)) this.momentum!.solidsChanged(brick);
+  private need(bx: number, by: number, bz: number): void {
+    const key = brickKey(bx, by, bz);
+    if (this.asked.has(key)) return;
+    this.asked.set(key, new Set());
+    this.requests.push(bx, by, bz);
   }
+  private sweeping = false;
 
-  /** A agua com velocidade entrou ou saiu desta celula. */
+  /** A agua das colunas entrou ou saiu desta celula. */
   private carried(brick: Brick, i: number): void {
+    brick.hard = null;
     this.changed.add(brick);
+    this.wake(brick);
+    this.nudge(brick, i);
+  }
+
+  /** A corrente em volta desta celula confere se ainda corre. */
+  private nudge(brick: Brick, i: number): void {
+    if (brick.steady) { brick.check = true; this.wake(brick); }
     const x = i & 7, y = i >> 6, z = (i >> 3) & 7;
-    if (brick.steady) brick.check = true;
     for (let a = 0; a < 3; a++) {
       const v = a === 0 ? x : a === 1 ? y : z;
       if (v !== 0 && v !== 7) continue;
       const other = brick.near[13 + (v === 0 ? -1 : 1) * (a === 0 ? 1 : a === 1 ? 9 : 3)];
-      if (!other) continue;
-      if (other.steady) other.check = true;
-      if (!other.rush) this.wake(other);
+      if (other?.steady) { other.check = true; this.wake(other); }
     }
   }
 
@@ -439,9 +531,11 @@ export class FluidVolume {
         b.ids[j] = AIR;
         b.levels[j] = 0;
         this.carried(b, j);
+        this.momentum?.undermine(x, y + 1, z);
         lost.push(x, y, z);
       }
     }
+    this.momentum?.undermine(lost[0], lost[1] + 1, lost[2]);
     this.stepChanged = true;
     this.atBrick = atBrick;
     this.atIndex = atIndex;
@@ -476,19 +570,29 @@ export class FluidVolume {
       this.wake(brick);
     }
     this.momentum?.step(span);
+    if (this.spray) {
+      this.spray.fluid = this.momentum!.fluid;
+      this.spray.step(span);
+      // So depois que o agito em volta acabou.
+      if (this.tick % 4 === 0) for (const brick of this.settled) {
+        if (brick.near.some((b) => b !== null && b.show !== null)) continue;
+        this.settled.delete(brick);
+        this.stir(brick);
+      }
+    }
     const order = [...this.active].sort((a, b) => a.by - b.by || a.key - b.key);
     if (this.tick & 1) this.reverseLayers(order);
     for (const brick of order) {
       if (!this.active.has(brick)) continue;
       this.stepChanged = false;
-      if (brick.springs.length === 0 && (brick.rush ? !brick.rush.mixed && !brick.steady && this.fluidsSeen.size < 2 : isDry(brick))) {
-        // Nada aqui para o automato: ou a agua toda corre, ou nao ha agua.
+      if (brick.springs.length === 0 && (isDry(brick) || (brick.owned > 0 && !brick.steady && this.airborne === 0 && this.fluidsSeen.size < 2))) {
+        // Nada aqui para o automato: ou a agua toda anda em colunas, ou nao ha agua.
         brick.check = false;
-        if (!brick.rush) this.active.delete(brick);
+        this.active.delete(brick);
         continue;
       }
       this.stepBrick(brick);
-      if (this.stepChanged || brick.rush) brick.idle = 0;
+      if (this.stepChanged) brick.idle = 0;
       else if (++brick.idle > SLEEP_STEPS) this.active.delete(brick);
     }
   }
@@ -522,7 +626,7 @@ export class FluidVolume {
           const viscosity = blockRegistry.getFluidViscosity(ids[i]);
           if (viscosity > 1 && this.tick % viscosity !== 0) continue;
           if (this.fluidsSeen.size > 1 && this.react(brick, i, x, y, z)) continue;
-          if (kind === PLAIN && brick.rush && ids[i] === this.momentum!.fluid) continue;
+          if (kind === PLAIN && this.momentum && ids[i] === this.momentum.fluid) continue;
           if (kind === PLAIN || kind === DROP) this.flow(brick, i, x, y, z);
           else if (check) this.steady(brick, i, x, y, z, kind);
         }
@@ -642,7 +746,7 @@ export class FluidVolume {
 
     // --- Queda: ate a celula vazia mais baixa ao alcance, ou dentro do fluido logo abaixo ---
     let target: Brick | null = null;
-    let targetIndex = 0, fallen = 0;
+    let targetIndex = 0;
     for (let d = 1; d <= FALL_CELLS; d++) {
       if (!this.locate(brick, x, y - d, z)) break;
       const room = this.room(this.atBrick, this.atIndex, id);
@@ -654,12 +758,9 @@ export class FluidVolume {
       if (room < FULL && d > 1) break;
       target = this.atBrick;
       targetIndex = this.atIndex;
-      fallen = d;
       if (room < FULL) break;
     }
     if (target) {
-      // Caindo livre: daqui em diante ela tem velocidade.
-      if (!drop && this.momentum && fallen > 1 && this.stir(brick) && brick.rush && id === this.momentum.fluid) return;
       this.move(brick, i, target, targetIndex, Math.min(brick.levels[i], this.room(target, targetIndex, id)));
       if (brick.levels[i] === 0) return;
     }
@@ -700,14 +801,36 @@ export class FluidVolume {
 
   private move(from: Brick, i: number, to: Brick, j: number, amount: number): void {
     if (amount <= 0) return;
-    const id = from.ids[i], there = to.ids[j];
+    const id = from.ids[i];
+    if (this.reconcile(to, j, id) || this.reconcile(from, i, id)) {
+      // As colunas em volta puseram os voxels em dia: vale o que ha agora.
+      if (from.ids[i] !== id) return;
+      amount = Math.min(amount, from.levels[i], this.room(to, j, id));
+      if (amount <= 0) return;
+    }
+    const there = to.ids[j];
     const joins = there >= 0 && to.levels[j] > 0 && this.base[there] === this.base[id];
     this.set(to, j, joins ? there : id, joins ? to.levels[j] + amount : amount);
     const left = from.levels[i] - amount;
     this.set(from, i, left > 0 ? id : AIR, left);
   }
 
+  /** Avisa as colunas de que esta celula vai receber `id`, se isso toca na agua delas. */
+  private reconcile(brick: Brick, i: number, id: number): boolean {
+    const { momentum } = this;
+    if (!momentum || this.sweeping) return false;
+    if (momentum.fluid < 0 && this.runs(id)) momentum.fluid = id;
+    if (momentum.fluid < 0) return false;
+    const x = brick.bx * 8 + (i & 7), y = brick.by * 8 + (i >> 6), z = brick.bz * 8 + ((i >> 3) & 7);
+    const theirs = brick.ids[i] === momentum.fluid || id === momentum.fluid;
+    // Uma celula seca tambem pode ser o vao de uma coluna, e a corrente a fecharia sem ela saber.
+    if (!theirs && !(id >= 0 && this.barrier[id] === 1 && momentum.holds(x, y, z))) return false;
+    momentum.disturb(x, y, z);
+    return true;
+  }
+
   private set(brick: Brick, i: number, id: number, level: number): void {
+    this.reconcile(brick, i, id);
     const before = this.kindAt(brick, i), after = id < 0 ? PLAIN : this.kinds[id];
     if (before === DROP) this.airborne -= brick.levels[i];
     if (after === DROP) this.airborne += level;
@@ -722,10 +845,10 @@ export class FluidVolume {
       brick.resting = false;
     }
     const uproots = this.momentum !== null && id >= 0 && this.plant(brick.ids[i]);
-    if (this.momentum) this.rewritten(brick, i, id);
     if (matters && after !== PLAIN && after !== DROP) brick.steady = true;
     brick.ids[i] = id;
     brick.levels[i] = level;
+    brick.hard = null;
     this.changed.add(brick);
     this.stepChanged = true;
     this.touch(brick, i & 7, i >> 6, (i >> 3) & 7, matters);
@@ -747,7 +870,7 @@ export class FluidVolume {
    * as celulas dele sao cheias, ou tem mais agua embaixo, e do outro lado ha margem.
    */
   private puddle(brick: Brick, i: number, fluid: number, dx: number, dz: number): boolean {
-    if (brick.rush || brick.ids[i] !== fluid || this.kinds[fluid] !== PLAIN) return false;
+    if (brick.own?.[i] || brick.show?.[i] || brick.ids[i] !== fluid || this.kinds[fluid] !== PLAIN) return false;
     const x = i & 7, y = i >> 6, z = (i >> 3) & 7;
     if (brick.levels[i] < FULL && this.locate(brick, x, y - 1, z) && this.atBrick.ids[this.atIndex] !== fluid) return true;
     for (let r = 1; r <= SHEET; r++) {
@@ -1013,8 +1136,20 @@ export class FluidVolume {
    */
   public takeChanges(spare?: FluidBricks | null): FluidBricks | null {
     for (const brick of this.changed) {
-      const { ids, levels, sentIds, sentLevels } = brick;
+      const { ids, levels, sentIds, sentLevels, show } = brick;
       let same = true;
+      if (show) {
+        const { fluid } = this.momentum!;
+        for (let i = 0; i < FLUID_CELLS; i++) {
+          const over = this.covers(brick, i), id = over ? fluid : ids[i], level = over ? Math.min(FULL, levels[i] + show[i]) : levels[i];
+          if (id === sentIds[i] && level === sentLevels[i]) continue;
+          same = false;
+          sentIds[i] = id;
+          sentLevels[i] = level;
+        }
+        if (same) this.changed.delete(brick);
+        continue;
+      }
       for (let i = 0; i < FLUID_CELLS && same; i++) same = ids[i] === sentIds[i] && levels[i] === sentLevels[i];
       if (same) this.changed.delete(brick);
       else { sentIds.set(ids); sentLevels.set(levels); }
@@ -1033,8 +1168,8 @@ export class FluidVolume {
       out.at[k * 3] = brick.bx;
       out.at[k * 3 + 1] = brick.by;
       out.at[k * 3 + 2] = brick.bz;
-      out.ids.set(brick.ids, k * FLUID_CELLS);
-      out.levels.set(brick.levels, k * FLUID_CELLS);
+      out.ids.set(brick.sentIds, k * FLUID_CELLS);
+      out.levels.set(brick.sentLevels, k * FLUID_CELLS);
       k++;
     }
     this.changed.clear();
@@ -1070,7 +1205,7 @@ export class FluidVolume {
     const out: number[] = [];
     for (const brick of this.bricks.values()) {
       // Borda acordada que parou so espera o chunk de baixo chegar: esquecida, a queda nunca comecaria.
-      if (this.active.has(brick) || (!brick.resting && brick.springs.some(i => this.kinds[brick.ids[i]] === FALL))) continue;
+      if (this.active.has(brick) || this.settled.has(brick) || brick.near.some((b) => b !== null && (b.owned > 0 || b.show !== null)) || (!brick.resting && brick.springs.some(i => this.kinds[brick.ids[i]] === FALL))) continue;
       brick.idle += steps;
       if (brick.idle < DROP_STEPS || this.changed.has(brick)) continue;
       out.push(brick.bx, brick.by, brick.bz);
