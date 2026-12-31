@@ -8,7 +8,9 @@ import { WorldShape, type Column, type Pond } from './shape';
 import { Plan, type Canvas } from './plan';
 import { TREE_CELL, TREE_REACH, growTree, treeChance } from './trees';
 import { PROP_CELL, PROP_REACH, SPROUT_CELL, growProp, growSprout, sproutReach, type Speck } from './props';
-import { bridgeOver, buildingAt, raise, type Building } from './buildings';
+import { APRON, bridgeOver, buildingAt, raise, type Building } from './buildings';
+import { YARD_HIGH } from './structures/kit';
+import { clearance } from './settle';
 import { FLOW_CHURN, FLOW_RUN, FLOW_SOURCE, dressFall, inFallView, wetTone, type Fall } from './falls';
 import { CHURN, FALL, LIP, RUN, SOURCE, isWater } from '../currents';
 import { carveCaves, gatherCaves, sealOf, type CaveArea } from './caves';
@@ -102,7 +104,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     this.fillGround(canvas, tile);
     carveCaves(canvas, s, tile.caves, tile.seal);
     for (const p of tile.caves.plans) if (p.touches(canvas)) p.draw(canvas);
-    for (const b of tile.buildings) raise(canvas, s, b);
+    for (const b of tile.buildings) raise(canvas, s, b, tile);
     for (const p of tile.plans) if (p.touches(canvas)) p.draw(canvas);
   }
 
@@ -191,8 +193,9 @@ export class TinyWorldGenerator implements WorldGenerator {
     }
 
     const buildings = [...near.sites.map(buildingAt), ...near.ponds.map(p => shape.builtOver(p) ? null : bridgeOver(p)).filter((b): b is Building => b !== null)]
-      .filter(b => b.x + b.half > mx0 && b.x - b.half < mx1 && b.z + b.half > mz0 && b.z - b.half < mz1);
-    for (const b of buildings) high = Math.max(high, Math.ceil((b.y + b.high) * s));
+      .filter(b => b.x + b.half + APRON > mx0 && b.x - b.half - APRON < mx1 && b.z + b.half + APRON > mz0 && b.z - b.half - APRON < mz1);
+    const peak = high;
+    for (const b of buildings) high = Math.max(high, Math.ceil((b.y + b.high) * s), b.def?.yard ? peak + Math.ceil(YARD_HIGH * s) : 0);
 
     const sprouts: Sprout[] = [], reach = sproutReach(s) / s;
     eachCell(mx0, mz0, mx1, mz1, SPROUT_CELL, reach, (cx, cz) => {
@@ -418,9 +421,9 @@ export function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Pl
   const d = new Dice(cx, cz, shape.seed + 707);
   const x = (cx + d.range(0.2, 0.8)) * TREE_CELL, z = (cz + d.range(0.2, 0.8)) * TREE_CELL, roll = d.next();
   const c = shape.column(x, z);
-  if (roll > treeChance(c) || c.path > 0.15 || c.rock > 0.6 || c.flow > 0) return null;
+  if (roll > treeChance(c) || c.path > 0.08 || c.rock > 0.6 || c.flow > 0) return null;
   if (c.shore < (biomeOf(c.biome, x, z, shape.seed).trees.shore ?? 1.12)) return null;
-  if (shape.sitesNear(x, z, x, z, 2.5).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) return null;
+  if (shape.sitesNear(x, z, x, z, 3).some(q => clearance(q, x, z) < (q.def.half <= 1 ? 0.6 : q.def.foot && !q.def.yard ? 3.2 : 1.5))) return null;
   if (shape.mouthDistance(x, z, 5) < 3.5 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 2)) return null;
   if (shape.fallsNear(x, z, x, z).some(f => inFallView(f, x, z))) return null;
   return growTree(s, d, c, x, c.ground, z);

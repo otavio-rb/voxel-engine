@@ -277,15 +277,15 @@ function longhouseAt(v: Voxel): number {
   return hang(x, y - 3.2, rep(z, 4) - 2, 1.7);
 }
 
-export const observatory: StructureDef = { id: 'observatory', name: 'Observatório', aliases: ['observatorio'], r: 8.5, half: 7, low: -0.9, high: 12, at: observatoryAt };
-export const mine: StructureDef = { id: 'mine', name: 'Mina', aliases: ['mina'], r: 5.6, half: 5.3, low: -0.8, high: 5.9, at: mineAt };
-export const watchtower: StructureDef = { id: 'watchtower', name: 'Torre de vigia', aliases: ['vigia', 'torre de vigia'], r: 4.2, half: 3.5, low: -0.8, high: 13.1, at: watchtowerAt };
-export const stilts: StructureDef = { id: 'stilts', name: 'Vila de palafitas', aliases: ['palafitas', 'palafita'], r: 11.5, half: 11, low: -2.6, high: 6.7, wades: true, at: stiltsAt };
+export const observatory: StructureDef = { id: 'observatory', name: 'Observatório', aliases: ['observatorio'], r: 8.5, half: 7, low: -0.9, high: 12, foot: [[0, 0, 6.8]], door: [0, 6.8], base: (v) => stone(v, v.x + v.z), at: observatoryAt };
+export const mine: StructureDef = { id: 'mine', name: 'Mina', aliases: ['mina'], r: 5.6, half: 5.3, low: -0.8, high: 5.9, sit: 0.12, foot: [[0, 0.7, 1.3, 4.7]], base: rubble, at: mineAt };
+export const watchtower: StructureDef = { id: 'watchtower', name: 'Torre de vigia', aliases: ['vigia', 'torre de vigia'], r: 4.2, half: 3.5, low: -0.8, high: 13.1, foot: [[0, 0, 2.4, 2.4]], door: [0, 2.35], base: (v) => stone(v, v.x + v.z), at: watchtowerAt };
+export const stilts: StructureDef = { id: 'stilts', name: 'Vila de palafitas', aliases: ['palafitas', 'palafita'], r: 11.5, half: 11, low: -2.6, high: 6.7, sit: 0.3, wades: true, at: stiltsAt };
 export const swampWitch: StructureDef = { id: 'swampwitch', name: 'Casa da bruxa do pântano', aliases: ['bruxa do pantano'], r: 4.6, half: 4.4, low: -2.2, high: 9, wades: true, at: swampWitchAt };
-export const idol: StructureDef = { id: 'idol', name: 'Ídolo de pedra', aliases: ['idolo', 'cabeca'], r: 5.2, half: 5.1, low: -1.8, high: 6.3, wades: true, at: idolAt };
-export const shipwreck: StructureDef = { id: 'shipwreck', name: 'Barco naufragado', aliases: ['barco', 'naufragio'], r: 5, half: 5.4, low: -0.8, high: 4.3, wades: true, at: (v) => wreck(v, false) };
-export const icePalace: StructureDef = { id: 'icepalace', name: 'Palácio de gelo', aliases: ['palacio', 'palacio de gelo'], r: 10.5, half: 9.9, low: -0.8, high: 16.8, at: icePalaceAt };
-export const igloo: StructureDef = { id: 'igloo', name: 'Iglu', aliases: ['iglu'], r: 4, half: 3.8, low: -0.3, high: 2.7, at: iglooAt };
-export const longhouse: StructureDef = { id: 'longhouse', name: 'Salão viking', aliases: ['viking', 'salao'], r: 7.4, half: 7, low: -0.8, high: 6.7, at: longhouseAt };
-export const longship: StructureDef = { id: 'longship', name: 'Navio preso no gelo', aliases: ['navio', 'drakkar'], r: 6, half: 5.7, low: -0.8, high: 6, at: (v) => wreck(v, true) };
-export const snowCabin: StructureDef = { id: 'snowcabin', name: 'Cabana nevada', aliases: ['cabana nevada'], r: 5.2, half: 4.6, low: -0.8, high: 5.1, at: (v) => cabinAt(v, snow) };
+export const idol: StructureDef = { id: 'idol', name: 'Ídolo de pedra', aliases: ['idolo', 'cabeca'], r: 5.2, half: 5.1, low: -1.8, high: 6.3, sit: 0.2, base: (v) => mossy(v, v.x + v.z), wades: true, at: idolAt };
+export const shipwreck: StructureDef = { id: 'shipwreck', name: 'Barco naufragado', aliases: ['barco', 'naufragio'], r: 5, half: 5.4, low: -0.8, high: 4.3, sit: 0.2, wades: true, at: (v) => wreck(v, false) };
+export const icePalace: StructureDef = { id: 'icepalace', name: 'Palácio de gelo', aliases: ['palacio', 'palacio de gelo'], r: 10.5, half: 9.9, low: -0.8, high: 16.8, foot: [[0, 0, 9.3]], door: [0, 9.2], base: ice, at: icePalaceAt };
+export const igloo: StructureDef = { id: 'igloo', name: 'Iglu', aliases: ['iglu'], r: 4, half: 3.8, low: -0.3, high: 2.7, foot: [[0, 0, 2.5], [0, 2.9, 0.8, 0.9]], door: [0, 3.7], base: snow, at: iglooAt };
+export const longhouse: StructureDef = { id: 'longhouse', name: 'Salão viking', aliases: ['viking', 'salao'], r: 7.4, half: 7, low: -0.8, high: 6.7, foot: [[0, 0, 3.6, 6.4]], door: [0, 6.3], base: rubble, at: longhouseAt };
+export const longship: StructureDef = { id: 'longship', name: 'Navio preso no gelo', aliases: ['navio', 'drakkar'], r: 6, half: 5.7, low: -0.8, high: 6, sit: 0.3, at: (v) => wreck(v, true) };
+export const snowCabin: StructureDef = { id: 'snowcabin', name: 'Cabana nevada', aliases: ['cabana nevada'], r: 5.2, half: 4.6, low: -0.8, high: 5.1, foot: [[0, 0, 3.4, 2.8]], door: [0, 2.75], base: rubble, at: (v) => cabinAt(v, snow) };

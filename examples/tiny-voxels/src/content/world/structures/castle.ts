@@ -123,6 +123,6 @@ function wallAt(x: number, y: number, z: number, wx: number, wy: number, wz: num
   return masonry(u, y + 8, wx, wy, wz, salt);
 }
 
-export const castle: StructureDef = { id: 'castle', name: 'Castelo', aliases: ['castelo'], r: 17, half: 13.8, low: -4, high: 12, lift: 0.6, at: (v) => castleAt(v.x, v.y, v.z, v.wx, v.wy, v.wz, v.salt) };
-export const ruinedTower: StructureDef = { id: 'tower', name: 'Torre em ruínas', aliases: ['torre', 'ruina'], r: 4, half: 2.8, low: -2.5, high: 8, at: (v) => towerAt(v.x, v.y, v.z, v.wx, v.wy, v.wz, v.salt) };
-export const ruinedWall: StructureDef = { id: 'wall', name: 'Muro em ruínas', aliases: ['muro'], r: 6, half: 5.8, low: -2, high: 4, at: (v) => wallAt(v.x, v.y, v.z, v.wx, v.wy, v.wz, v.salt) };
+export const castle: StructureDef = { id: 'castle', name: 'Castelo', aliases: ['castelo'], r: 17, half: 13.8, low: -4, high: 12, lift: 0.4, sit: 0.65, foot: [[0, 0, 13.4, 13.4]], door: [0, 13.4], base: (v) => masonry(v.x + v.z, v.y + 8, v.wx, v.wy, v.wz, v.salt), at: (v) => castleAt(v.x, v.y, v.z, v.wx, v.wy, v.wz, v.salt) };
+export const ruinedTower: StructureDef = { id: 'tower', name: 'Torre em ruínas', aliases: ['torre', 'ruina'], r: 4, half: 2.8, low: -2.5, high: 8, foot: [[0, 0, 2.6]], base: (v) => masonry(v.x + v.z, v.y + 8, v.wx, v.wy, v.wz, v.salt), at: (v) => towerAt(v.x, v.y, v.z, v.wx, v.wy, v.wz, v.salt) };
+export const ruinedWall: StructureDef = { id: 'wall', name: 'Muro em ruínas', aliases: ['muro'], r: 6, half: 5.8, low: -1, high: 0.2, at: () => KEEP, yard: (v) => wallAt(v.x, v.y, v.z, v.wx, v.wy, v.wz, v.salt) };

@@ -1,6 +1,7 @@
 import { BIOMES, type BiomeDef } from './biomes';
 import { bareVoxel, inside, plansNear } from './spawn';
-import type { Site, WorldShape } from './shape';
+import type { WorldShape } from './shape';
+import { clearance, type Site } from './settle';
 
 export interface Landing { x: number; y: number; z: number; yaw: number; pitch: number }
 
@@ -61,11 +62,11 @@ function land(shape: WorldShape, k: number, s: number, x: number, z: number, loo
 /** Lugares para ver uma construcao de frente, do melhor ao pior: perto da porta e sem arvore no caminho. */
 export function viewsOf(shape: WorldShape, site: Site, s: number): Landing[] {
   const { def, x, z, r, turn, level } = site, away = Math.max(def.half * 1.42 + 2, def.half * 0.8 + def.high * 0.75);
-  const plans = plansNear(shape, s, x, z, away + 4), front = [Math.PI / 2, Math.PI, -Math.PI / 2, 0][turn];
+  const plans = plansNear(shape, s, x, z, away + 4), front = (turn + 1) * (Math.PI / 2), others = shape.sitesNear(x, z, x, z, away + 4).filter((q) => q !== site);
   const found: (Landing & { bad: number })[] = [];
   for (const far of [away, away + 2, away + 4]) for (let i = 0; i < 16; i++) {
     const a = front + (i / 16) * Math.PI * 2, dx = Math.cos(a), dz = Math.sin(a), px = x + dx * far, pz = z + dz * far, c = shape.column(px, pz);
-    if (c.water > -Infinity || c.shore < 1.15 || shape.mouthDistance(px, pz, 5) < 3) continue;
+    if (c.water > -Infinity || c.shore < 1.15 || others.some((q) => clearance(q, px, pz) < 0.8) || shape.mouthDistance(px, pz, 5) < 3) continue;
     if ([0.4, 1, 1.7, 2.3].some((h) => inside(plans, s, px, c.ground + h, pz, 0.8))) continue;
     let bad = Math.min(i, 16 - i) * 0.7 + Math.abs(c.ground - level) * 0.4;
     for (let d = far - 0.5; d > r * 0.7; d -= 0.7) for (const up of [1.6, 1.6 + (far - d) * 0.35]) {

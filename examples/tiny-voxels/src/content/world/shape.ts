@@ -2,6 +2,8 @@ import type { ChunkContext } from '@voxel/engine/chunk-worker';
 import { FALL_REACH, FLOW_RUN, FLOW_SOURCE, inFall, shapeFall, traceOutlet, type Fall } from './falls';
 import { BIOMES, BIOME_COUNT, blend, weigh, type BiomeDef, type Weights } from './biomes';
 import { architectureOf, type StructureDef } from './structures';
+import { footDistance } from './structures/kit';
+import { roadAt, settleHeart, settleLone, settlePlace, toLocal, type Land, type Road, type Settled, type Site } from './settle';
 import { CellCache, Dice, clamp, eachCell, hash2, lerp, smoothstep, value2 } from './noise';
 
 type Simplex = ChunkContext['simplex'];
@@ -12,8 +14,7 @@ export interface Pond { x: number; z: number; r: number; level: number; salt: nu
 /** Degrau redondo do terreno. */
 interface Pad { x: number; z: number; r: number; top: number; salt: number }
 
-/** Lugar construido: o terreno em volta e aplainado em `level`. */
-export interface Site { def: StructureDef; x: number; z: number; r: number; level: number; turn: number; salt: number }
+export type { Site } from './settle';
 
 export interface CavePoint { x: number; y: number; z: number; r: number }
 export interface CaveSystem {
@@ -66,6 +67,9 @@ const CLIMATE_SCALE = 430, STRETCH = 1.3;
 /** Em volta da origem e sempre jardim: e la que se nasce. */
 const HOME = BIOMES.findIndex((b) => b.id === 'garden'), HOME_NEAR = 45, HOME_FAR = 170;
 const LARGE_CELL = 130, SMALL_CELL = 46;
+const EMPTY: Settled = { sites: [], roads: [] };
+/** Ate onde um caminho sai da celula da coisa isolada que ele serve. */
+const LONE_REACH = 12;
 /** Uma cachoeira por celula, no maximo: quatro celulas de lago de lado. */
 const FALL_PONDS = 4;
 export const FALL_SEAL = 2.6;
@@ -77,7 +81,7 @@ export const POND_SEAL = 2.4, STREAM_SEAL = 1.6, SITE_SEAL = 4.5;
 const TUNNEL_CLEAR = 2.9;
 
 /** O que pode alterar o chao numa area; juntado uma vez por chunk em vez de por coluna. */
-export interface Nearby { ponds: Pond[]; streams: Reach[]; pads: Pad[]; sites: Site[]; falls: Fall[]; hills: { x: number; z: number; r: number }[] }
+export interface Nearby { ponds: Pond[]; streams: Reach[]; pads: Pad[]; sites: Site[]; roads: Road[]; falls: Fall[]; hills: { x: number; z: number; r: number }[] }
 
 /**
  * A forma do mundo, em METROS: altura do chao, lagos, trilhas, degraus e onde fica cada coisa
@@ -94,8 +98,9 @@ export class WorldShape {
   private readonly mix: Weights = new Float32Array(BIOME_COUNT);
   private home: Fall | null | undefined;
   private readonly pads = new CellCache<Pad | null>((cx, cz) => this.makePad(cx, cz), 16384);
-  private readonly larges = new CellCache<Site | null>((cx, cz) => this.makeLarge(cx, cz));
-  private readonly smalls = new CellCache<Site | null>((cx, cz) => this.makeSmall(cx, cz));
+  private readonly larges = new CellCache<Site | null>((cx, cz) => settleHeart(this.land, cx, cz, LARGE_CELL));
+  private readonly places = new CellCache<Settled>((cx, cz) => { const heart = this.larges.get(cx, cz); return heart ? settlePlace(this.land, heart) : EMPTY; });
+  private readonly lones = new CellCache<Settled>((cx, cz) => settleLone(this.land, cx, cz, SMALL_CELL, (def, x, z) => this.nearPlace(x, z, def.r + 9) || this.repeated(def, x, z)));
   private readonly streamsEast = new CellCache<Reach[]>((cx, cz) => this.makeStream(cx, cz, 1, 0));
   private readonly streamsSouth = new CellCache<Reach[]>((cx, cz) => this.makeStream(cx, cz, 0, 1));
   private readonly caves = new CellCache<CaveSystem>((cx, cz) => this.makeCave(cx, cz));
@@ -159,67 +164,52 @@ export class WorldShape {
 
   // ─── Construcoes ───────────────────────────────────────────────────────────
 
-  /**
-   * O que se constroi num ponto. O bioma sai pelos pesos, e o tipo gira com a celula: a vizinha de um
-   * lado e o seguinte da lista e a do outro pula dois, entao nao se ve o mesmo duas vezes seguidas.
-   */
-  private choose(size: 'large' | 'small', cx: number, cz: number, x: number, z: number, roll: number): StructureDef {
-    const w = this.biome(x, z, this.mix);
-    let k = 0;
-    for (let i = 0; i < BIOME_COUNT; i++) if ((roll -= w[i]) < 0) { k = i; break; }
-    const list = architectureOf(BIOMES[k].id)[size], n = list.length;
-    return list[(((cx + cz * 2 + (this.seed % n)) % n) + n) % n];
-  }
-
-  /** Quanto o terreno varia debaixo de uma construcao, em metros. */
-  private slopeAt(x: number, z: number, r: number): { slope: number; low: number } {
-    let low = Infinity, high = -Infinity;
-    for (let i = 0; i < 8; i++) {
-      const h = this.hills(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r);
-      low = Math.min(low, h); high = Math.max(high, h);
+  /** O terreno como quem escolhe um lugar o ve: ver `settle.ts`. */
+  private readonly land: Land = {
+    sow: (salt) => this.seed + salt,
+    natural: (x, z) => this.hills(x, z),
+    trail: (x, z) => this.pathAt(x, z) * this.share(x, z, (b) => b.trail ?? 1),
+    // O ruido cresce uns 4 centesimos por metro perto da linha de zero.
+    trailDistance: (x, z) => (this.share(x, z, (b) => b.trail ?? 1) < 0.3 ? 20 : Math.abs(this.simplex.noise(x / 64 - 20, z / 64 + 80)) * 26),
+    ponds: (x, z, reach) => this.pondsNear(x, z, x, z, reach),
+    blocked: (x, z, margin) => this.inFall(x, z, margin),
+    dominant: (x, z) => {
+      const w = this.biome(x, z, this.mix);
+      let index = 0;
+      for (let i = 1; i < BIOME_COUNT; i++) if (w[i] > w[index]) index = i;
+      return { index, weight: w[index] };
     }
-    return { slope: high - low, low };
-  }
-
-  /** O marco da celula, no mais plano de alguns lugares sorteados. */
-  private makeLarge(cx: number, cz: number): Site | null {
-    const d = new Dice(cx, cz, this.seed + 101);
-    if (!d.chance(0.8)) return null;
-    const roll = d.next(), turn = Math.floor(d.next() * 4);
-    let best: Site | null = null, least = Infinity;
-    for (let i = 0; i < 4; i++) {
-      const x = (cx + d.range(0.3, 0.7)) * LARGE_CELL, z = (cz + d.range(0.3, 0.7)) * LARGE_CELL;
-      const def = this.choose('large', cx, cz, x, z, roll), { slope, low } = this.slopeAt(x, z, def.r);
-      if (slope + i * 0.3 >= least) continue;
-      least = slope + i * 0.3;
-      best = { def, x, z, r: def.r, level: (def.wades ? low : this.hills(x, z)) + (def.lift ?? 0.15), turn, salt: this.seed + cx * 31 + cz * 17 };
-    }
-    return best;
-  }
-
-  private makeSmall(cx: number, cz: number): Site | null {
-    const d = new Dice(cx, cz, this.seed + 202);
-    if (!d.chance(0.8)) return null;
-    const roll = d.next(), turn = Math.floor(d.next() * 4);
-    for (let i = 0; i < 4; i++) {
-      const x = (cx + d.range(0.25, 0.75)) * SMALL_CELL, z = (cz + d.range(0.25, 0.75)) * SMALL_CELL, def = this.choose('small', cx, cz, x, z, roll);
-      if (this.nearLarge(x, z, def.r + 5) || this.inFall(x, z, def.r + 4) || this.slopeAt(x, z, def.r).slope > 3.2) continue;
-      const ponds = this.pondsNear(x, z, x, z, 22), wet = ponds.find(p => Math.hypot(p.x - x, p.z - z) < p.r + def.r * 0.6);
-      if (def.wades ? !wet && i < 3 : ponds.some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.9 + def.r + 1)) continue;
-      return { def, x, z, r: def.r, level: (def.wades && wet ? wet.level : this.hills(x, z)) + (def.lift ?? 0.15), turn, salt: this.seed + cx * 13 + cz * 37 };
-    }
-    return null;
-  }
+  };
 
   /** `dry`: so os marcos de que a agua desvia, e nao os que ficam de pe nela. */
   private nearLarge(x: number, z: number, margin: number, dry = false): boolean {
     let near = false;
     eachCell(x, z, x, z, LARGE_CELL, 40, (cx, cz) => {
       const c = this.larges.get(cx, cz);
-      if (c && !(dry && c.def.wades) && Math.hypot(c.x - x, c.z - z) < c.r + margin + 8) near = true;
+      if (c && !(dry && c.def.wades) && Math.hypot(c.x - x, c.z - z) < c.r + margin + 3) near = true;
     });
     return near;
   }
+
+  /** Se ja ha uma dessas num lugar por perto: uma coisa isolada nao o repete. */
+  private repeated(def: StructureDef, x: number, z: number): boolean {
+    let found = false;
+    eachCell(x, z, x, z, LARGE_CELL, 65, (cx, cz) => {
+      if (!found) found = this.places.get(cx, cz).sites.some((s) => s.def === def && Math.hypot(s.x - x, s.z - z) < 65);
+    });
+    return found;
+  }
+
+  private nearPlace(x: number, z: number, margin: number): boolean {
+    let near = false;
+    eachCell(x, z, x, z, LARGE_CELL, 20, (cx, cz) => {
+      if (!near) near = this.places.get(cx, cz).sites.some((s) => Math.hypot(s.x - x, s.z - z) < s.r + margin);
+    });
+    return near;
+  }
+
+  /** O coracao do lugar com historia mais perto do ponto, se ha um na celula. */
+  public heartNear(x: number, z: number): Site | null { return this.larges.get(Math.floor(x / LARGE_CELL), Math.floor(z / LARGE_CELL)); }
 
   /** Se um lago passa por baixo de uma construcao: a ponte dele nao cabe. */
   public builtOver(p: Pond): boolean {
@@ -228,26 +218,39 @@ export class WorldShape {
 
   public sitesNear(x0: number, z0: number, x1: number, z1: number, reach: number): Site[] {
     const found: Site[] = [];
-    const add = (s: Site | null) => {
-      if (s && s.x > x0 - reach - s.r && s.x < x1 + reach + s.r && s.z > z0 - reach - s.r && s.z < z1 + reach + s.r) found.push(s);
-    };
-    eachCell(x0, z0, x1, z1, LARGE_CELL, reach + 20, (cx, cz) => add(this.larges.get(cx, cz)));
-    eachCell(x0, z0, x1, z1, SMALL_CELL, reach + 8, (cx, cz) => add(this.smalls.get(cx, cz)));
+    this.settled(x0, z0, x1, z1, reach, ({ sites }) => {
+      for (const s of sites) if (s.x > x0 - reach - s.r && s.x < x1 + reach + s.r && s.z > z0 - reach - s.r && s.z < z1 + reach + s.r) found.push(s);
+    });
     return found;
+  }
+
+  private roadsNear(x0: number, z0: number, x1: number, z1: number, reach: number): Road[] {
+    const found: Road[] = [];
+    this.settled(x0, z0, x1, z1, reach, ({ roads }) => {
+      for (const g of roads) if (Math.max(g.ax, g.bx) > x0 - reach && Math.min(g.ax, g.bx) < x1 + reach && Math.max(g.az, g.bz) > z0 - reach && Math.min(g.az, g.bz) < z1 + reach) found.push(g);
+    });
+    return found;
+  }
+
+  private settled(x0: number, z0: number, x1: number, z1: number, reach: number, visit: (s: Settled) => void): void {
+    eachCell(x0, z0, x1, z1, LARGE_CELL, reach + 20, (cx, cz) => visit(this.places.get(cx, cz)));
+    eachCell(x0, z0, x1, z1, SMALL_CELL, reach + LONE_REACH, (cx, cz) => visit(this.lones.get(cx, cz)));
   }
 
   /** A construcao desse tipo mais proxima do ponto, a ate `reach` metros. */
   public nearestSite(def: StructureDef, x: number, z: number, reach: number): Site | null {
     const homes = BIOMES.map((b) => { const a = architectureOf(b.id); return a.large.includes(def) || a.small.includes(def); });
     let best: Site | null = null, least = reach;
-    for (const [size, cells] of [[LARGE_CELL, this.larges], [SMALL_CELL, this.smalls]] as const) {
+    for (const [size, cells] of [[LARGE_CELL, this.places], [SMALL_CELL, this.lones]] as const) {
       const cx = Math.floor(x / size), cz = Math.floor(z / size);
       // Em aneis de celulas, ate nenhuma mais longe poder ganhar.
       for (let r = 0; (r - 1) * size < least; r++) for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k += Math.abs(i) === r ? 1 : Math.max(1, r * 2)) {
         const w = this.biome((cx + i + 0.5) * size, (cz + k + 0.5) * size, this.mix);
         if (!homes.some((has, b) => has && w[b] > 0)) continue;
-        const s = cells.get(cx + i, cz + k), d = s ? Math.hypot(s.x - x, s.z - z) : Infinity;
-        if (s?.def === def && d < least) { least = d; best = s; }
+        for (const s of cells.get(cx + i, cz + k).sites) {
+          const d = s.def === def ? Math.hypot(s.x - x, s.z - z) : Infinity;
+          if (d < least) { least = d; best = s; }
+        }
       }
     }
     return best;
@@ -488,7 +491,7 @@ export class WorldShape {
       // Debaixo de lago e de construcao a rocha fica fechada (ver `sealOf`): o tunel nao pode passar ali raso.
       const blocked = path.some(q =>
         this.pondsNear(q.x, q.z, q.x, q.z, 17).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r * 2 + 0.8 && q.y + TUNNEL_CLEAR > p.level - POND_SEAL) ||
-        this.sitesNear(q.x, q.z, q.x, q.z, 2).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r + 2 && q.y + TUNNEL_CLEAR > p.level - SITE_SEAL));
+        this.sitesNear(q.x, q.z, q.x, q.z, 2).some(p => Math.hypot(p.x - q.x, p.z - q.z) < p.r + 2 && q.y + TUNNEL_CLEAR > Math.min(p.level, p.low) - SITE_SEAL));
       if (blocked) continue;
       entrance = { x, z, hill };
       paths.push(path);
@@ -551,7 +554,7 @@ export class WorldShape {
     });
     const hills = this.cavesNear(x0, z0, x1, z1).flatMap(c => c.entrance ? [c.entrance.hill] : [])
       .filter(h => h.x > x0 - 6 && h.x < x1 + 6 && h.z > z0 - 6 && h.z < z1 + 6);
-    return { ponds: this.pondsNear(x0, z0, x1, z1, 17), streams: this.streamsNear(x0, z0, x1, z1, 3), pads, sites: this.sitesNear(x0, z0, x1, z1, 9), falls: this.fallsNear(x0, z0, x1, z1), hills };
+    return { ponds: this.pondsNear(x0, z0, x1, z1, 17), streams: this.streamsNear(x0, z0, x1, z1, 3), pads, sites: this.sitesNear(x0, z0, x1, z1, 9), roads: this.roadsNear(x0, z0, x1, z1, 2), falls: this.fallsNear(x0, z0, x1, z1), hills };
   }
 
   public column(x: number, z: number, near: Nearby = this.nearby(x, z, x, z)): Column {
@@ -559,11 +562,26 @@ export class WorldShape {
     const smooth = this.hills(x, z, biome);
     let ground = smooth + (value2(x / 0.55, z / 0.55, this.seed + 1) - 0.5) * 0.09;
     let site = 0;
+    // O terreno passa por baixo e em volta de uma construcao como sempre foi: so o piso dela e cortado, com um
+    // barranco curto do lado de cima. Do lado de baixo, quem desce ate o chao e o alicerce (`buildings.ts`).
     for (const s of near.sites) {
-      const t = 1 - smoothstep(s.r, s.r + 8, Math.hypot(x - s.x, z - s.z));
-      if (t <= 0) continue;
-      ground = lerp(ground, s.level, t);
-      site = Math.max(site, t);
+      const far = Math.hypot(x - s.x, z - s.z);
+      if (far > s.r + 6) continue;
+      const { def } = s;
+      if (def.bare && far < def.bare * 1.5) { const [lx, lz] = toLocal(s, x, z); if (Math.max(Math.abs(lx), Math.abs(lz)) < def.bare) site = Math.max(site, 0.99); }
+      if (!def.foot) { if (def.half > 1) site = Math.max(site, 0.7 * (1 - smoothstep(s.r * 0.8, s.r, far))); continue; }
+      const [lx, lz] = toLocal(s, x, z), e = footDistance(def, lx, lz), floor = s.level - 0.06;
+      if (e <= 0) { ground = Math.min(ground, floor); site = 1; continue; }
+      let bank = Math.max(0, e - 0.15) * 1.5;
+      site = Math.max(site, 0.7 * (1 - smoothstep(0.7, 1.5, e)));
+      if (def.door && lz > def.door[1] - 0.3 && Math.abs(lx - def.door[0]) < 1.6) {
+        // Diante da porta o corte abre em rampa, para se poder entrar.
+        const out = Math.max(0, lz - def.door[1]);
+        bank = Math.min(bank, out * 0.32 + Math.max(0, Math.abs(lx - def.door[0]) - 0.9) * 1.6);
+        if (out < 3) site = Math.max(site, 0.7);
+      }
+      ground = Math.min(ground, floor + bank);
+      if (def.yard) site = Math.max(site, 0.7 * (1 - smoothstep(s.r * 0.8, s.r, far)));
     }
 
     let rock = smoothstep(0.55, 0.8, blend(biome, (b) => b.rock ?? 0) + (value2(x / 1.7, z / 1.7, this.seed + 2) - 0.5) * 0.5);
@@ -574,7 +592,9 @@ export class WorldShape {
       rock = Math.max(rock, 1 - smoothstep(0.8, 1.08, d));
     }
 
-    const path = this.pathAt(x, z) * (1 - rock) * blend(biome, (b) => b.trail ?? 1);
+    const road = near.roads.length ? roadAt(near.roads, x, z, this.seed) * (site === 1 ? 0 : 1) : 0;
+    rock *= 1 - road;
+    const path = Math.max(road, this.pathAt(x, z) * (1 - rock) * blend(biome, (b) => b.trail ?? 1) * (site === 1 ? 0 : 1));
     let shore = 9, pond: Pond | null = null;
     for (const p of near.ponds) {
       const e = this.shoreOf(p, x, z);

@@ -1,37 +1,18 @@
 import { TONE as T } from '../palette';
 import { hash2, hash3 } from '../noise';
-import { KEEP, adobe, arch, beam, boards, bone, box, campfire, cloth, drift, hang, hut, rep, rod, rubble, sandstone, shade, speck, spiral, thatch, trait, turned, type StructureDef, type Voxel } from './kit';
+import { KEEP, adobe, arch, beam, boards, bone, box, campfire, cloth, drift, hang, rep, rod, rubble, sandstone, shade, speck, spiral, thatch, trait, turned, type StructureDef, type Voxel } from './kit';
 
 // ─── Savana ──────────────────────────────────────────────────────────────────
 
-/** Barro pintado com faixas em ziguezague. */
-const painted = (v: Voxel, u: number) => {
-  const zig = Math.abs(rep(u, 0.9) - 0.45);
-  if (v.y > 0.85 && v.y < 1.5 && Math.abs(v.y - 1 - zig * 0.7) < 0.12) return T.clothWhite;
-  return v.y < 0.4 ? T.tileMid : Math.abs(v.y - 1.7) < 0.09 ? T.beamDark : adobe(v);
-};
+/** O terreiro da aldeia: cerca, fogueira e potes, no chao como ele e. As cabanas ficam em volta. */
 function bomaAt(v: Voxel): number {
   const { x, y, z } = v, d = Math.hypot(x, z), a = Math.atan2(z, x);
-  if (d > 11.7) return KEEP;
-  if (d > 11.2) {
-    if (z > 0 && Math.abs(x) < 1.5) return KEEP;
-    const k = Math.floor(a / 0.045);
-    return y > -0.4 && y < 1.1 + 0.9 * hash2(k, 5, v.salt) ? drift(v) : KEEP;
-  }
-  // Cinco cabanas viradas para a fogueira, com a entrada livre.
-  const k = Math.round((a - Math.PI / 2) / (Math.PI / 3)), mid = Math.PI / 2 + k * (Math.PI / 3);
-  if (k !== 0) {
-    const cx = Math.cos(mid) * 7.6, cz = Math.sin(mid) * 7.6, big = 1.75 + 0.45 * hash2(rep(k, 6), 6, v.salt);
-    if (Math.hypot(x - cx, z - cz) < big + 0.7) {
-      const id = hut(turned(v, cx, cz, Math.atan2(-cx, -cz)), big, 2.15, 2.1, painted);
-      if (id !== KEEP) return id;
-    }
-  }
   const fire = campfire(v, 0, 0);
   if (fire !== KEEP) return fire;
   for (let i = 0; i < 4; i++) { const b = i * 1.57 + 0.78, c = Math.cos(b), s = Math.sin(b); if (rod(v, c * 2 - s * 0.7, 0.2, s * 2 + c * 0.7, c * 2 + s * 0.7, 0.2, s * 2 - c * 0.7) < 0.22) return beam(v); }
-  // Potes.
-  for (let i = 0; i < 4; i++) { const p = Math.hypot(x - 3.6 - i * 0.55, (y - 0.3) * 0.85, z - 1.2 + (i % 2) * 0.5); if (p < 0.27) return i % 2 ? T.tileMid : T.adobeDark; }
+  for (let i = 0; i < 4; i++) { const p = Math.hypot(x - 3.4 - i * 0.5, (y - 0.3) * 0.85, z - 1.2 + (i % 2) * 0.5); if (p < 0.27) return i % 2 ? T.tileMid : T.adobeDark; }
+  // Quebra-vento de galhos, aberto para a entrada.
+  if (d > 5.2 && d < 5.6 && z < -1) return y > -0.4 && y < 0.9 + 0.8 * hash2(Math.floor(a / 0.08), 5, v.salt) ? drift(v) : KEEP;
   return y < 0 && y > -0.13 && d < 4.8 - hash2(v.wx >> 2, v.wz >> 2, v.salt) ? (speck(v) < 0.5 ? T.adobeDark : T.pathDark) : KEEP;
 }
 
@@ -264,14 +245,14 @@ function stoneArchAt(v: Voxel): number {
   return y > -0.2 && y < 1.5 && c < 0.55 - Math.floor(y / 0.35) * 0.1 ? rubble(v) : KEEP;
 }
 
-export const boma: StructureDef = { id: 'boma', name: 'Aldeia de palha', aliases: ['aldeia de palha', 'boma', 'cabanas'], r: 12, half: 11.8, low: -0.8, high: 5, at: bomaAt };
+export const boma: StructureDef = { id: 'boma', name: 'Aldeia de palha', aliases: ['aldeia de palha', 'boma', 'cabanas'], bare: 3.2, r: 5.8, half: 5.8, low: -1, high: 0.2, at: () => KEEP, yard: bomaAt };
 export const granary: StructureDef = { id: 'granary', name: 'Celeiros sobre estacas', aliases: ['celeiros', 'palafita seca'], r: 3.6, half: 3.2, low: -0.5, high: 6, at: granaryAt };
 export const lookout: StructureDef = { id: 'lookout', name: 'Mirante de madeira', aliases: ['mirante'], r: 3.8, half: 3, low: -0.5, high: 10.2, at: lookoutAt };
 export const totems: StructureDef = { id: 'totems', name: 'Totens', aliases: ['totens', 'totem'], r: 3.4, half: 3.3, low: -0.6, high: 5.3, at: totemsAt };
-export const skeleton: StructureDef = { id: 'skeleton', name: 'Esqueleto gigante', aliases: ['esqueleto', 'ossos'], r: 5.5, half: 5.4, low: -0.5, high: 2.9, at: skeletonAt };
-export const pyramid: StructureDef = { id: 'pyramid', name: 'Pirâmide', aliases: ['piramide'], r: 14, half: 13.5, low: -0.8, high: 11.6, at: pyramidAt };
-export const camp: StructureDef = { id: 'camp', name: 'Acampamento de tendas', aliases: ['tendas', 'acampamento'], r: 5.6, half: 5.3, low: -0.3, high: 4.4, at: campAt };
-export const sunkenRuins: StructureDef = { id: 'sunkenruins', name: 'Ruínas do deserto', aliases: ['colunas', 'obelisco'], r: 5.6, half: 5.3, low: -0.8, high: 6.3, at: sunkenRuinsAt };
-export const kasbah: StructureDef = { id: 'kasbah', name: 'Casa de barro', aliases: ['casa de barro', 'kasbah'], r: 5.6, half: 5.2, low: -0.7, high: 8, at: kasbahAt };
-export const pueblo: StructureDef = { id: 'pueblo', name: 'Povoado de barro', aliases: ['povoado', 'pueblo'], r: 10.5, half: 9.6, low: -0.8, high: 9, at: puebloAt };
-export const stoneArch: StructureDef = { id: 'arch', name: 'Arco de terracota', aliases: ['arco'], r: 5.2, half: 5, low: -0.8, high: 5.8, at: stoneArchAt };
+export const skeleton: StructureDef = { id: 'skeleton', name: 'Esqueleto gigante', aliases: ['esqueleto', 'ossos'], r: 5.5, half: 5.4, low: -0.5, high: 2.9, sit: 0.25, at: skeletonAt };
+export const pyramid: StructureDef = { id: 'pyramid', name: 'Pirâmide', aliases: ['piramide'], r: 14, half: 13.5, low: -0.8, high: 11.6, sit: 0.4, base: (v) => sandstone(v, v.x + v.z), door: [0, 13.4], foot: [[0, 0, 3.6, 3.6], [0, 8.2, 1.9, 5.2]], at: pyramidAt };
+export const camp: StructureDef = { id: 'camp', name: 'Acampamento de tendas', aliases: ['tendas', 'acampamento'], r: 5.6, half: 5.3, low: -0.3, high: 4.4, sit: 0.7, foot: [[-0.4, -2.6, 2.4, 2.4]], base: () => T.sandDeep, at: campAt };
+export const sunkenRuins: StructureDef = { id: 'sunkenruins', name: 'Ruínas do deserto', aliases: ['colunas', 'obelisco'], r: 5.6, half: 5.3, low: -0.8, high: 6.3, sit: 0.3, base: (v) => sandstone(v, v.x), at: sunkenRuinsAt };
+export const kasbah: StructureDef = { id: 'kasbah', name: 'Casa de barro', aliases: ['casa de barro', 'kasbah'], r: 5.6, half: 5.2, low: -0.7, high: 8, foot: [[0.9, 0, 3.2, 2.6], [-3, -0.8, 1.8, 1.8], [4.5, 0.1, 0.6, 2.7]], door: [2.5, 2.6], base: adobe, at: kasbahAt };
+export const pueblo: StructureDef = { id: 'pueblo', name: 'Povoado de barro', aliases: ['povoado', 'pueblo'], r: 10.5, half: 9.6, low: -0.8, high: 9, sit: 0.35, foot: [[0, -2.5, 8.7, 4.7], [-6.6, 3.6, 2.5, 2.2], [6.8, 3.8, 2.2, 2.1], [0, 6.2, 2.4]], door: [2.6, 2.7], base: clay, at: puebloAt };
+export const stoneArch: StructureDef = { id: 'arch', name: 'Arco de terracota', aliases: ['arco'], r: 5.2, half: 5, low: -0.8, high: 5.8, sit: 0.3, base: clay, at: stoneArchAt };

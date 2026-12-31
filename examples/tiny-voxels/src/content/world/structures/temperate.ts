@@ -90,19 +90,19 @@ const cottage = (v: Voxel) => house(v, {
   // Enxaimel: madeira escura cruzando a parede clara.
   walls: (q, u) => (q.y < 0.45 ? rubble(q) : q.y > 2.3 || Math.abs(q.y - 0.9 - rep(u, 1.7)) < 0.1 || rep(u, 1.7) < 0.15 ? beam(q) : T.clothWhite)
 });
-function cottageAt(v: Voxel): number {
-  const id = cottage(v), { x, y, z } = v, ax = Math.abs(x);
-  if (id !== KEEP) return id;
-  if (z > 2.6 && z < 5.2 && ax < 0.6 && y < 0 && y > -0.15) return paving(v);
-  // Canteiros dos dois lados da porta.
-  if (z > 2.6 && z < 3.3 && ax > 1 && ax < 3.2 && y > -0.2 && y < 0.6) return y < 0.2 ? (z > 3.15 || y > 0.1 ? T.plankDark : T.soilDark) : y < 0.3 + 0.2 * hash2(v.wx, v.wz, v.salt) ? T.leafGreen : speck(v) < 0.3 && y < 0.55 ? T.leafAmber : KEEP;
+/** O caminho da porta e os canteiros, no chao como ele e. */
+function cottageYard(v: Voxel): number {
+  const { x, y, z } = v, ax = Math.abs(x);
+  if (z > 3.6 && z < 5.2 && ax < 0.6) return y < 0 && y > -0.15 ? paving(v) : KEEP;
+  if (z > 2.7 && z < 3.4 && ax > 1 && ax < 3.2 && y > -0.2 && y < 0.6) return y < 0.2 ? (z > 3.25 || y > 0.1 ? T.plankDark : T.soilDark) : y < 0.3 + 0.2 * hash2(v.wx, v.wz, v.salt) ? T.leafGreen : speck(v) < 0.3 && y < 0.55 ? T.leafAmber : KEEP;
   return KEEP;
 }
 
+const plaza = (r: number) => (v: Voxel) => (v.y < 0 && v.y > -0.15 && Math.hypot(v.x, v.z) < r - 0.7 * hash2(v.wx >> 2, v.wz >> 2, v.salt) ? paving(v) : KEEP);
 function wellAt(v: Voxel): number {
   const { x, y, z } = v, d = Math.hypot(x, z), ax = Math.abs(x);
   if (y < 0.8 && d < 1.15) return d > 0.8 || y < -1.4 ? (y > -1.8 ? rubble(v) : KEEP) : y < -0.3 ? TinyBlockType.ClearWater : AIR;
-  if (y < 0) return d < 2.2 && y > -0.15 ? paving(v) : KEEP;
+  if (y < 0) return KEEP;
   if (Math.abs(ax - 1) < 0.13 && Math.abs(z) < 0.13 && y < 3) return beam(v);
   if (Math.abs(y - 1.9) < 0.12 && Math.abs(z) < 0.12 && ax < 1.4) return T.beamPale;
   if (Math.abs(x) < 0.07 && Math.abs(z) < 0.07 && y < 1.9 && y > 1.2) return T.thatchLight;
@@ -179,7 +179,11 @@ function witchAt(v: Voxel): number {
   const { x, y, z } = v;
   if (y < 0.3 && y > -0.4 && Math.max(Math.abs(x), Math.abs(z)) < 1.9) return rubble(v);
   if (Math.abs(x) < 0.6 && z > 1.8 && z < 2.6 && y > -0.3 && y < 0.18) return T.stoneMid;
-  // Cerca torta com aboboras.
+  return KEEP;
+}
+/** Cerca torta com aboboras. */
+function witchYard(v: Voxel): number {
+  const { x, y, z } = v;
   const d = Math.hypot(x, z), a = Math.atan2(z, x);
   if (d > 3.9 && d < 4.1 && !(z > 0 && Math.abs(x) < 0.9) && y > -0.3) {
     const k = Math.floor(a / 0.16);
@@ -216,45 +220,23 @@ export function cabinAt(v: Voxel, roof: (v: Voxel) => number): number {
 // ─── Campina ─────────────────────────────────────────────────────────────────
 
 const redBoards = (v: Voxel, u: number) => (rep(u, 0.5) < 0.12 ? T.tileDark : T.clothRed);
+/** Celeiro com o silo encostado. */
 function farmAt(v: Voxel): number {
-  const { x, y, z } = v, ax = Math.abs(x), az = Math.abs(z), ring = Math.max(ax, az);
-  if (ring > 12.6 || y < -0.8) return KEEP;
-  if (ring > 12.3) {
-    if (z > 0 && ax < 1.4) return KEEP;
-    const u = ax > az ? z : x;
-    return y < 1.2 && y > -0.4 && (rep(u, 2) < 0.25 || Math.abs(y - 0.5) < 0.1 || Math.abs(y - 0.95) < 0.1) ? T.beamPale : KEEP;
-  }
-  // Celeiro.
-  if (x < 1 && z < -1) {
-    const b = moved(v, -5.4, 0, -6.4), bx = Math.abs(b.x), id = house(b, {
-      hx: 5.2, hz: 4, wall: 3.4, rise: 2.9, roof: slates, floor: (q) => (speck(q) < 0.4 ? T.thatchMid : T.soilMid),
-      walls: (q, u) => (rep(u + 0.1, 2.6) < 0.2 || (q.z > 3.7 && bx < 1.8 && (Math.abs(bx - q.y * 0.6) < 0.12 || bx > 1.6) && q.y < 2.8) ? T.clothWhite : redBoards(q, u))
-    });
-    if (id !== KEEP) return id;
-  }
-  // Silo.
-  const sd = Math.hypot(x - 3.2, z + 8.6);
-  if (sd < 1.8 && y < 8) return y < 6.3 ? (sd > 1.55 ? (rep(y, 1.2) < 0.15 ? T.slateDark : T.marbleShade) : y < 4 ? T.thatchLight : KEEP) : Math.hypot(sd, y - 6.3) < 1.8 ? T.slateMid : KEEP;
-  // Rolos de feno.
-  for (const [hx, hz] of [[7, -9], [8.8, -7], [9.4, -9.6]]) if (Math.abs(x - hx) < 0.7 && Math.hypot(z - hz, y - 0.65) < 0.7) return thatch(v);
-  // Lavoura: fileiras de trigo, repolho e abobora, com um espantalho.
-  if (ax < 11.2 && z > 1.4 && z < 11 && !(ax < 1)) {
-    if (y < 0) return y > -0.3 ? (speck(v) < 0.5 ? T.soilDark : T.soilMid) : KEEP;
-    if (Math.hypot(ax - 6, z - 6.2) < 0.9 && x > 0) {
-      const sx = x - 6, sz = z - 6.2;
-      if (Math.abs(sx) < 0.09 && Math.abs(sz) < 0.09 && y < 1.6) return T.beamMid;
-      if (Math.hypot(sx, y - 1.75, sz) < 0.27) return T.leafOrange;
-      if (Math.abs(sz) < 0.14 && (Math.abs(sx) < 0.25 ? y > 0.8 && y < 1.5 : Math.abs(sx) < 0.85 && Math.abs(y - 1.35) < 0.11)) return T.clothBlue;
-      if (y > 1.95 && y < 2.4 && Math.hypot(sx, sz) < (y < 2.08 ? 0.45 : 0.22)) return T.thatchDark;
-      return KEEP;
-    }
-    const row = rep(z, 0.9), crop = Math.floor((x + 11.2) / 3.75);
-    if (row > 0.4) return y < 0.05 ? T.soilDark : KEEP;
-    if (crop % 3 === 0) return y < 0.5 + 0.5 * hash2(v.wx, v.wz, v.salt) ? (y < 0.35 ? T.bladeDryLow : y < 0.6 ? T.bladeDryMid : T.bladeDryTip) : KEEP;
-    const p = Math.hypot(rep(x, 0.9) - 0.4, y - 0.18, row - 0.2);
-    return p < 0.27 ? (crop % 3 === 1 ? (p > 0.2 ? T.leafLime : T.leafLight) : speck(v) < 0.25 ? T.leafRed : T.leafOrange) : KEEP;
-  }
-  return y < 0 && y > -0.15 && ax < 1 && z > -2 ? (speck(v) < 0.5 ? T.pathLight : T.pathDark) : KEEP;
+  const b = moved(v, -1.9, 0, 0), bx = Math.abs(b.x), id = house(b, {
+    hx: 5.2, hz: 4, wall: 3.4, rise: 2.9, roof: slates, floor: (q) => (speck(q) < 0.4 ? T.thatchMid : T.soilMid),
+    walls: (q, u) => (rep(u + 0.1, 2.6) < 0.2 || (q.z > 3.7 && bx < 1.8 && (Math.abs(bx - q.y * 0.6) < 0.12 || bx > 1.6) && q.y < 2.8) ? T.clothWhite : redBoards(q, u))
+  });
+  if (id !== KEEP) return id;
+  const y = v.y, sd = Math.hypot(v.x - 6, v.z + 1.4);
+  if (sd > 1.8 || y < 0 || y > 8) return KEEP;
+  return y < 6.3 ? (sd > 1.55 ? (rep(y, 1.2) < 0.15 ? T.slateDark : T.marbleShade) : y < 4 ? T.thatchLight : KEEP) : Math.hypot(sd, y - 6.3) < 1.8 ? T.slateMid : KEEP;
+}
+/** Rolos de feno largados no pasto e o cocho. */
+function farmYard(v: Voxel): number {
+  const { x, y, z } = v;
+  for (const [hx, hz] of [[5.2, 3.6], [6.9, 2.6], [-6.6, 5.8]]) if (Math.abs(x - hx) < 0.7 && Math.hypot(z - hz, y - 0.6) < 0.7) return thatch(v);
+  if (Math.abs(x - 2.4) < 1 && Math.abs(z - 6.4) < 0.4 && y > -0.2 && y < 0.6) return y < 0.2 || Math.abs(x - 2.4) > 0.85 || Math.abs(z - 6.4) > 0.26 ? T.plankDark : y < 0.45 ? T.thatchLight : KEEP;
+  return KEEP;
 }
 
 function windmillAt(v: Voxel): number {
@@ -269,7 +251,7 @@ function windmillAt(v: Voxel): number {
   }
   if (Math.hypot(x, y - 7.3) < 0.22 && z > 0 && z < 2.6) return T.beamDark;
   if (y > 6.6) { const h = y - 6.6, R = 2.15 * Math.sqrt(Math.max(0, 1 - (h / 2.2) ** 1.6)); return h < 2.2 && d < R && (d > R - 0.45 || h < 0.2) ? thatch(v) : KEEP; }
-  if (d > r) return y < 0.13 && y > -0.15 && Math.abs(x) < 0.6 && z > 0 && z < 4.5 ? paving(v) : KEEP;
+  if (d > r) return KEEP;
   if (y < 0) return y > -0.7 ? (y > -0.2 ? boards(v, x) : rubble(v)) : KEEP;
   if (d > r - 0.35) {
     if (z > 0 && arch(x, y, 0.55, 1.6)) return KEEP;
@@ -286,7 +268,7 @@ function windmillAt(v: Voxel): number {
 
 function marketAt(v: Voxel): number {
   const { x, y, z } = v;
-  if (y < 0) return Math.hypot(x, z) < 4.6 && y > -0.15 ? paving(v) : KEEP;
+  if (y < 0) return KEEP;
   // Tres barracas em volta da fogueira, cada uma de uma cor.
   for (const [i, sx, sz] of [[0, -3, -1.6], [1, 0, -3.2], [2, 3, -1.6]]) {
     const u = x - sx, w = z - sz, au = Math.abs(u);
@@ -301,41 +283,33 @@ function marketAt(v: Voxel): number {
   const cx = x + 1, cz = z - 2.6;
   if (Math.abs(cx) < 1.3 && Math.abs(cz) < 0.6 && y > 0.6 && y < 1.15) return y < 0.75 || Math.abs(cx) > 1.15 || Math.abs(cz) > 0.46 ? beam(v) : speck(v) < 0.4 ? T.leafRed : T.leafScarlet;
   if (Math.abs(Math.abs(cz) - 0.7) < 0.09 && Math.abs(cx) < 0.6) { const w = Math.hypot(cx, y - 0.5); return w < 0.55 && (w > 0.4 || w < 0.13 || Math.abs(cx) < 0.07 || Math.abs(y - 0.5) < 0.07) ? T.beamDark : KEEP; }
-  return campfire(v, 2.2, 2.2);
+  return KEEP;
 }
+const marketFloor = plaza(4.7);
+const marketYard = (v: Voxel) => { const id = campfire(v, 2.2, 2.2); return id === KEEP ? marketFloor(v) : id; };
 
-export const pagoda: StructureDef = { id: 'pagoda', name: 'Pagode', aliases: ['pagode', 'templo oriental'], r: 10, half: 9.1, low: -0.9, high: 15.5, at: pagodaAt };
+export const pagoda: StructureDef = { id: 'pagoda', name: 'Pagode', aliases: ['pagode', 'templo oriental'], r: 10, half: 9.1, low: -0.9, high: 15.5, foot: [[0, 0, 6.7, 6.7]], door: [0, 8.2], base: (v) => stone(v, v.x + v.z), at: pagodaAt };
 export const torii: StructureDef = { id: 'torii', name: 'Portal vermelho', aliases: ['torii', 'portal vermelho'], r: 4, half: 3.8, low: -0.9, high: 5.3, at: toriiAt };
-export const teaHouse: StructureDef = { id: 'teahouse', name: 'Casa de chá', aliases: ['cha', 'casa de cha'], r: 5.5, half: 4.6, low: -0.5, high: 5.7, at: teaHouseAt };
-export const cottageDef: StructureDef = { id: 'cottage', name: 'Chalé', aliases: ['chale', 'casa'], r: 5.5, half: 5.3, low: -0.8, high: 6, at: cottageAt };
-export const well: StructureDef = { id: 'well', name: 'Poço', aliases: ['poco'], r: 2.6, half: 2.3, low: -1.8, high: 3.4, at: wellAt };
-export const treeHouse: StructureDef = { id: 'treehouse', name: 'Casa na árvore gigante', aliases: ['casa na arvore', 'arvore gigante'], r: 9, half: 8.6, low: -0.8, high: 19.4, at: treeHouseAt };
-export const witch: StructureDef = { id: 'witch', name: 'Casa da bruxa', aliases: ['bruxa'], r: 4.6, half: 4.2, low: -0.5, high: 7.4, at: witchAt };
-export const stoneCircle: StructureDef = { id: 'stonecircle', name: 'Círculo de pedras', aliases: ['circulo', 'circulo de pedras'], r: 5.6, half: 5.3, low: -0.8, high: 3.7, at: stoneCircleAt };
-export const cabinDef: StructureDef = { id: 'cabin', name: 'Cabana de toras', aliases: ['cabana', 'toras'], r: 5.2, half: 4.6, low: -0.8, high: 5.1, at: (v) => cabinAt(v, (q) => (hash3(q.wx >> 1, q.wy, q.wz >> 1, q.salt) < 0.25 ? T.stoneMoss : slates(q, q.x))) };
-export const farm: StructureDef = { id: 'farm', name: 'Fazenda', aliases: ['fazenda', 'celeiro'], r: 14, half: 12.8, low: -0.8, high: 8.4, at: farmAt };
-export const windmill: StructureDef = { id: 'windmill', name: 'Moinho de vento', aliases: ['moinho'], r: 5, half: 5, low: -0.7, high: 12.3, at: windmillAt };
-export const market: StructureDef = { id: 'market', name: 'Feira', aliases: ['feira', 'mercado'], r: 5, half: 4.7, low: -0.2, high: 2.9, at: marketAt };
+export const teaHouse: StructureDef = { id: 'teahouse', name: 'Casa de chá', aliases: ['cha', 'casa de cha'], r: 5.5, half: 4.6, low: -0.5, high: 5.7, sit: 0.85, at: teaHouseAt };
+export const cottageDef: StructureDef = { id: 'cottage', name: 'Chalé', aliases: ['chale', 'casa'], r: 5.5, half: 5.3, low: -0.8, high: 6, foot: [[0, 0, 3.5, 2.7]], door: [0, 2.65], base: rubble, at: cottage, yard: cottageYard };
+export const well: StructureDef = { id: 'well', name: 'Poço', aliases: ['poco'], bare: 1.4, r: 2.6, half: 2.3, low: -1.8, high: 3.4, foot: [[0, 0, 1.2]], base: rubble, at: wellAt, yard: plaza(2.4) };
+export const treeHouse: StructureDef = { id: 'treehouse', name: 'Casa na árvore gigante', aliases: ['casa na arvore', 'arvore gigante'], r: 9, half: 8.6, low: -0.8, high: 19.4, sit: 0.5, at: treeHouseAt };
+export const witch: StructureDef = { id: 'witch', name: 'Casa da bruxa', aliases: ['bruxa'], r: 4.6, half: 4.2, low: -0.5, high: 7.4, foot: [[0, 0, 2.15, 2.15]], door: [0, 2.6], base: rubble, at: witchAt, yard: witchYard };
+export const stoneCircle: StructureDef = { id: 'stonecircle', name: 'Círculo de pedras', aliases: ['circulo', 'circulo de pedras'], r: 5.6, half: 5.3, low: -0.8, high: 3.7, sit: 0.5, at: stoneCircleAt };
+export const cabinDef: StructureDef = { id: 'cabin', name: 'Cabana de toras', aliases: ['cabana', 'toras'], r: 5.2, half: 4.6, low: -0.8, high: 5.1, foot: [[0, 0, 3.4, 2.8]], door: [0, 2.75], base: rubble, at: (v) => cabinAt(v, (q) => (hash3(q.wx >> 1, q.wy, q.wz >> 1, q.salt) < 0.25 ? T.stoneMoss : slates(q, q.x))) };
+export const farm: StructureDef = { id: 'farm', name: 'Fazenda', aliases: ['fazenda', 'celeiro'], r: 9, half: 8.4, low: -0.8, high: 8.4, foot: [[-1.9, 0, 5.3, 4.1], [6, -1.4, 1.85]], door: [-1.9, 4.05], base: rubble, at: farmAt, yard: farmYard };
+export const windmill: StructureDef = { id: 'windmill', name: 'Moinho de vento', aliases: ['moinho'], r: 5, half: 5, low: -0.7, high: 12.3, foot: [[0, 0, 2.6]], door: [0, 2.5], base: rubble, at: windmillAt };
+export const market: StructureDef = { id: 'market', name: 'Feira', aliases: ['feira', 'mercado'], bare: 3.2, r: 5, half: 4.7, low: -0.2, high: 2.9, sit: 0.6, at: marketAt, yard: marketYard };
 
 // ─── Vila e abadia ───────────────────────────────────────────────────────────
 
-const HOMES = [[-7.6, -6.6, 0.5], [7.4, -7, -0.45], [-8, 5.4, 1.75], [8, 5.2, -1.7]];
-function villageAt(v: Voxel): number {
-  const { x, y, z } = v, d = Math.hypot(x, z);
-  if (d < 2.3) { const id = wellAt(v); if (id !== KEEP) return id; }
-  for (const [i, [hx, hz, a]] of HOMES.entries()) {
-    if (Math.hypot(x - hx, z - hz) > 5.6) continue;
-    // Cada casa sorteia o proprio telhado.
-    const id = cottage({ ...turned(v, hx, hz, a), salt: v.salt + i * 7 + 1 });
-    if (id !== KEEP) return id;
-  }
-  for (const [lx, lz] of [[-3.4, -3.4], [3.4, -3.4], [-3.4, 3.4], [3.4, 3.4]]) { const id = lantern(v, lx, lz); if (id !== KEEP) return id; }
-  if (y < 0 && y > -0.15) {
-    if (d < 4.4) return paving(v);
-    for (const [hx, hz] of HOMES) if (rod(v, 0, 0, 0, hx * 0.8, 0, hz * 0.8) < 0.7) return speck(v) < 0.5 ? T.pathLight : T.pathDark;
-    if (Math.abs(x) < 0.8 && z > 0 && z < 12.5) return speck(v) < 0.5 ? T.pathLight : T.pathDark;
-  }
-  return KEEP;
+/** A praca da vila, em volta do poco. As casas sao vizinhas dela, cada uma na altura do seu pedaco de chao. */
+const square = plaza(4.6);
+function villageYard(v: Voxel): number {
+  for (const [lx, lz] of [[-3.2, -3.2], [3.2, -3.2], [-3.2, 3.2], [3.2, 3.2]]) { const id = lantern(v, lx, lz); if (id !== KEEP) return id; }
+  // Bancos de tabua virados para o poco.
+  if (Math.abs(Math.abs(v.x) - 2.9) < 0.22 && Math.abs(v.z) < 0.9 && v.y > 0 && v.y < 0.45) return v.y > 0.32 ? T.plank : Math.abs(v.z) > 0.65 ? T.stoneMid : KEEP;
+  return square(v);
 }
 
 /** Abadia de pedra: nave comprida, torre do sino e canteiros de lavanda na frente. */
@@ -372,15 +346,9 @@ function abbeyAt(v: Voxel): number {
     return hang(x, y - 4.2, rep(nz, 4) - 2, 4.4);
   }
   if (ax > 3.3 && ax < 4.3 && az < 6.9 && rep(nz + 0.2, 2.4) < 0.42 && y > -0.8 && y < 3.4 - (ax - 3.4) * 1.6) return stone(v, x);
-  // Os canteiros.
-  if (z > 6.4 && z < 11 && ax > 1 && ax < 7 && y > -0.2) {
-    const row = rep(ax, 1);
-    if (y < 0) return speck(v) < 0.5 ? T.soilWarm : T.soilMid;
-    const bush = 0.55 * Math.sqrt(Math.max(0, 1 - ((row - 0.5) / 0.36) ** 2)) + 0.15 * hash2(v.wx, v.wz, v.salt);
-    return Math.abs(row - 0.5) < 0.36 && y < bush ? (y < 0.2 ? T.stem : speck(v) < 0.5 ? T.flowerLavender : T.flowerViolet) : KEEP;
-  }
-  return ax < 0.8 && z > 5 && z < 11 && y < 0 && y > -0.15 ? paving(v) : KEEP;
+  return KEEP;
 }
+const abbeyYard = (v: Voxel) => (Math.abs(v.x) < 0.8 && v.z > 6 && v.z < 11 && v.y < 0 && v.y > -0.15 ? paving(v) : KEEP);
 
 /** Coreto branco com trepadeira. */
 function gazeboAt(v: Voxel): number {
@@ -398,6 +366,6 @@ function gazeboAt(v: Voxel): number {
   return box(x, y - 0.85, z, 0.17) ? T.lamp : KEEP;
 }
 
-export const village: StructureDef = { id: 'village', name: 'Vila', aliases: ['vila', 'aldeia'], r: 13.5, half: 13, low: -1.8, high: 6, at: villageAt };
-export const abbey: StructureDef = { id: 'abbey', name: 'Abadia', aliases: ['abadia', 'igreja'], r: 11.5, half: 11, low: -0.8, high: 14, at: abbeyAt };
-export const gazebo: StructureDef = { id: 'gazebo', name: 'Coreto florido', aliases: ['coreto'], r: 4.5, half: 4.2, low: -0.5, high: 5.8, at: gazeboAt };
+export const village: StructureDef = { id: 'village', name: 'Vila', aliases: ['vila', 'aldeia'], bare: 3.2, r: 4.8, half: 4.8, low: -1.8, high: 3.4, foot: [[0, 0, 1.2]], base: rubble, at: wellAt, yard: villageYard };
+export const abbey: StructureDef = { id: 'abbey', name: 'Abadia', aliases: ['abadia', 'igreja'], r: 11.5, half: 11, low: -0.8, high: 14, foot: [[0, -1.6, 3.5, 7], [-4.9, 3.6, 1.75, 1.75]], door: [0, 5.3], base: (v) => stone(v, v.x + v.z), at: abbeyAt, yard: abbeyYard };
+export const gazebo: StructureDef = { id: 'gazebo', name: 'Coreto florido', aliases: ['coreto'], r: 4.5, half: 4.2, low: -0.5, high: 5.8, foot: [[0, 0, 3]], door: [0, 3.9], base: (v) => stone(v, v.x + v.z), at: gazeboAt };

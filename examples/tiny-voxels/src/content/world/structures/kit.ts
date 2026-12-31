@@ -17,13 +17,43 @@ export interface StructureDef {
   name: string;
   /** Como o jogador pode chama-la em `/estrutura`; o primeiro aparece na lista. */
   aliases: readonly string[];
-  /** Raio do terreno aplainado e, em volta do centro, meia largura, fundo e altura do que e desenhado. */
+  /** Raio do lugar que ocupa e, em volta do centro, meia largura, fundo e altura do que e desenhado. */
   r: number; half: number; low: number; high: number;
   /** Quanto o piso fica acima do morro. */
   lift?: number;
   /** Fica de pe na agua: nao desvia de lagos nem de pocas. */
   wades?: boolean;
+  /** Onde o chao e cortado para dar lugar ao piso, como retangulos ou circulos. O resto do terreno nao muda. */
+  foot?: readonly Foot[];
+  /** Meio da soleira. Se o chao fica mais baixo, uma escada desce dela. */
+  door?: readonly [x: number, z: number];
+  /** Em que altura do terreno embaixo dela o piso fica: 0 no ponto mais baixo, 1 no mais alto. */
+  sit?: number;
+  /** De que e feito o alicerce que aparece quando o terreno cai. */
+  base?(v: Voxel): number;
+  /** Pode ficar virada para qualquer angulo, e nao so para os quatro lados. */
+  round?: boolean;
+  /** Meia largura do terreiro em que nada brota sozinho: lavoura, praca, chao batido. */
+  bare?: number;
   at(v: Voxel): number;
+  /** O que acompanha o relevo: aqui `y` zero e o chao de cada coluna, de `YARD_LOW` a `YARD_HIGH`. */
+  yard?(v: Voxel): number;
+}
+
+/** Retangulo (centro e meias larguras) ou circulo (centro e raio). */
+export type Foot = readonly [x: number, z: number, hx: number, hz: number] | readonly [x: number, z: number, r: number];
+export const YARD_LOW = -1, YARD_HIGH = 3.9;
+
+/** Distancia de um ponto ao piso da construcao; negativa dentro dele. */
+export function footDistance(def: StructureDef, x: number, z: number): number {
+  let best = Infinity;
+  for (const f of def.foot ?? []) {
+    let d: number;
+    if (f.length === 3) d = Math.hypot(x - f[0], z - f[1]) - f[2];
+    else { const dx = Math.abs(x - f[0]) - f[2], dz = Math.abs(z - f[1]) - f[3]; d = dx > 0 && dz > 0 ? Math.hypot(dx, dz) : Math.max(dx, dz); }
+    if (d < best) best = d;
+  }
+  return best;
 }
 
 /** O mesmo voxel visto de outra origem. */
@@ -97,6 +127,12 @@ export const tiles = (v: Voxel, u: number) => (rep(u, 0.5) < 0.125 ? T.tileDark 
 export const slates = (v: Voxel, u: number) => (rep(u + (Math.floor(v.y / 0.3) & 1) * 0.25, 0.5) < 0.125 ? T.slateDark : shade(v, T.slateDark, T.slateMid, T.slateMid));
 export const bark = (v: Voxel) => { const t = hash3(v.wx >> 1, v.wy >> 3, v.wz >> 1, v.salt) * 0.7 + speck(v) * 0.3; return t < 0.35 ? T.beamDark : t < 0.75 ? T.beamMid : T.barkLight; };
 export const paving = (v: Voxel) => { const k = hash2(v.wx >> 2, v.wz >> 2, v.salt); return k < 0.35 ? T.stoneGrey : k < 0.65 ? T.pathLight : k < 0.85 ? T.stoneMid : T.pathDark; };
+/** Barro pintado com faixas em ziguezague. */
+export const painted = (v: Voxel, u: number) => {
+  const zig = Math.abs(rep(u, 0.9) - 0.45);
+  if (v.y > 0.85 && v.y < 1.5 && Math.abs(v.y - 1 - zig * 0.7) < 0.12) return T.clothWhite;
+  return v.y < 0.4 ? T.tileMid : Math.abs(v.y - 1.7) < 0.09 ? T.beamDark : adobe(v);
+};
 const DYES = [T.clothRed, T.clothBlue, T.clothGold];
 /** Pano listrado; cada construcao tem a sua cor. */
 export const cloth = (v: Voxel, u: number, k = 0) => (rep(u, 1) < 0.5 ? DYES[Math.floor(trait(v, 40 + k) * 3)] : T.clothWhite);
