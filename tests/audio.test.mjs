@@ -50,7 +50,7 @@ test('parede abafa e caverna fecha o ceu; folha deixa passar', async (t) => {
 });
 
 /** Um mundo de chunks de 32 a partir de uma funcao. */
-function chunks(get, voxelsPerBlock) {
+function chunks(get, voxelsPerBlock, isWater = (id) => id === WATER) {
   const made = new Map(), S = 32;
   const chunkAt = (x, y, z) => {
     const [cx, cy, cz] = [x, y, z].map((a) => Math.floor(a / S)), key = `${cx},${cy},${cz}`;
@@ -60,7 +60,7 @@ function chunks(get, voxelsPerBlock) {
   return { made, voxelsPerBlock, chunkSize: S, fluidChunkAt: (x, y, z) => {
     const blocks = chunkAt(x, y, z);
     const c = (a) => Math.floor(a / S) * S;
-    return blocks?.includes(WATER) || blocks?.includes(30) ? { blocks, startX: c(x), startY: c(y), startZ: c(z) } : null;
+    return blocks?.some(isWater) ? { blocks, startX: c(x), startY: c(y), startZ: c(z) } : null;
   } };
 }
 
@@ -101,8 +101,10 @@ test('tiny-voxels: os riachos gerados soam como riacho, e a cachoeira como cacho
     const blocks = new Int16Array(S ** 3).fill(-1);
     generator.generate({ size: S, startX: cx * S, startY: cy * S, startZ: cz * S, blocks, waterLevels: new Uint8Array(S ** 3), voxelsPerBlock: s, worldParams: { seed }, simplex });
     return blocks;
-  }, s);
-  const reach = shape.nearby(-60, -60, 60, 60).streams.find((r) => r.drops);
+  }, s, isWater);
+  // Um degrau de dois voxels ou mais: um menor pode sumir no arredondamento, e nao soa.
+  const { streams } = shape.nearby(-60, -60, 60, 60);
+  const reach = streams.find((r) => r.drops && streams.some((q) => Math.hypot(q.ax - r.bx, q.az - r.bz) < 0.01 && Math.floor(r.level * s) - Math.floor(q.level * s) >= 2));
   const at = { x: reach.bx * s, y: (reach.level + 1.4) * s, z: reach.bz * s };
   const finder = new FallingWater(world, { reach: 14, isWater });
   while (!finder.update(at, Infinity));
