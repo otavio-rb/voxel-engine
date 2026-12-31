@@ -369,3 +369,104 @@ export const buildAmethystCluster: MicrovoxelMeshBuilder = ({ emissive, addBox }
 export const buildGlowLichen: MicrovoxelMeshBuilder = ({ emissive, addBox }) => {
   addBox(0.08, 0.00, 0.08, 0.92, 0.08, 0.92, 0.50, 0.89, 0.63, Math.min(1.0, emissive * 1.25 + 0.2));
 };
+
+// ── Plantas dos biomas da superficie ─────────────────────────────────────────
+
+/** Sorteio de cada lugar, de 0 a 1: plantas vizinhas nao saem iguais. */
+const placeRoll = (wx: number, wz: number, salt: number): number => {
+  const h = Math.abs(Math.sin(wx * 12.9898 + wz * 78.233 + salt * 37.719) * 43758.5453);
+  return h - Math.floor(h);
+};
+
+export const buildDryTallGrass: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const tall = 0.62 + placeRoll(wx, wz, 1) * 0.36, tone = 0.88 + placeRoll(wx, wz, 2) * 0.2;
+  addBox(0.40, 0.00, 0.44, 0.52, tall, 0.56, 0.82 * tone, 0.68 * tone, 0.30 * tone, emissive);
+  addBox(0.18, 0.00, 0.26, 0.30, tall * 0.72, 0.38, 0.74 * tone, 0.60 * tone, 0.25 * tone, emissive);
+  addBox(0.66, 0.00, 0.58, 0.78, tall * 0.82, 0.70, 0.78 * tone, 0.65 * tone, 0.28 * tone, emissive);
+};
+
+export const buildDeadBush: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const turn = placeRoll(wx, wz, 3) > 0.5;
+  const box = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, tone: number) => turn
+    ? addBox(z0, y0, x0, z1, y1, x1, 0.50 * tone, 0.37 * tone, 0.22 * tone, emissive)
+    : addBox(x0, y0, z0, x1, y1, z1, 0.50 * tone, 0.37 * tone, 0.22 * tone, emissive);
+  box(0.45, 0.00, 0.45, 0.55, 0.42, 0.55, 0.85);
+  box(0.20, 0.30, 0.44, 0.48, 0.38, 0.52, 1.0);
+  box(0.16, 0.34, 0.44, 0.24, 0.68, 0.52, 1.05);
+  box(0.52, 0.38, 0.48, 0.80, 0.46, 0.56, 1.0);
+  box(0.74, 0.42, 0.48, 0.82, 0.80, 0.56, 1.1);
+};
+
+export const buildFern: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const tone = 0.85 + placeRoll(wx, wz, 4) * 0.3;
+  const r = 0.22 * tone, g = 0.50 * tone, b = 0.20 * tone;
+  addBox(0.44, 0.00, 0.44, 0.56, 0.62, 0.56, r * 0.8, g * 0.8, b * 0.8, emissive);
+  addBox(0.08, 0.26, 0.42, 0.92, 0.34, 0.58, r, g, b, emissive);
+  addBox(0.42, 0.40, 0.10, 0.58, 0.48, 0.90, r * 1.12, g * 1.12, b * 1.12, emissive);
+};
+
+export const buildLavender: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const tall = placeRoll(wx, wz, 5) * 0.16, tone = 0.88 + placeRoll(wx, wz, 6) * 0.22;
+  const r = 0.60 * tone, g = 0.42 * tone, b = 0.86 * tone;
+  addBox(0.22, 0.00, 0.22, 0.78, 0.30, 0.78, 0.36, 0.52, 0.30, emissive);
+  addBox(0.24, 0.30, 0.52, 0.42, 0.72 + tall, 0.70, r, g, b, emissive);
+  addBox(0.56, 0.30, 0.28, 0.74, 0.84 - tall, 0.46, r * 0.9, g * 0.88, b * 0.95, emissive);
+};
+
+/** Haste com uma flor aberta, ou em calice (tulipa). */
+export function createBlossomBuilder(
+  petal: [number, number, number], heart: [number, number, number], cup = false
+): MicrovoxelMeshBuilder {
+  return ({ wx, wz, emissive, addBox }) => {
+    const x = (placeRoll(wx, wz, 7) - 0.5) * 0.3, z = (placeRoll(wx, wz, 8) - 0.5) * 0.3;
+    const y = 0.36 + placeRoll(wx, wz, 9) * 0.22;
+    addBox(0.46 + x, 0.00, 0.46 + z, 0.54 + x, y, 0.54 + z, 0.28, 0.55, 0.18, emissive);
+    if (cup) {
+      addBox(0.36 + x, y, 0.36 + z, 0.64 + x, y + 0.28, 0.64 + z, ...petal, emissive);
+      addBox(0.42 + x, y + 0.28, 0.42 + z, 0.58 + x, y + 0.34, 0.58 + z, ...heart, emissive);
+    } else {
+      addBox(0.30 + x, y, 0.30 + z, 0.70 + x, y + 0.09, 0.70 + z, ...petal, emissive);
+      addBox(0.42 + x, y + 0.09, 0.42 + z, 0.58 + x, y + 0.16, 0.58 + z, ...heart, emissive);
+    }
+  };
+}
+
+const LITTER: Array<[number, number, number]> = [[0.86, 0.45, 0.12], [0.70, 0.22, 0.13], [0.88, 0.67, 0.19], [0.52, 0.32, 0.16]];
+
+/** Quatro folhas soltas, rentes ao chao. */
+export const buildLeafLitter: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  for (let i = 0; i < 4; i++) {
+    const x = (i & 1) * 0.46 + placeRoll(wx, wz, 10 + i) * 0.3, z = (i >> 1) * 0.46 + placeRoll(wx, wz, 20 + i) * 0.3;
+    const y = 0.012 + i * 0.008;
+    addBox(x, 0, z, x + 0.22, y + 0.02, z + 0.22, ...LITTER[Math.floor(placeRoll(wx, wz, 30 + i) * 4)], emissive);
+  }
+};
+
+export const buildPinkPetals: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  for (let i = 0; i < 4; i++) {
+    const x = (i & 1) * 0.5 + placeRoll(wx, wz, 40 + i) * 0.32, z = (i >> 1) * 0.5 + placeRoll(wx, wz, 50 + i) * 0.32;
+    const pale = placeRoll(wx, wz, 60 + i) * 0.14;
+    addBox(x, 0, z, x + 0.15, 0.03, z + 0.15, 0.97, 0.66 + pale, 0.78 + pale, emissive);
+  }
+};
+
+export const buildReeds: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const tall = placeRoll(wx, wz, 11) * 0.2;
+  addBox(0.30, 0.00, 0.34, 0.38, 0.72 + tall, 0.42, 0.46, 0.58, 0.26, emissive);
+  addBox(0.27, 0.60 + tall, 0.31, 0.41, 0.90 + tall * 0.5, 0.45, 0.40, 0.25, 0.14, emissive);
+  addBox(0.62, 0.00, 0.60, 0.70, 0.86 - tall, 0.68, 0.42, 0.55, 0.24, emissive);
+  addBox(0.52, 0.00, 0.22, 0.58, 0.60, 0.30, 0.50, 0.62, 0.30, emissive);
+};
+
+export const buildLilyPad: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const x = placeRoll(wx, wz, 12) * 0.2, z = placeRoll(wx, wz, 13) * 0.2, tone = 0.85 + placeRoll(wx, wz, 14) * 0.25;
+  addBox(0.08 + x, 0.00, 0.14 + z, 0.72 + x, 0.04, 0.66 + z, 0.22 * tone, 0.52 * tone, 0.20 * tone, emissive);
+  addBox(0.18 + x, 0.00, 0.06 + z, 0.62 + x, 0.045, 0.74 + z, 0.24 * tone, 0.56 * tone, 0.22 * tone, emissive);
+  if (placeRoll(wx, wz, 15) > 0.78) addBox(0.32 + x, 0.04, 0.32 + z, 0.50 + x, 0.18, 0.50 + z, 0.96, 0.90, 0.94, emissive);
+};
+
+export const buildPebbles: MicrovoxelMeshBuilder = ({ wx, wz, emissive, addBox }) => {
+  const x = placeRoll(wx, wz, 16) * 0.3, z = placeRoll(wx, wz, 17) * 0.3, tone = 0.48 + placeRoll(wx, wz, 18) * 0.16;
+  addBox(0.12 + x, 0.00, 0.16 + z, 0.46 + x, 0.20, 0.44 + z, tone, tone * 0.98, tone * 0.95, emissive);
+  addBox(0.56 - x * 0.6, 0.00, 0.60 - z, 0.76 - x * 0.6, 0.12, 0.82 - z, tone * 1.12, tone * 1.1, tone * 1.06, emissive);
+};

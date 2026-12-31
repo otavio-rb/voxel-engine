@@ -4,13 +4,23 @@ import {
   buildBigDripleaf,
   buildCaveFlower,
   buildCaveVine,
+  buildDeadBush,
+  buildDryTallGrass,
+  buildFern,
   buildGlowBerries,
   buildGlowLichen,
   buildHangingRoots,
+  buildLavender,
+  buildLeafLitter,
+  buildLilyPad,
+  buildPebbles,
+  buildPinkPetals,
+  buildReeds,
   buildShelfFungus,
   buildSporeBlossom,
   buildTallGrass,
   buildVictoriaRegia,
+  createBlossomBuilder,
   createMushroomBuilder,
   createSurfaceFlowerBuilder
 } from './floraModels';
@@ -99,6 +109,44 @@ export enum BlockType {
   CaveFlower = 70,
   HangingRoots = 71,
   BigDripleaf = 72,
+
+  // ── Biomas da superfície ──────────────────────────────────────
+  // Comecam em 900: de 73 a 818 ficam as cores do geo-voxels, que registra estes mesmos blocos.
+  Sandstone = 900,
+  RedSand = 901,
+  OrangeTerracotta = 902,
+  RedTerracotta = 903,
+  YellowTerracotta = 904,
+  WhiteTerracotta = 905,
+  BrownTerracotta = 906,
+  DryGrass = 907,
+  AcaciaLog = 908,
+  AcaciaLeaves = 909,
+  Mud = 910,
+  SwampGrass = 911,
+  MangroveLog = 912,
+  MangroveLeaves = 913,
+  AutumnGrass = 914,
+  OrangeLeaves = 915,
+  RedLeaves = 916,
+  YellowLeaves = 917,
+  Podzol = 918,
+  Ice = 919,
+  PackedIce = 920,
+  BlueIce = 921,
+  PalmLog = 922,
+  PalmLeaves = 923,
+  DryTallGrass = 924,
+  DeadBush = 925,
+  Fern = 926,
+  Lavender = 927,
+  Daisy = 928,
+  Tulip = 929,
+  LeafLitter = 930,
+  PinkPetals = 931,
+  Reeds = 932,
+  LilyPad = 933,
+  Pebbles = 934,
 }
 
 export function registerBlocks(): void {
@@ -311,4 +359,41 @@ export function registerBlocks(): void {
   blockRegistry.register({ id: 70, name: 'cave_flower', color: 0xf06292, meshType: 'microvoxel', luminance: 0.55, surfaceType: 'foliage', meshBuilder: buildCaveFlower });
   blockRegistry.register({ id: 71, name: 'hanging_roots', color: 0x795548, meshType: 'microvoxel', meshBuilder: buildHangingRoots });
   blockRegistry.register({ id: 72, name: 'big_dripleaf', color: 0x388e3c, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildBigDripleaf });
+
+  // ── Biomas da superfície ──────────────────────────────────────
+  blockRegistry.register({ id: 900, name: 'sandstone', color: 0xd9b871, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 901, name: 'red_sand', color: 0xc4683a, solid: true, opaque: true });
+  blockRegistry.register({ id: 902, name: 'orange_terracotta', color: 0xb9622f, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 903, name: 'red_terracotta', color: 0x93402b, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 904, name: 'yellow_terracotta', color: 0xd29a4c, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 905, name: 'white_terracotta', color: 0xdcc3a8, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 906, name: 'brown_terracotta', color: 0x633f2e, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 907, name: 'dry_grass', color: 0xbfa548, solid: true, opaque: true });
+  blockRegistry.register({ id: 908, name: 'acacia_log', color: 0x7d6b5b, solid: true, opaque: true });
+  blockRegistry.register({ id: 909, name: 'acacia_leaves', color: 0x7f9a34, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 910, name: 'mud', color: 0x4d3d31, solid: true, opaque: true });
+  blockRegistry.register({ id: 911, name: 'swamp_grass', color: 0x4f5f2c, solid: true, opaque: true });
+  blockRegistry.register({ id: 912, name: 'mangrove_log', color: 0x5b4234, solid: true, opaque: true });
+  blockRegistry.register({ id: 913, name: 'mangrove_leaves', color: 0x31501f, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 914, name: 'autumn_grass', color: 0x96923c, solid: true, opaque: true });
+  blockRegistry.register({ id: 915, name: 'orange_leaves', color: 0xde7a1f, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 916, name: 'red_leaves', color: 0xb93622, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 917, name: 'yellow_leaves', color: 0xe3b02f, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 918, name: 'podzol', color: 0x6f4d2c, solid: true, opaque: true });
+  blockRegistry.register({ id: 919, name: 'ice', color: 0xa9d6f2, solid: true, opaque: true, slipperiness: 0.98 });
+  blockRegistry.register({ id: 920, name: 'packed_ice', color: 0x8dbbea, solid: true, opaque: true, slipperiness: 0.98 });
+  blockRegistry.register({ id: 921, name: 'blue_ice', color: 0x5b95e2, solid: true, opaque: true, slipperiness: 0.989 });
+  blockRegistry.register({ id: 922, name: 'palm_log', color: 0xa57f4f, solid: true, opaque: true });
+  blockRegistry.register({ id: 923, name: 'palm_leaves', color: 0x5f9e33, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 924, name: 'dry_tall_grass', color: 0xc9ae52, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildDryTallGrass });
+  blockRegistry.register({ id: 925, name: 'dead_bush', color: 0x8a6a42, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildDeadBush });
+  blockRegistry.register({ id: 926, name: 'fern', color: 0x3f8a3a, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildFern });
+  blockRegistry.register({ id: 927, name: 'lavender', color: 0x9a6fd0, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildLavender });
+  blockRegistry.register({ id: 928, name: 'daisy', color: 0xf4f4ee, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: createBlossomBuilder([0.96, 0.96, 0.93], [0.98, 0.80, 0.22]) });
+  blockRegistry.register({ id: 929, name: 'tulip', color: 0xf07aa0, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: createBlossomBuilder([0.95, 0.42, 0.60], [0.99, 0.66, 0.76], true) });
+  blockRegistry.register({ id: 930, name: 'leaf_litter', color: 0xc8702a, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildLeafLitter });
+  blockRegistry.register({ id: 931, name: 'pink_petals', color: 0xf6b3cc, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildPinkPetals });
+  blockRegistry.register({ id: 932, name: 'reeds', color: 0x7f9a45, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildReeds });
+  blockRegistry.register({ id: 933, name: 'lily_pad', color: 0x3f8f3a, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildLilyPad });
+  blockRegistry.register({ id: 934, name: 'pebbles', color: 0x8d8a86, meshType: 'microvoxel', meshBuilder: buildPebbles });
 }
