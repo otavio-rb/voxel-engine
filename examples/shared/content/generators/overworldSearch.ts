@@ -6,8 +6,8 @@ import { OASIS_CELL, VOLCANO_CELL, type OverworldShape } from './overworldShape'
 /** Um lugar para ficar em pe: `y` e o ultimo bloco do chao. */
 export interface Landing { x: number; y: number; z: number }
 
-/** Folga, em blocos, entre o jogador e a planta grande mais proxima. */
-const CLEARANCE = 3;
+/** Folga, em blocos, entre o jogador e a planta grande mais proxima: a boa e a que basta na mata fechada. */
+const ROOMY = 5, TIGHT = 3;
 
 /** As casas do anel quadrado `ring`, da mais proxima do centro para a mais distante. */
 function ringCells(ring: number): Array<[number, number]> {
@@ -21,25 +21,25 @@ function ringCells(ring: number): Array<[number, number]> {
 }
 
 /** Chao seco, sem lava e sem barranco em volta. */
-function isStandable(shape: OverworldShape, x: number, z: number): boolean {
+function isStandable(shape: OverworldShape, x: number, z: number, clearance: number): boolean {
   const c = shape.at(x, z), y = c.height;
   if (y < c.water || c.lava !== 'none') return false;
   for (const [dx, dz] of [[2, 0], [-2, 0], [0, 2], [0, -2]]) {
     const side = shape.at(x + dx, z + dz);
     if (side.lava !== 'none' || Math.abs(side.height - y) > 2) return false;
   }
-  return isClearing(shape, x, z, CLEARANCE);
+  return isClearing(shape, x, z, clearance);
 }
 
 /** Lugares para ficar em pe em volta de um ponto, dos mais proximos aos mais distantes. */
 function landingsAround(
-  shape: OverworldShape, x: number, z: number, reach: number, count: number, accept: (biome: OverworldBiome, strength: number) => boolean
+  shape: OverworldShape, x: number, z: number, reach: number, count: number, clearance: number, accept: (biome: OverworldBiome, strength: number) => boolean
 ): Landing[] {
   const found: Landing[] = [];
   for (let ring = 0; ring * 3 <= reach; ring++) {
     for (const [a, b] of ringCells(ring)) {
       const px = x + a * 3, pz = z + b * 3, c = shape.at(px, pz);
-      if (!accept(c.biome, c.strength) || !isStandable(shape, px, pz)) continue;
+      if (!accept(c.biome, c.strength) || !isStandable(shape, px, pz, clearance)) continue;
       found.push({ x: px, y: c.height, z: pz });
       if (found.length === count) return found;
     }
@@ -49,10 +49,13 @@ function landingsAround(
 
 const SPOTS = 8;
 
-/** Um pouco para dentro do bioma, se der; senao, em qualquer parte dele. */
+/** Um pouco para dentro do bioma e com folga, se der; senao, em qualquer parte dele. */
 function landingsIn(shape: OverworldShape, x: number, z: number, id: OverworldBiome): Landing[] {
-  const inside = landingsAround(shape, x, z, 60, SPOTS, (biome, strength) => biome === id && strength > 0.7);
-  return inside.length ? inside : landingsAround(shape, x, z, 40, SPOTS, (biome) => biome === id);
+  for (const clearance of [ROOMY, TIGHT]) {
+    const inside = landingsAround(shape, x, z, 60, SPOTS, clearance, (biome, strength) => biome === id && strength > 0.7);
+    if (inside.length) return inside;
+  }
+  return landingsAround(shape, x, z, 40, SPOTS, TIGHT, (biome) => biome === id);
 }
 
 /**
@@ -97,24 +100,53 @@ function nearestLandmark(shape: OverworldShape, id: 'volcanic' | 'oasis', x: num
     }
   }
   for (const place of found.sort((p, q) => p.d - q.d)) {
-    const spots = landingsAround(shape, place.x, place.z, 45, SPOTS, (biome) => biome === id);
+    const spots = landingsAround(shape, place.x, place.z, 45, SPOTS, TIGHT, (biome) => biome === id);
     if (spots.length) return spots;
   }
   return [];
 }
 
-/** Onde ninguem deve comecar o jogo. */
-const HARSH: ReadonlySet<OverworldBiome> = new Set(['volcanic', 'mountains', 'glacier', 'oasis', 'swamp']);
+/** Onde se comeca o jogo: clima ameno, com madeira ou campo aberto por perto. */
+const GENTLE: ReadonlySet<OverworldBiome> = new Set(['plains', 'flower_fields', 'forest', 'birch', 'autumn', 'cherry', 'savanna']);
 
-/** O nascimento de uma semente: o chao seco e aberto mais perto da origem. */
-export function findSpawn(shape: OverworldShape): Landing {
-  for (let ring = 0; ring <= 60; ring++) {
-    for (const [a, b] of ringCells(ring)) {
-      const x = a * 32, z = b * 32, c = shape.at(x, z);
-      if (c.height < c.water || HARSH.has(c.biome)) continue;
-      const [spot] = landingsAround(shape, x, z, 15, 1, (biome) => !HARSH.has(biome));
-      if (spot) return spot;
+/** Se da para andar em volta: nenhum barranco nem agua a menos de seis blocos. */
+function isLevel(shape: OverworldShape, x: number, z: number): boolean {
+  const { height } = shape.at(x, z);
+  for (let dx = -6; dx <= 6; dx += 3) {
+    for (let dz = -6; dz <= 6; dz += 3) {
+      const c = shape.at(x + dx, z + dz);
+      if (Math.abs(c.height - height) > 2 || c.height < c.water) return false;
     }
   }
-  return { x: 0, y: shape.at(0, 0).height, z: 0 };
+  return true;
+}
+
+/** A direcao com a vista mais aberta, em radianos: 0 olha para -Z. */
+function openView(shape: OverworldShape, x: number, z: number): number {
+  const eyes = shape.at(x, z).height + 2;
+  let best = 0, least = Infinity;
+  for (let k = 0; k < 8; k++) {
+    const yaw = k * Math.PI / 4;
+    let blocked = 0;
+    for (let d = 4; d <= 48; d += 4) {
+      const c = shape.at(Math.round(x - Math.sin(yaw) * d), Math.round(z - Math.cos(yaw) * d));
+      blocked = Math.max(blocked, (Math.max(c.height, c.water) - eyes) / d);
+    }
+    if (blocked < least) { least = blocked; best = yaw; }
+  }
+  return best;
+}
+
+/** O nascimento de uma semente: chao seco, plano e aberto num bioma ameno, o mais perto da origem. */
+export function findSpawn(shape: OverworldShape): Landing & { yaw: number } {
+  for (let ring = 0; ring <= 125; ring++) {
+    for (const [a, b] of ringCells(ring)) {
+      const x = a * 32, z = b * 32, c = shape.at(x, z);
+      if (c.height < c.water || !GENTLE.has(c.biome)) continue;
+      const spot = landingsAround(shape, x, z, 15, SPOTS, ROOMY, (biome) => GENTLE.has(biome))
+        .find((s) => isLevel(shape, s.x, s.z));
+      if (spot) return { ...spot, yaw: openView(shape, spot.x, spot.z) };
+    }
+  }
+  return { x: 0, y: shape.at(0, 0).height, z: 0, yaw: 0 };
 }

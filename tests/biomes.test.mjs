@@ -145,7 +145,8 @@ test('nascer: chao seco, aberto e longe de lugar hostil', () => {
     const shape = surface(seed), { x, y, z } = m.findSpawn(shape), c = shape.at(x, z);
     assert.equal(y, c.height);
     assert.ok(y >= c.water, `semente ${seed}: na agua`);
-    assert.ok(!['volcanic', 'mountains', 'glacier'].includes(c.biome), `semente ${seed}: ${c.biome}`);
+    assert.ok(['plains', 'flower_fields', 'forest', 'birch', 'autumn', 'cherry', 'savanna'].includes(c.biome), `semente ${seed}: ${c.biome}`);
+    for (let d = -6; d <= 6; d += 3) assert.ok(Math.abs(shape.at(x + d, z).height - y) <= 2, `semente ${seed}: de cara para um barranco`);
     assert.ok(m.isClearing(shape, x, z, 3), `semente ${seed}: dentro de uma arvore`);
     if (seed > 8) continue;
     // Os blocos de verdade: nada solido onde o corpo fica, em um passo para cada lado.

@@ -14,7 +14,7 @@ export function registerDimensions(seed: number): void {
     generatorId: 'standard',
     coordinateScale: 1.0,
     defaultSpawnY: 42,
-    spawnPoint: { x: spawn.x, y: spawn.y + 3, z: spawn.z },
+    spawnPoint: { x: spawn.x, y: spawn.y + 3, z: spawn.z, yaw: spawn.yaw, pitch: 0 },
     accentColor: 0x4488ff,
     physics: {
       gravity: 0.008,
