@@ -30,7 +30,7 @@ export interface VolcanoInfo {
   exists: boolean;
 }
 
-const VOLCANO_CELL = 640;
+export const VOLCANO_CELL = 640;
 
 /**
  * Large-scale cell grid for volcanoes (640x640 blocks).
@@ -72,7 +72,7 @@ export function getVolcanoInCell(cellX: number, cellZ: number): VolcanoInfo {
 /** Uma lagoa entre as dunas. */
 export interface Oasis { x: number; z: number; radius: number; water: number }
 
-const OASIS_CELL = 240;
+export const OASIS_CELL = 240;
 
 /** Tudo que a superficie sabe de uma coluna. */
 export interface Column {
@@ -159,6 +159,12 @@ export class OverworldShape {
       }
     }
     return null;
+  }
+
+  /** O vulcao da celula em que a coluna esta, se houver. */
+  public volcanoIn(x: number, z: number): VolcanoInfo | null {
+    const v = this.volcano(Math.floor(x / VOLCANO_CELL), Math.floor(z / VOLCANO_CELL));
+    return v.exists ? v : null;
   }
 
   /** O oasis da celula em que a coluna esta, se houver. */
@@ -250,7 +256,8 @@ export class OverworldShape {
     const strength = this.weights[CLIMATE_BIOMES.indexOf(biome as typeof CLIMATE_BIOMES[number])];
     let water = SEA_LEVEL;
 
-    const oasis = biome === 'desert' ? this.oasisIn(x, z) : null;
+    // Em qualquer bioma: o centro e no deserto, mas a margem pode passar da divisa, e parar nela faria um degrau.
+    const oasis = this.oasisIn(x, z);
     if (oasis) {
       const d = Math.hypot(x - oasis.x, z - oasis.z) / oasis.radius + n.noise(x / 13, z / 13 + 77) * 0.16;
       if (d < 2.1) {
