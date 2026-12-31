@@ -1,4 +1,4 @@
-import { runEngineWorker } from '@voxel/engine/worker';
+import { runEngineWorker, voxelPhysics } from '@voxel/engine/worker';
 import { gameModesPlugin } from '../../shared/gameModes';
 import { HotbarPlugin } from '../../shared/hotbar';
 import { registerGameContent } from '../content';
@@ -17,6 +17,8 @@ runEngineWorker({
     gameModesPlugin,
     ...gamePlugins
   ],
+  // Forca bastante para mover madeira e nao mover pedra.
+  physics: voxelPhysics({ gravity: 14, pushForce: 12_000 }),
   world: { initialDimension: 'overworld' },
   spawnPoint: { x: 0, y: 40, z: 0 }
 });

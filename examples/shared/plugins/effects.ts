@@ -10,6 +10,7 @@ import { ScreenEffects } from '../effects/ScreenEffects';
 import { applyShaderQuality } from '../effects/ShaderQuality';
 import { Star } from '../celestial/Star';
 import { chat } from './chat';
+import { aimedPoint } from './physics';
 
 /** Black holes, explosions, beams and celestial bodies, plus their commands. */
 export const effectsPlugin: EnginePlugin = {
@@ -24,7 +25,7 @@ export const effectsPlugin: EnginePlugin = {
       ctx.emitToMain('blackhole:merger', { x: pos.x, y: pos.y, z: pos.z, radius: newRadius });
     };
 
-    const explosionManager = new ExplosionManager(scene);
+    const explosionManager = new ExplosionManager(scene, ctx.physics);
     explosionManager.onExplosion = (info) => ctx.emitToMain('explosion:occurred', info);
 
     const beamManager = new BeamManager(scene);
@@ -249,7 +250,7 @@ export const effectsPlugin: EnginePlugin = {
 
     commands.register(['/explode', '/boom'], (args) => {
       const radius = args[0] ? parseFloat(args[0]) : 6.0;
-      const targetPos = raycastAhead(120, 25);
+      const targetPos = aimedPoint(ctx, 120, 25);
       explosionManager.createExplosion({ position: targetPos, radius: isNaN(radius) ? 6.0 : radius }, world, player);
     });
 

@@ -102,10 +102,10 @@ export enum BlockType {
 }
 
 export function registerBlocks(): void {
-  blockRegistry.register({ id: 0, name: 'stone', color: 0x888888, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 1, name: 'dirt', color: 0x8b4513, solid: true, opaque: true });
-  blockRegistry.register({ id: 2, name: 'grass', color: 0x4caf50, solid: true, opaque: true });
-  blockRegistry.register({ id: 3, name: 'sand', color: 0xf4d03f, solid: true, opaque: true });
+  blockRegistry.register({ id: 0, name: 'stone', color: 0x888888, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 1, name: 'dirt', color: 0x8b4513, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: 2, name: 'grass', color: 0x4caf50, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: 3, name: 'sand', color: 0xf4d03f, solid: true, opaque: true, density: 1600 });
   blockRegistry.register({ id: 4, name: 'snow', color: 0xffffff, solid: true, opaque: true });
   blockRegistry.register({ id: 5, name: 'empty', color: 0x000000, air: true, solid: false, opaque: false, transparent: true });
   blockRegistry.register({
@@ -126,12 +126,12 @@ export function registerBlocks(): void {
       }
     }
   });
-  blockRegistry.register({ id: 7, name: 'coal', color: 0x222222, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 8, name: 'iron', color: 0xcccccc, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 9, name: 'wood', color: 0x5d4037, solid: true, opaque: true });
-  blockRegistry.register({ id: 10, name: 'leaves', color: 0x2e7d32, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 11, name: 'basalt', color: 0x2b2b32, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 12, name: 'magma', color: 0xc83f12, solid: true, opaque: true, luminance: 0.8, surfaceType: 'magma' });
+  blockRegistry.register({ id: 7, name: 'coal', color: 0x222222, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 8, name: 'iron', color: 0xcccccc, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 9, name: 'wood', color: 0x5d4037, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: 10, name: 'leaves', color: 0x2e7d32, solid: true, opaque: false, transparent: true, surfaceType: 'foliage', density: 100, clings: true });
+  blockRegistry.register({ id: 11, name: 'basalt', color: 0x2b2b32, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 12, name: 'magma', color: 0xc83f12, solid: true, opaque: true, luminance: 0.8, surfaceType: 'magma', density: 2500 });
   blockRegistry.register({
     id: 13,
     name: 'lava',
@@ -149,48 +149,48 @@ export function registerBlocks(): void {
       }
     }
   });
-  blockRegistry.register({ id: 14, name: 'ash', color: 0x48484e, solid: true, opaque: true });
-  blockRegistry.register({ id: 15, name: 'obsidian', color: 0x191426, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 14, name: 'ash', color: 0x48484e, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: 15, name: 'obsidian', color: 0x191426, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
   blockRegistry.register({ id: 16, name: 'portal', color: 0x9c27b0, solid: false, opaque: false, transparent: true, luminance: 0.9 });
 
   // ── Aether Dimension Blocks ────────────────
-  blockRegistry.register({ id: 17, name: 'aether_grass', color: 0x49d9a0, solid: true, opaque: true });
-  blockRegistry.register({ id: 18, name: 'aether_dirt', color: 0x9c8479, solid: true, opaque: true });
-  blockRegistry.register({ id: 19, name: 'holystone', color: 0xd4dee8, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 20, name: 'mossy_holystone', color: 0x9eb8b5, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 21, name: 'cold_aercloud', color: 0xe8f7fa, solid: true, opaque: false, transparent: true });
-  blockRegistry.register({ id: 22, name: 'blue_aercloud', color: 0x64b5f6, solid: true, opaque: false, transparent: true });
-  blockRegistry.register({ id: 23, name: 'golden_aercloud', color: 0xffe082, solid: true, opaque: false, transparent: true, luminance: 0.6 });
-  blockRegistry.register({ id: 24, name: 'zanite_ore', color: 0xba68c8, solid: true, opaque: true, luminance: 0.3, surfaceType: 'stone' });
-  blockRegistry.register({ id: 25, name: 'gravitite_ore', color: 0xf06292, solid: true, opaque: true, luminance: 0.6, surfaceType: 'stone' });
-  blockRegistry.register({ id: 26, name: 'ambrosium_ore', color: 0xffd54f, solid: true, opaque: true, luminance: 0.7, surfaceType: 'stone' });
-  blockRegistry.register({ id: 27, name: 'skyroot_log', color: 0x795548, solid: true, opaque: true });
-  blockRegistry.register({ id: 28, name: 'skyroot_leaves', color: 0x4db6ac, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 29, name: 'golden_oak_leaves', color: 0xffb300, solid: true, opaque: false, transparent: true, luminance: 0.6, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 30, name: 'carved_holystone', color: 0xb0bec5, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 17, name: 'aether_grass', color: 0x49d9a0, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: 18, name: 'aether_dirt', color: 0x9c8479, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: 19, name: 'holystone', color: 0xd4dee8, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 20, name: 'mossy_holystone', color: 0x9eb8b5, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 21, name: 'cold_aercloud', color: 0xe8f7fa, solid: true, opaque: false, transparent: true, density: 50 });
+  blockRegistry.register({ id: 22, name: 'blue_aercloud', color: 0x64b5f6, solid: true, opaque: false, transparent: true, density: 50 });
+  blockRegistry.register({ id: 23, name: 'golden_aercloud', color: 0xffe082, solid: true, opaque: false, transparent: true, luminance: 0.6, density: 50 });
+  blockRegistry.register({ id: 24, name: 'zanite_ore', color: 0xba68c8, solid: true, opaque: true, luminance: 0.3, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 25, name: 'gravitite_ore', color: 0xf06292, solid: true, opaque: true, luminance: 0.6, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 26, name: 'ambrosium_ore', color: 0xffd54f, solid: true, opaque: true, luminance: 0.7, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 27, name: 'skyroot_log', color: 0x795548, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: 28, name: 'skyroot_leaves', color: 0x4db6ac, solid: true, opaque: false, transparent: true, surfaceType: 'foliage', density: 100, clings: true });
+  blockRegistry.register({ id: 29, name: 'golden_oak_leaves', color: 0xffb300, solid: true, opaque: false, transparent: true, luminance: 0.6, surfaceType: 'foliage', density: 100, clings: true });
+  blockRegistry.register({ id: 30, name: 'carved_holystone', color: 0xb0bec5, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
   blockRegistry.register({ id: 31, name: 'sun_altar', color: 0xffca28, solid: true, opaque: true, luminance: 1.0 });
 
   // ── Overworld Tree & Biome Expansion ────────
-  blockRegistry.register({ id: 32, name: 'birch_log', color: 0xf2eee9, solid: true, opaque: true });
-  blockRegistry.register({ id: 33, name: 'birch_leaves', color: 0x689f38, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 34, name: 'pine_log', color: 0x3e2723, solid: true, opaque: true });
-  blockRegistry.register({ id: 35, name: 'pine_leaves', color: 0x1b5e20, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 36, name: 'cherry_leaves', color: 0xf48fb1, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 37, name: 'jungle_log', color: 0x4e342e, solid: true, opaque: true });
-  blockRegistry.register({ id: 38, name: 'jungle_leaves', color: 0x00c853, solid: true, opaque: false, transparent: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 32, name: 'birch_log', color: 0xf2eee9, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: 33, name: 'birch_leaves', color: 0x689f38, solid: true, opaque: false, transparent: true, surfaceType: 'foliage', density: 100, clings: true });
+  blockRegistry.register({ id: 34, name: 'pine_log', color: 0x3e2723, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: 35, name: 'pine_leaves', color: 0x1b5e20, solid: true, opaque: false, transparent: true, surfaceType: 'foliage', density: 100, clings: true });
+  blockRegistry.register({ id: 36, name: 'cherry_leaves', color: 0xf48fb1, solid: true, opaque: false, transparent: true, surfaceType: 'foliage', density: 100, clings: true });
+  blockRegistry.register({ id: 37, name: 'jungle_log', color: 0x4e342e, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: 38, name: 'jungle_leaves', color: 0x00c853, solid: true, opaque: false, transparent: true, surfaceType: 'foliage', density: 100, clings: true });
   blockRegistry.register({ id: 39, name: 'cactus', color: 0x388e3c, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: 40, name: 'clay', color: 0x90a4ae, solid: true, opaque: true });
+  blockRegistry.register({ id: 40, name: 'clay', color: 0x90a4ae, solid: true, opaque: true, density: 1600 });
 
   // ── Underground: estratos, biomas cavernosos e estruturas ──
-  blockRegistry.register({ id: 41, name: 'deepslate', color: 0x4b4b55, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 42, name: 'tuff', color: 0x6b6d62, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 43, name: 'dripstone', color: 0x9a7f6c, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 44, name: 'gravel', color: 0x7e7a75, solid: true, opaque: true });
-  blockRegistry.register({ id: 45, name: 'moss', color: 0x4f7a2a, solid: true, opaque: true, surfaceType: 'foliage' });
+  blockRegistry.register({ id: 41, name: 'deepslate', color: 0x4b4b55, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 42, name: 'tuff', color: 0x6b6d62, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 43, name: 'dripstone', color: 0x9a7f6c, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 44, name: 'gravel', color: 0x7e7a75, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: 45, name: 'moss', color: 0x4f7a2a, solid: true, opaque: true, surfaceType: 'foliage', density: 1600 });
   blockRegistry.register({ id: 46, name: 'glow_lichen', color: 0x7fe3a0, meshType: 'microvoxel', luminance: 0.5, meshBuilder: buildGlowLichen });
   blockRegistry.register({ id: 47, name: 'cave_vine', color: 0x4e7a2e, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildCaveVine });
   blockRegistry.register({ id: 48, name: 'glow_berries', color: 0xffb732, meshType: 'microvoxel', luminance: 0.95, surfaceType: 'foliage', meshBuilder: buildGlowBerries });
-  blockRegistry.register({ id: 49, name: 'mycelium', color: 0x6f5f73, solid: true, opaque: true });
+  blockRegistry.register({ id: 49, name: 'mycelium', color: 0x6f5f73, solid: true, opaque: true, density: 1600 });
   blockRegistry.register({ id: 50, name: 'mushroom_stem', color: 0xd8d2c4, solid: true, opaque: true });
   blockRegistry.register({ id: 51, name: 'red_mushroom_cap', color: 0xb5342a, solid: true, opaque: true, luminance: 0.65 });
   blockRegistry.register({ id: 52, name: 'brown_mushroom_cap', color: 0x8a6240, solid: true, opaque: true, luminance: 0.65 });
@@ -209,10 +209,10 @@ export function registerBlocks(): void {
       spot: [0.80, 1.00, 0.98]
     })
   });
-  blockRegistry.register({ id: 54, name: 'amethyst', color: 0x9b6fd4, solid: true, opaque: true, luminance: 0.20, surfaceType: 'stone' });
+  blockRegistry.register({ id: 54, name: 'amethyst', color: 0x9b6fd4, solid: true, opaque: true, luminance: 0.20, surfaceType: 'stone', density: 2500 });
   blockRegistry.register({ id: 55, name: 'amethyst_cluster', color: 0xc9a6ff, meshType: 'microvoxel', luminance: 0.75, meshBuilder: buildAmethystCluster });
-  blockRegistry.register({ id: 56, name: 'calcite', color: 0xe8e6df, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: 57, name: 'smooth_basalt', color: 0x3a3a42, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: 56, name: 'calcite', color: 0xe8e6df, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: 57, name: 'smooth_basalt', color: 0x3a3a42, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
 
   // ── Flora e Vegetação de Superfície e Subsolo (Micro-voxels 3D) ──
   blockRegistry.register({ id: 58, name: 'tall_grass', color: 0x55aa28, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildTallGrass });
@@ -311,4 +311,10 @@ export function registerBlocks(): void {
   blockRegistry.register({ id: 70, name: 'cave_flower', color: 0xf06292, meshType: 'microvoxel', luminance: 0.55, surfaceType: 'foliage', meshBuilder: buildCaveFlower });
   blockRegistry.register({ id: 71, name: 'hanging_roots', color: 0x795548, meshType: 'microvoxel', meshBuilder: buildHangingRoots });
   blockRegistry.register({ id: 72, name: 'big_dripleaf', color: 0x388e3c, meshType: 'microvoxel', surfaceType: 'foliage', meshBuilder: buildBigDripleaf });
+}
+
+const LOGS = new Set<number>([BlockType.Wood, BlockType.SkyrootLog, BlockType.BirchLog, BlockType.PineLog, BlockType.JungleLog]);
+
+export function isLog(id: number): boolean {
+  return LOGS.has(id);
 }

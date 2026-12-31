@@ -101,41 +101,41 @@ export const TINY_BLOCK_METAS: TinyBlockMeta[] = [
 export function registerBlocks(): void {
   registerWorldPalette();
   // Geological
-  blockRegistry.register({ id: TinyBlockType.DarkSlate, name: 'Dark Slate', color: 0x252830, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Marble, name: 'Marble', color: 0xF0ECE1, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Terracotta, name: 'Terracotta', color: 0xC35E42, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Granite, name: 'Granite', color: 0x9D6B62, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Sandstone, name: 'Sandstone', color: 0xD8B17A, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Basalt, name: 'Basalt', color: 0x3D3F43, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.RichSoil, name: 'Rich Soil', color: 0x4E3629, solid: true, opaque: true });
-  blockRegistry.register({ id: TinyBlockType.Clay, name: 'Clay', color: 0x8C969E, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Gravel, name: 'Gravel', color: 0x696C72, solid: true, opaque: true, surfaceType: 'stone' });
+  blockRegistry.register({ id: TinyBlockType.DarkSlate, name: 'Dark Slate', color: 0x252830, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.Marble, name: 'Marble', color: 0xF0ECE1, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.Terracotta, name: 'Terracotta', color: 0xC35E42, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.Granite, name: 'Granite', color: 0x9D6B62, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.Sandstone, name: 'Sandstone', color: 0xD8B17A, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.Basalt, name: 'Basalt', color: 0x3D3F43, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.RichSoil, name: 'Rich Soil', color: 0x4E3629, solid: true, opaque: true, density: 1600 });
+  blockRegistry.register({ id: TinyBlockType.Clay, name: 'Clay', color: 0x8C969E, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.Gravel, name: 'Gravel', color: 0x696C72, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
 
   // Nature
-  blockRegistry.register({ id: TinyBlockType.LushGrass, name: 'Lush Grass', color: 0x439C32, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: TinyBlockType.Moss, name: 'Moss', color: 0x587A31, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: TinyBlockType.PineEmerald, name: 'Pine Foliage', color: 0x1B5E36, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: TinyBlockType.SakuraBlossom, name: 'Sakura Blossom', color: 0xF2A0B5, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: TinyBlockType.AutumnAmber, name: 'Autumn Foliage', color: 0xDC5A28, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: TinyBlockType.LavenderFlower, name: 'Lavender Flower', color: 0x9B72CF, solid: true, opaque: true, surfaceType: 'foliage' });
-  blockRegistry.register({ id: TinyBlockType.DeepOak, name: 'Deep Oak', color: 0x5C381E, solid: true, opaque: true });
-  blockRegistry.register({ id: TinyBlockType.BirchBark, name: 'Birch Bark', color: 0xDDD5C7, solid: true, opaque: true });
+  blockRegistry.register({ id: TinyBlockType.LushGrass, name: 'Lush Grass', color: 0x439C32, solid: true, opaque: true, surfaceType: 'foliage', density: 1600 });
+  blockRegistry.register({ id: TinyBlockType.Moss, name: 'Moss', color: 0x587A31, solid: true, opaque: true, surfaceType: 'foliage', density: 1600 });
+  blockRegistry.register({ id: TinyBlockType.PineEmerald, name: 'Pine Foliage', color: 0x1B5E36, solid: true, opaque: true, surfaceType: 'foliage', density: 60, clings: true });
+  blockRegistry.register({ id: TinyBlockType.SakuraBlossom, name: 'Sakura Blossom', color: 0xF2A0B5, solid: true, opaque: true, surfaceType: 'foliage', density: 60, clings: true });
+  blockRegistry.register({ id: TinyBlockType.AutumnAmber, name: 'Autumn Foliage', color: 0xDC5A28, solid: true, opaque: true, surfaceType: 'foliage', density: 60, clings: true });
+  blockRegistry.register({ id: TinyBlockType.LavenderFlower, name: 'Lavender Flower', color: 0x9B72CF, solid: true, opaque: true, surfaceType: 'foliage', density: 60, clings: true });
+  blockRegistry.register({ id: TinyBlockType.DeepOak, name: 'Deep Oak', color: 0x5C381E, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: TinyBlockType.BirchBark, name: 'Birch Bark', color: 0xDDD5C7, solid: true, opaque: true, density: 600 });
 
   // Architecture
-  blockRegistry.register({ id: TinyBlockType.WhitePlaster, name: 'White Plaster', color: 0xF8F9FA, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.RedBrick, name: 'Red Brick', color: 0xA33E2B, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.PolishedWalnut, name: 'Polished Walnut', color: 0x3E2723, solid: true, opaque: true });
-  blockRegistry.register({ id: TinyBlockType.Steel, name: 'Steel', color: 0x8A95A5, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Brass, name: 'Brass', color: 0xD4AF37, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.Glass, name: 'Glass', color: 0xA0D2EB, solid: true, opaque: false, transparent: true, lightOpacity: 1 });
+  blockRegistry.register({ id: TinyBlockType.WhitePlaster, name: 'White Plaster', color: 0xF8F9FA, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.RedBrick, name: 'Red Brick', color: 0xA33E2B, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.PolishedWalnut, name: 'Polished Walnut', color: 0x3E2723, solid: true, opaque: true, density: 600 });
+  blockRegistry.register({ id: TinyBlockType.Steel, name: 'Steel', color: 0x8A95A5, solid: true, opaque: true, surfaceType: 'stone', density: 7800 });
+  blockRegistry.register({ id: TinyBlockType.Brass, name: 'Brass', color: 0xD4AF37, solid: true, opaque: true, surfaceType: 'stone', density: 7800 });
+  blockRegistry.register({ id: TinyBlockType.Glass, name: 'Glass', color: 0xA0D2EB, solid: true, opaque: false, transparent: true, lightOpacity: 1, density: 2500 });
 
   // Crystals & Light
-  blockRegistry.register({ id: TinyBlockType.LapisAzure, name: 'Lapis Azure', color: 0x1B4D89, solid: true, opaque: true, surfaceType: 'stone' });
-  blockRegistry.register({ id: TinyBlockType.AmethystViolet, name: 'Amethyst', color: 0x8E44AD, solid: true, opaque: true, luminance: 10 });
-  blockRegistry.register({ id: TinyBlockType.EmeraldGem, name: 'Emerald', color: 0x27AE60, solid: true, opaque: true, luminance: 8 });
-  blockRegistry.register({ id: TinyBlockType.RubyRed, name: 'Ruby', color: 0xC0392B, solid: true, opaque: true, luminance: 8 });
-  blockRegistry.register({ id: TinyBlockType.NeonCyan, name: 'Neon Cyan', color: 0x00F0FF, solid: true, opaque: true, luminance: 15 });
-  blockRegistry.register({ id: TinyBlockType.WarmLantern, name: 'Warm Lantern', color: 0xFFB703, solid: true, opaque: true, luminance: 14 });
+  blockRegistry.register({ id: TinyBlockType.LapisAzure, name: 'Lapis Azure', color: 0x1B4D89, solid: true, opaque: true, surfaceType: 'stone', density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.AmethystViolet, name: 'Amethyst', color: 0x8E44AD, solid: true, opaque: true, luminance: 10, density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.EmeraldGem, name: 'Emerald', color: 0x27AE60, solid: true, opaque: true, luminance: 8, density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.RubyRed, name: 'Ruby', color: 0xC0392B, solid: true, opaque: true, luminance: 8, density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.NeonCyan, name: 'Neon Cyan', color: 0x00F0FF, solid: true, opaque: true, luminance: 15, density: 2500 });
+  blockRegistry.register({ id: TinyBlockType.WarmLantern, name: 'Warm Lantern', color: 0xFFB703, solid: true, opaque: true, luminance: 14, density: 2500 });
   // Fluids
   blockRegistry.register({
     id: TinyBlockType.LavaCore,

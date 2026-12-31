@@ -1,4 +1,4 @@
-import { runEngineWorker } from '@voxel/engine/worker';
+import { runEngineWorker, voxelPhysics } from '@voxel/engine/worker';
 import { registerGameContent, TinyBlockType } from '../content';
 import { tinyPlugins } from '../plugins';
 import { CHUNK_RENDERER, GREEDY_MESHING, SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
@@ -47,6 +47,8 @@ runEngineWorker({
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module', /* @vite-ignore */ name: workerName() }),
   createFluidWorker: () => new Worker(new URL('./fluid.worker.ts', import.meta.url), { type: 'module', /* @vite-ignore */ name: workerName() }),
   plugins: tinyPlugins,
+  // Com voxel de 8 cm, um corpo a 40 m tem poucos pixels.
+  physics: voxelPhysics({ maxDistance: 40, maxBodies: 120, pushForce: 600 }),
   world: {
     voxelsPerBlock: VOXELS_PER_BLOCK,
 

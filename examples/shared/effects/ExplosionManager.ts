@@ -1,7 +1,7 @@
 import { Scene, Vector3 } from 'three';
 import { Explosion, ExplosionOptions } from './Explosion';
 import { NuclearExplosion, NuclearExplosionOptions } from './NuclearExplosion';
-import { SceneObjects, bodiesWithin, type Player, type ProceduralWorld } from '@voxel/engine/worker';
+import { SceneObjects, bodiesWithin, type PhysicsWorld, type Player, type ProceduralWorld } from '@voxel/engine/worker';
 
 /** Empurrao da explosao num corpo encostado nela; cai ate zero no limite do alcance. */
 interface Blast {
@@ -31,7 +31,8 @@ export class ExplosionManager {
     soundType?: 'explosion' | 'lightning' | 'nuke';
   }) => void;
 
-  constructor(scene: Scene) {
+  /** `physics`: os corpos soltos tambem sao lancados. */
+  constructor(scene: Scene, private readonly physics: PhysicsWorld | null = null) {
     this.explosions = new SceneObjects(scene);
     this.nuclearExplosions = new SceneObjects(scene);
   }
@@ -62,6 +63,8 @@ export class ExplosionManager {
       { push: 0.35 * power, lift: 0.2 * power, minLift: 0.15 * power },
       { push: 0.45 * power, lift: 0.3 * power, minLift: 0.25 * power },
       (proximity) => proximity * 0.75 * Math.min(2.0, power));
+    const scale = world.voxelsPerBlock, blocks = radius / scale;
+    this.physics?.push(options.position, radius * 2.4, 14 * power * scale, 5000 * blocks * power * scale);
 
     // ── 4. Notificar Evento Sonoro ──────────────────────────────────────────
     this.onExplosion?.({
@@ -99,6 +102,7 @@ export class ExplosionManager {
       { push: 1.4, lift: 0.45, minLift: 0.4 },
       { push: 1.6, lift: 0.7, minLift: 0.6 },
       (proximity) => Math.min(2.0, proximity * 1.8));
+    this.physics?.push(options.position, radius * 4, 40 * world.voxelsPerBlock, 25_000 * radius);
 
     // 4. Notificar áudio de Nuke
     this.onExplosion?.({

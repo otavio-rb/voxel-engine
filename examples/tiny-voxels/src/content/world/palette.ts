@@ -58,6 +58,10 @@ const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|l
 const LEAF = /^(leaf|pine|petal)/;
 const PLANT = /^(flower|stem|fern|reed|litter|cap)/;
 const EARTH = /^(soil|path|bark|plank|sand)/;
+const WOOD = /^(bark|plank)/;
+
+/** Em kg por metro cubico: a copa pesa pouco, e a arvore tomba pelo tronco. */
+const densityOf = (name: string) => LEAF.test(name) ? 60 : WOOD.test(name) ? 600 : FOLIAGE.test(name) ? 300 : EARTH.test(name) ? 1600 : 2500;
 
 /**
  * Quanto cada tom de planta cede ao vento. O pe fica preso e a ponta anda quase um voxel; entre um
@@ -81,10 +85,17 @@ export function registerWorldPalette(): void {
         bend: MOVES ? BEND[name as Tone] : undefined,
         // Um voxel de 8 cm e grosso demais para uma haste.
         stalk: MOVES && SETTINGS.voxels < 20 && name.startsWith('blade'),
+        density: densityOf(name),
         surfaceType: FOLIAGE.test(name) ? 'foliage' : EARTH.test(name) ? 'default' : 'stone'
       });
     }
   };
   add(SOLID, true);
   add(SOFT, false);
+}
+
+const TRUNKS = new Set(Object.entries(TONE).filter(([name]) => name.startsWith('bark')).map(([, id]) => id as number));
+
+export function isTrunk(id: number): boolean {
+  return TRUNKS.has(id);
 }

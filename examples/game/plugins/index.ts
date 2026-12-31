@@ -5,6 +5,8 @@ import { weatherPlugin } from '../../shared/plugins/weather';
 import { volcanoPlugin } from '../../shared/plugins/volcano';
 import { wildlifePlugin } from '../../shared/plugins/wildlife';
 import { blockParticlesPlugin } from '../../shared/plugins/blockParticles';
+import { physicsPlugin } from '../../shared/plugins/physics';
+import { BlockType, isLog } from '../../shared/content/blocks';
 import { networkPlugin } from './network';
 
 const menuPlugin: EnginePlugin = {
@@ -26,6 +28,7 @@ export const gamePlugins: EnginePlugin[] = [
   volcanoPlugin,
   wildlifePlugin,
   blockParticlesPlugin,
+  physicsPlugin({ material: BlockType.Wood, isTrunk: isLog }),
   networkPlugin,
   menuPlugin
 ];
