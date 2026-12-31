@@ -1,6 +1,7 @@
 import type { ChunkContext } from '@voxel/engine/chunk-worker';
 import { FALL_REACH, FLOW_RUN, FLOW_SOURCE, inFall, shapeFall, traceOutlet, type Fall } from './falls';
 import { BIOMES, BIOME_COUNT, blend, weigh, type BiomeDef, type Weights } from './biomes';
+import { architectureOf, type StructureDef } from './structures';
 import { CellCache, Dice, clamp, eachCell, hash2, lerp, smoothstep, value2 } from './noise';
 
 type Simplex = ChunkContext['simplex'];
@@ -12,7 +13,7 @@ export interface Pond { x: number; z: number; r: number; level: number; salt: nu
 interface Pad { x: number; z: number; r: number; top: number; salt: number }
 
 /** Lugar construido: o terreno em volta e aplainado em `level`. */
-export interface Site { kind: 'castle' | 'tower' | 'wall'; x: number; z: number; r: number; level: number; turn: number; salt: number }
+export interface Site { def: StructureDef; x: number; z: number; r: number; level: number; turn: number; salt: number }
 
 export interface CavePoint { x: number; y: number; z: number; r: number }
 export interface CaveSystem {
@@ -64,8 +65,7 @@ const POOL_CELL = 10;
 const CLIMATE_SCALE = 430, STRETCH = 1.3;
 /** Em volta da origem e sempre jardim: e la que se nasce. */
 const HOME = BIOMES.findIndex((b) => b.id === 'garden'), HOME_NEAR = 45, HOME_FAR = 170;
-const CASTLE_CELL = 130;
-const RUIN_CELL = 46;
+const LARGE_CELL = 130, SMALL_CELL = 46;
 /** Uma cachoeira por celula, no maximo: quatro celulas de lago de lado. */
 const FALL_PONDS = 4;
 export const FALL_SEAL = 2.6;
@@ -94,8 +94,8 @@ export class WorldShape {
   private readonly mix: Weights = new Float32Array(BIOME_COUNT);
   private home: Fall | null | undefined;
   private readonly pads = new CellCache<Pad | null>((cx, cz) => this.makePad(cx, cz), 16384);
-  private readonly castles = new CellCache<Site | null>((cx, cz) => this.makeCastle(cx, cz));
-  private readonly ruins = new CellCache<Site | null>((cx, cz) => this.makeRuin(cx, cz));
+  private readonly larges = new CellCache<Site | null>((cx, cz) => this.makeLarge(cx, cz));
+  private readonly smalls = new CellCache<Site | null>((cx, cz) => this.makeSmall(cx, cz));
   private readonly streamsEast = new CellCache<Reach[]>((cx, cz) => this.makeStream(cx, cz, 1, 0));
   private readonly streamsSouth = new CellCache<Reach[]>((cx, cz) => this.makeStream(cx, cz, 0, 1));
   private readonly caves = new CellCache<CaveSystem>((cx, cz) => this.makeCave(cx, cz));
@@ -159,31 +159,71 @@ export class WorldShape {
 
   // ─── Construcoes ───────────────────────────────────────────────────────────
 
-  private makeCastle(cx: number, cz: number): Site | null {
+  /**
+   * O que se constroi num ponto. O bioma sai pelos pesos, e o tipo gira com a celula: a vizinha de um
+   * lado e o seguinte da lista e a do outro pula dois, entao nao se ve o mesmo duas vezes seguidas.
+   */
+  private choose(size: 'large' | 'small', cx: number, cz: number, x: number, z: number, roll: number): StructureDef {
+    const w = this.biome(x, z, this.mix);
+    let k = 0;
+    for (let i = 0; i < BIOME_COUNT; i++) if ((roll -= w[i]) < 0) { k = i; break; }
+    const list = architectureOf(BIOMES[k].id)[size], n = list.length;
+    return list[(((cx + cz * 2 + (this.seed % n)) % n) + n) % n];
+  }
+
+  /** Quanto o terreno varia debaixo de uma construcao, em metros. */
+  private slopeAt(x: number, z: number, r: number): { slope: number; low: number } {
+    let low = Infinity, high = -Infinity;
+    for (let i = 0; i < 8; i++) {
+      const h = this.hills(x + Math.cos(i * 0.785) * r, z + Math.sin(i * 0.785) * r);
+      low = Math.min(low, h); high = Math.max(high, h);
+    }
+    return { slope: high - low, low };
+  }
+
+  /** O marco da celula, no mais plano de alguns lugares sorteados. */
+  private makeLarge(cx: number, cz: number): Site | null {
     const d = new Dice(cx, cz, this.seed + 101);
     if (!d.chance(0.8)) return null;
-    const x = (cx + d.range(0.3, 0.7)) * CASTLE_CELL, z = (cz + d.range(0.3, 0.7)) * CASTLE_CELL;
-    return { kind: 'castle', x, z, r: 17, level: this.hills(x, z) + 0.6, turn: Math.floor(d.next() * 4), salt: this.seed + cx * 31 + cz * 17 };
+    const roll = d.next(), turn = Math.floor(d.next() * 4);
+    let best: Site | null = null, least = Infinity;
+    for (let i = 0; i < 4; i++) {
+      const x = (cx + d.range(0.3, 0.7)) * LARGE_CELL, z = (cz + d.range(0.3, 0.7)) * LARGE_CELL;
+      const def = this.choose('large', cx, cz, x, z, roll), { slope, low } = this.slopeAt(x, z, def.r);
+      if (slope + i * 0.3 >= least) continue;
+      least = slope + i * 0.3;
+      best = { def, x, z, r: def.r, level: (def.wades ? low : this.hills(x, z)) + (def.lift ?? 0.15), turn, salt: this.seed + cx * 31 + cz * 17 };
+    }
+    return best;
   }
 
-  private makeRuin(cx: number, cz: number): Site | null {
+  private makeSmall(cx: number, cz: number): Site | null {
     const d = new Dice(cx, cz, this.seed + 202);
-    if (!d.chance(0.7)) return null;
-    const x = (cx + d.range(0.25, 0.75)) * RUIN_CELL, z = (cz + d.range(0.25, 0.75)) * RUIN_CELL;
-    if (this.nearCastle(x, z, 10)) return null;
-    if (this.pondsNear(x, z, x, z, 16).some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.9 + 5)) return null;
-    if (this.inFall(x, z, 8)) return null;
-    const kind = d.chance(0.5) ? 'tower' : 'wall';
-    return { kind, x, z, r: kind === 'tower' ? 4 : 6, level: this.hills(x, z) + 0.15, turn: Math.floor(d.next() * 4), salt: this.seed + cx * 13 + cz * 37 };
+    if (!d.chance(0.8)) return null;
+    const roll = d.next(), turn = Math.floor(d.next() * 4);
+    for (let i = 0; i < 4; i++) {
+      const x = (cx + d.range(0.25, 0.75)) * SMALL_CELL, z = (cz + d.range(0.25, 0.75)) * SMALL_CELL, def = this.choose('small', cx, cz, x, z, roll);
+      if (this.nearLarge(x, z, def.r + 5) || this.inFall(x, z, def.r + 4) || this.slopeAt(x, z, def.r).slope > 3.2) continue;
+      const ponds = this.pondsNear(x, z, x, z, 22), wet = ponds.find(p => Math.hypot(p.x - x, p.z - z) < p.r + def.r * 0.6);
+      if (def.wades ? !wet && i < 3 : ponds.some(p => Math.hypot(p.x - x, p.z - z) < p.r * 1.9 + def.r + 1)) continue;
+      return { def, x, z, r: def.r, level: (def.wades && wet ? wet.level : this.hills(x, z)) + (def.lift ?? 0.15), turn, salt: this.seed + cx * 13 + cz * 37 };
+    }
+    return null;
   }
 
-  private nearCastle(x: number, z: number, margin: number): boolean {
+  /** `dry`: so os marcos de que a agua desvia, e nao os que ficam de pe nela. */
+  private nearLarge(x: number, z: number, margin: number, dry = false): boolean {
     let near = false;
-    eachCell(x, z, x, z, CASTLE_CELL, 40, (cx, cz) => {
-      const c = this.castles.get(cx, cz);
-      if (c && Math.hypot(c.x - x, c.z - z) < c.r + margin + 8) near = true;
+    eachCell(x, z, x, z, LARGE_CELL, 40, (cx, cz) => {
+      const c = this.larges.get(cx, cz);
+      if (c && !(dry && c.def.wades) && Math.hypot(c.x - x, c.z - z) < c.r + margin + 8) near = true;
     });
     return near;
+  }
+
+  /** Se um lago passa por baixo de uma construcao: a ponte dele nao cabe. */
+  public builtOver(p: Pond): boolean {
+    return this.sitesNear(p.x, p.z, p.x, p.z, p.r * 1.5).some(q => Math.hypot(q.x - p.x, q.z - p.z) < q.r + p.r * 1.45);
   }
 
   public sitesNear(x0: number, z0: number, x1: number, z1: number, reach: number): Site[] {
@@ -191,9 +231,26 @@ export class WorldShape {
     const add = (s: Site | null) => {
       if (s && s.x > x0 - reach - s.r && s.x < x1 + reach + s.r && s.z > z0 - reach - s.r && s.z < z1 + reach + s.r) found.push(s);
     };
-    eachCell(x0, z0, x1, z1, CASTLE_CELL, reach + 20, (cx, cz) => add(this.castles.get(cx, cz)));
-    eachCell(x0, z0, x1, z1, RUIN_CELL, reach + 8, (cx, cz) => add(this.ruins.get(cx, cz)));
+    eachCell(x0, z0, x1, z1, LARGE_CELL, reach + 20, (cx, cz) => add(this.larges.get(cx, cz)));
+    eachCell(x0, z0, x1, z1, SMALL_CELL, reach + 8, (cx, cz) => add(this.smalls.get(cx, cz)));
     return found;
+  }
+
+  /** A construcao desse tipo mais proxima do ponto, a ate `reach` metros. */
+  public nearestSite(def: StructureDef, x: number, z: number, reach: number): Site | null {
+    const homes = BIOMES.map((b) => { const a = architectureOf(b.id); return a.large.includes(def) || a.small.includes(def); });
+    let best: Site | null = null, least = reach;
+    for (const [size, cells] of [[LARGE_CELL, this.larges], [SMALL_CELL, this.smalls]] as const) {
+      const cx = Math.floor(x / size), cz = Math.floor(z / size);
+      // Em aneis de celulas, ate nenhuma mais longe poder ganhar.
+      for (let r = 0; (r - 1) * size < least; r++) for (let i = -r; i <= r; i++) for (let k = -r; k <= r; k += Math.abs(i) === r ? 1 : Math.max(1, r * 2)) {
+        const w = this.biome((cx + i + 0.5) * size, (cz + k + 0.5) * size, this.mix);
+        if (!homes.some((has, b) => has && w[b] > 0)) continue;
+        const s = cells.get(cx + i, cz + k), d = s ? Math.hypot(s.x - x, s.z - z) : Infinity;
+        if (s?.def === def && d < least) { least = d; best = s; }
+      }
+    }
+    return best;
   }
 
   // ─── Lagos ─────────────────────────────────────────────────────────────────
@@ -203,8 +260,8 @@ export class WorldShape {
     const x = (cx + d.range(0.36, 0.64)) * POND_CELL, z = (cz + d.range(0.36, 0.64)) * POND_CELL;
     if (!d.chance(this.share(x, z, (b) => b.ponds))) return null;
     const r = d.range(3.8, 7.2);
-    // Lagos mandam nas ruinas (que desviam deles), castelos mandam nos lagos.
-    if (this.nearCastle(x, z, r * 2)) return null;
+    // Lagos mandam nas construcoes pequenas (que desviam deles), os marcos mandam nos lagos.
+    if (this.nearLarge(x, z, r * 2, true)) return null;
     // A agua fica logo abaixo do ponto mais baixo da margem: o lago nunca precisa de represa.
     let level = Infinity;
     for (let i = 0; i < 12; i++) {
@@ -221,7 +278,7 @@ export class WorldShape {
     const share = this.share(x, z, (b) => b.pools ?? 0);
     if (share < 0.3 || !d.chance(share)) return null;
     const r = d.range(1.7, 2.5);
-    if (this.nearCastle(x, z, r * 2) || this.inFall(x, z, r * 2)) return null;
+    if (this.nearLarge(x, z, r * 2, true) || this.inFall(x, z, r * 2)) return null;
     let clear = true;
     eachCell(x, z, x, z, POND_CELL, 18, (px, pz) => {
       const p = this.ponds.get(px, pz);
@@ -296,7 +353,7 @@ export class WorldShape {
     let best: { x: number; z: number; fx: number; fz: number; rise: number } | null = null;
     for (const [fx, fz] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
       const x = p.x - fx * far, z = p.z - fz * far;
-      if (this.nearCastle(x - fx * 8, z - fz * 8, 22)) continue;
+      if (this.nearLarge(x - fx * 8, z - fz * 8, 22)) continue;
       const rise = this.hills(x - fx * 7, z - fz * 7) - p.level, foot = this.hills(x + fx, z + fz) - p.level;
       // Um pe de serra alto demais viraria um canion ate o lago.
       if (foot > 3.2 || foot < -0.6) continue;

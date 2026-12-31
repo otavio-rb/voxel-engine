@@ -190,7 +190,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       plans.forEach(add);
     }
 
-    const buildings = [...near.sites.map(buildingAt), ...near.ponds.map(bridgeOver).filter((b): b is Building => b !== null)]
+    const buildings = [...near.sites.map(buildingAt), ...near.ponds.map(p => shape.builtOver(p) ? null : bridgeOver(p)).filter((b): b is Building => b !== null)]
       .filter(b => b.x + b.half > mx0 && b.x - b.half < mx1 && b.z + b.half > mz0 && b.z - b.half < mz1);
     for (const b of buildings) high = Math.max(high, Math.ceil((b.y + b.high) * s));
 

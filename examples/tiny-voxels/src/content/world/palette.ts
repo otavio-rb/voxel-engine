@@ -68,29 +68,42 @@ const MORE_SOLID = {
   iceLight: [0xc6e8f5], iceMid: [0x97cfe8], iceDeep: [0x68abd4]
 } satisfies Record<string, Look>;
 
+/** Os tons das construcoes. */
+const BUILT = {
+  beamDark: [0x4a3320], beamMid: [0x6b4a2c], beamPale: [0x9c8867],
+  thatchDark: [0x97793a], thatchMid: [0xb9984d], thatchLight: [0xd4b86c],
+  tileDark: [0x853522], tileMid: [0xab4a2d], tileLight: [0xc7663f], slateDark: [0x39424c], slateMid: [0x515e6a],
+  adobeDark: [0xae7d50], adobeMid: [0xc79866], adobeLight: [0xdbb282],
+  clothRed: [0xb8322c], clothBlue: [0x2f6199], clothWhite: [0xeae2d0], clothGold: [0xdba52f],
+  marbleShade: [0xb9b4a6], marbleMid: [0xdad5c6], marbleLight: [0xf0ece0],
+  copperMid: [0x4f9080], copperLight: [0x6bb09c], boneShade: [0xc6baa0], boneLight: [0xe9e1cd],
+  ember: [0xff8a2e, 11]
+} satisfies Record<string, Look>;
+
 const MORE_SOFT = {
   bladeDryDark: [0x8a7230], bladeDryLow: [0xa68a3a], bladeDryMid: [0xc0a246], bladeDryLight: [0xd6ba5a], bladeDryTip: [0xe8d27c],
   flowerLavender: [0xa78bec], flowerViolet: [0x7a5bc7], litterPetal: [0xf3aac0], litterBlush: [0xfbd5de],
   twig: [0x8d7350], twigPale: [0xb59c72]
 } satisfies Record<string, Look>;
 
-export type Tone = keyof typeof SOLID | keyof typeof SOFT | keyof typeof MORE_SOLID | keyof typeof MORE_SOFT;
+export type Tone = keyof typeof SOLID | keyof typeof SOFT | keyof typeof MORE_SOLID | keyof typeof MORE_SOFT | keyof typeof BUILT;
 
 /** Id de bloco de cada tom. */
 export const TONE = Object.fromEntries([
   ...[...Object.keys(SOLID), ...Object.keys(SOFT)].map((name, i) => [name, FIRST_ID + i]),
-  ...[...Object.keys(MORE_SOLID), ...Object.keys(MORE_SOFT)].map((name, i) => [name, MORE_ID + i])
+  ...[...Object.keys(MORE_SOLID), ...Object.keys(MORE_SOFT), ...Object.keys(BUILT)].map((name, i) => [name, MORE_ID + i])
 ]) as Record<Tone, number>;
 
 const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap|cactus|twig)/;
 const LEAF = /^(leaf|pine|petal)/;
 const PLANT = /^(flower|stem|fern|reed|litter|cap[A-Z]|twig)/;
-const EARTH = /^(soil|path|bark|plank|sand|snow)/;
-const WOOD = /^(bark|plank|cactus)/;
+const EARTH = /^(soil|path|bark|plank|sand|snow|beam|thatch|cloth|adobe)/;
+const WOOD = /^(bark|plank|cactus|beam)/;
+const LIGHT = /^(thatch|cloth)/;
 const FROZEN = /^(snow|ice)/;
 
 /** Em kg por metro cubico: a copa pesa pouco, e a arvore tomba pelo tronco. */
-const densityOf = (name: string) => LEAF.test(name) ? 60 : FROZEN.test(name) ? 900 : WOOD.test(name) ? 600 : FOLIAGE.test(name) ? 300 : EARTH.test(name) ? 1600 : 2500;
+const densityOf = (name: string) => LEAF.test(name) ? 60 : LIGHT.test(name) ? 200 : FROZEN.test(name) ? 900 : WOOD.test(name) ? 600 : FOLIAGE.test(name) ? 300 : EARTH.test(name) ? 1600 : 2500;
 
 /**
  * Quanto cada tom de planta cede ao vento. O pe fica preso e a ponta anda quase um voxel; entre um
@@ -125,6 +138,7 @@ export function registerWorldPalette(): void {
   add(SOFT, false);
   add(MORE_SOLID, true);
   add(MORE_SOFT, false);
+  add(BUILT, true);
 }
 
 const TRUNKS = new Set(Object.entries(TONE).filter(([name]) => /^(bark|cactus)/.test(name)).map(([, id]) => id as number));
