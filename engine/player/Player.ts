@@ -176,6 +176,8 @@ export default class Player {
   private sneaking = false;
   private jumpTicks = 0;
   private collidedHorizontally = false;
+  /** O que a colisao tirou do ultimo passo, em voxels: para onde o jogador empurra o que esta na frente. */
+  public readonly pressing = new Vector3();
   private lastForwardTapTick = -Infinity;
   private sprintRequested = false;
 
@@ -339,6 +341,11 @@ export default class Player {
 
   public getDimensions(): Readonly<PlayerDimensions> {
     return this.dimensions;
+  }
+
+  /** Falso voando, quando ele atravessa tudo. */
+  public get collides(): boolean {
+    return this.mode === 'normal';
   }
 
   public setMode(mode: PlayerMode): void {
@@ -830,6 +837,7 @@ export default class Player {
     );
     if (this.body.followGround && wasGrounded && this.body.isGrounded && result.y !== 0) this.absorbStep(result.y);
     if (!this.gait) this.distanceWalked += Math.hypot(result.x, result.z) * this.mv.BOB_STRIDE;
+    this.pressing.set(result.collidedX ? m.x : 0, 0, result.collidedZ ? m.z : 0);
     if (result.collidedX) m.x = 0;
     if (result.collidedY) m.y = 0;
     if (result.collidedZ) m.z = 0;

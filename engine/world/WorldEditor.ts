@@ -17,7 +17,11 @@ export interface EditorHost {
   readonly fluidMode: FluidMode;
   readonly chunkYMin: number;
   readonly chunkYMax: number;
+  /** Chamado a cada voxel gravado, com o que havia antes. A fisica de corpos soltos escuta aqui. */
+  readonly onVoxelEdit?: VoxelEditListener | null;
 }
+
+export type VoxelEditListener = (x: number, y: number, z: number, was: number, now: number) => void;
 
 /**
  * Toda escrita de voxel depois da geracao: um bloco, uma esfera, um passe de fluido. Grava pelo
@@ -81,7 +85,7 @@ export class WorldEditor {
       }
     }
 
-    this.voxelWritten(chunk, idx, lx, ly, lz);
+    this.voxelWritten(chunk, idx, lx, ly, lz, oldType);
     this.renderer.editsDone();
 
     if (this.host.fluidMode === 'cellular_automata') {
@@ -125,8 +129,9 @@ export class WorldEditor {
     const lz = bz - chunk.data.startZ;
     if (lx < 0 || lx >= s || ly < 0 || ly >= s || lz < 0 || lz >= s) return false;
 
+    const was = chunk.data.blocks[(ly * s + lz) * s + lx];
     const idx = this.store.write(chunk, lx, ly, lz, type, blockRegistry.isFluid(type) ? 255 : 0);
-    this.voxelWritten(chunk, idx, lx, ly, lz);
+    this.voxelWritten(chunk, idx, lx, ly, lz, was);
     if (borderAdjKeys) this.addBorderNeighbours(chunk, lx, ly, lz, borderAdjKeys);
     dirtyKeys?.add(key);
     return true;
@@ -223,7 +228,7 @@ export class WorldEditor {
           if (!applies) continue;
 
           this.store.write(chunk, lx, ly, lz, newType, newIsFluid ? 255 : 0);
-          this.voxelWritten(chunk, idx, lx, ly, lz);
+          this.voxelWritten(chunk, idx, lx, ly, lz, currentType);
           changed.push({ pos: new Vector3(x, y, z), blockType: currentType });
 
           this.addBorderNeighbours(chunk, lx, ly, lz, adjacentKeys);
@@ -266,6 +271,45 @@ export class WorldEditor {
     return changed;
   }
 
+  /**
+   * Tira do mundo uma lista de voxels `x, y, z` em uma passada, de qualquer forma, com as plantas que estavam em
+   * cima deles. Como em `editSphere`, cada chunk e refeito uma vez so.
+   */
+  public clearVoxels(cells: ArrayLike<number>): void {
+    const modified = new Map<string, LoadedChunk>(), adjacent = new Set<string>(), s = this.chunkSize;
+    const plants: Array<{ pos: Vector3; blockType: number }> = [];
+    let chunk: LoadedChunk | undefined;
+    for (let i = 0; i < cells.length; i += 3) {
+      const x = cells[i], y = cells[i + 1], z = cells[i + 2];
+      let lx = 0, ly = 0, lz = 0;
+      const locate = () => {
+        if (!chunk) return false;
+        lx = x - chunk.data.startX; ly = y - chunk.data.startY; lz = z - chunk.data.startZ;
+        return lx >= 0 && lx < s && ly >= 0 && ly < s && lz >= 0 && lz < s;
+      };
+      if (!locate()) {
+        chunk = this.store.loaded.get(this.store.keyForBlock(x, y, z));
+        if (!chunk) continue;
+        modified.set(chunk.key, chunk);
+        locate();
+      }
+      const was = chunk!.data.blocks[(ly * s + lz) * s + lx];
+      if (was === AIR) continue;
+      this.voxelWritten(chunk!, this.store.write(chunk!, lx, ly, lz, AIR, 0), lx, ly, lz, was);
+      this.addBorderNeighbours(chunk!, lx, ly, lz, adjacent);
+      const sway = blockRegistry.getSway(this.store.getBlock(x, y + 1, z));
+      if (sway === SWAY_GRASS || sway === SWAY_PLANT) plants.push({ pos: new Vector3(x, y, z), blockType: was });
+      if (this.host.fluidMode === 'cellular_automata') this.host.fluidCA.wakeNeighbors(x, y, z);
+    }
+    this.dropPlants(plants, modified);
+    this.renderer.editsDone();
+    for (const changed of modified.values()) this.renderer.rebuild(changed);
+    for (const key of adjacent) {
+      const other = modified.has(key) ? undefined : this.store.loaded.get(key);
+      if (other) this.renderer.rebuild(other);
+    }
+  }
+
   /** Tira o capim e as plantas que ficaram no ar em cima do que foi quebrado. */
   private dropPlants(changed: Array<{ pos: Vector3; blockType: number }>, modified: Map<string, LoadedChunk>): void {
     const s = this.chunkSize;
@@ -277,7 +321,7 @@ export class WorldEditor {
       if (!chunk) continue;
       modified.set(key, chunk);
       const lx = x - chunk.data.startX, ly = y + 1 - chunk.data.startY, lz = z - chunk.data.startZ;
-      this.voxelWritten(chunk, this.store.write(chunk, lx, ly, lz, AIR, 0), lx, ly, lz);
+      this.voxelWritten(chunk, this.store.write(chunk, lx, ly, lz, AIR, 0), lx, ly, lz, above);
       // Entra na lista, e a volta seguinte olha o que havia em cima dele.
       changed.push({ pos: new Vector3(x, y + 1, z), blockType: above });
     }
@@ -290,8 +334,9 @@ export class WorldEditor {
     const lx = bx - chunk.data.startX;
     const ly = by - chunk.data.startY;
     const lz = bz - chunk.data.startZ;
+    const was = this.store.getBlock(bx, by, bz);
     const idx = this.store.write(chunk, lx, ly, lz, type, level);
-    this.voxelWritten(chunk, idx, lx, ly, lz); // a luz e refeita em lote no proximo tick
+    this.voxelWritten(chunk, idx, lx, ly, lz, was); // a luz e refeita em lote no proximo tick
     this.activeWaterChunks.add(key);
   }
 
@@ -383,10 +428,11 @@ export class WorldEditor {
   }
 
   /** Avisa quem precisa saber de um voxel recem-gravado: o desenho e a simulacao por volume. */
-  private voxelWritten(chunk: LoadedChunk, index: number, lx: number, ly: number, lz: number): void {
+  private voxelWritten(chunk: LoadedChunk, index: number, lx: number, ly: number, lz: number, was: number): void {
     this.renderer.voxelChanged(chunk, index, lx, ly, lz);
-    if (this.host.fluidMode !== 'volume') return;
     const { startX, startY, startZ } = chunk.data;
+    this.host.onVoxelEdit?.(startX + lx, startY + ly, startZ + lz, was, chunk.data.blocks[index]);
+    if (this.host.fluidMode !== 'volume') return;
     this.host.volumeFluids?.voxelEdited(startX + lx, startY + ly, startZ + lz);
   }
 

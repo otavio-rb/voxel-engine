@@ -22,6 +22,7 @@ import type { GlobalBrickMap } from './GlobalBrickMap';
 import { MAX_ACTIVE_LIGHTS, type EmissiveLightField } from './EmissiveLightField';
 import { SKY_DOME_RADIUS, SKY_GRADIENT_GLSL } from '../../world/Sky';
 import { WIND_GLSL, Wind } from '../../world/Wind';
+import { MESH_SHADOW_GLSL, type GrainUniforms, type MeshShadowUniforms } from '../looseRaymarchMaterial';
 
 /**
  * Paleta indexada por id de bloco: RGB e a cor, A e a emissao (0 a 1).
@@ -565,6 +566,12 @@ export const WORLD_GLSL = /* glsl */ `
     return tSurface >= 0.0;
   }
 
+  #ifdef MESH_SHADOWS
+    ${MESH_SHADOW_GLSL}
+    /** Do espaco da camera, com origem em uBase, para o mapa. */
+    uniform mat4 uMeshShadowLocal;
+  #endif
+
   /** Raio de sombra: so interessa SE bate, nao onde. */
   bool occluded(vec3 ro, vec3 rd, float maxDist, int maxSteps) {
     if (maxDist <= 0.0) return false;
@@ -865,7 +872,11 @@ const FRAGMENT_SHADER = /* glsl */ `
     if (uDaylight > 0.01) {
       float ndl = max(dot(n, uSunDirection), 0.0);
       if (ndl > 0.0 && !veiled && !occluded(shadowOrigin, uSunDirection, uSunShadowLength, 96)) {
-        lighting += uSunColor * ndl * uDaylight;
+        float direct = ndl * uDaylight;
+        #ifdef MESH_SHADOWS
+          direct *= meshSun(worldHit + n * 0.6, uMeshShadowLocal);
+        #endif
+        lighting += uSunColor * direct;
       }
     }
 
@@ -1024,6 +1035,7 @@ export class GlobalRaymarchPass {
   private readonly palette: DataTexture;
   /** Canto da janela residente, em regioes do mundo. */
   private readonly windowOrigin = new Vector3();
+  private meshShadow: MeshShadowUniforms | null = null;
   private readonly invViewProjection = new Matrix4();
   private readonly viewProjection = new Matrix4();
 
@@ -1131,6 +1143,25 @@ export class GlobalRaymarchPass {
   public get windowBricksY(): number { return this.brickMap.ny; }
   public get windowBricksZ(): number { return this.brickMap.nz; }
 
+  /** Faz o terreno ler a sombra de malhas soltas. Muda o shader: chame antes do primeiro quadro. */
+  public receiveMeshShadows(): MeshShadowUniforms {
+    const shadow: MeshShadowUniforms = {
+      uMeshShadow: { value: null }, uMeshShadowMatrix: { value: new Matrix4() },
+      uMeshShadowTexel: { value: 0 }, uMeshShadowOn: { value: 0 }
+    };
+    const { material } = this;
+    Object.assign(material.uniforms, shadow, { uMeshShadowLocal: { value: new Matrix4() } });
+    material.defines = { ...material.defines, MESH_SHADOWS: '' };
+    material.needsUpdate = true;
+    this.meshShadow = shadow;
+    return shadow;
+  }
+
+  public get grainUniforms(): GrainUniforms {
+    const { uVoxelGrain, uVoxelEdge, uVoxelEdgeFade } = this.material.uniforms;
+    return { uVoxelGrain, uVoxelEdge, uVoxelEdgeFade };
+  }
+
   /** A janela residente segue a camera, alinhada ao brick. */
   public setWindowOriginBrick(bx: number, by: number, bz: number): void {
     this.windowOrigin.set(Math.floor(bx / REGION), Math.floor(by / REGION), Math.floor(bz / REGION));
@@ -1152,6 +1183,10 @@ export class GlobalRaymarchPass {
     u.uBrickOffset.value.copy(u.uRegionOffset.value).multiplyScalar(REGION);
     base.multiplyScalar(REGION * BRICK);
     eye.sub(base);
+    if (this.meshShadow) {
+      const local = u.uMeshShadowLocal.value as Matrix4;
+      local.makeTranslation(base.x, base.y, base.z).premultiply(this.meshShadow.uMeshShadowMatrix.value);
+    }
 
     this.wind.prepare(base.x, base.z, this.voxelsPerBlock);
     // Com 3 m/s uma copa verga 2 cm e oscila 1 cm; numa rajada forte chega a 6 cm.

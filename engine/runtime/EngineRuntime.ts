@@ -16,6 +16,8 @@ import { PostProcessor } from '../render/PostProcessor';
 import { CinematicPass } from '../render/CinematicPass';
 import { ShaderPipeline, type ShaderQuality } from '../render/ShaderPipeline';
 import { FrameProfiler } from '../core/FrameProfiler';
+import type { PhysicsWorld } from '../physics/PhysicsWorld';
+import type { PhysicsFactory } from '../physics/voxelPhysics';
 
 /**
  * A slice of game logic that runs inside the engine worker.
@@ -61,6 +63,8 @@ export interface EngineWorkerOptions {
    * created, which is still the quickest way to get a working first-person rig.
    */
   player?: Partial<Omit<PlayerOptions, 'camera' | 'world'>> | false;
+  /** Corpos rigidos de voxels, em `ctx.physics`: `voxelPhysics({ ... })`. Sem isto, nada dela e baixado nem roda. */
+  physics?: PhysicsFactory;
 }
 
 export interface FixedUpdateEvent {
@@ -115,7 +119,9 @@ export class EngineContext extends EventEmitter {
     public readonly player: Player | null,
     public readonly spawnPoint: BlockPosition,
     /** Shared particle pool, simulated by the engine; plugins decide what to emit. */
-    public readonly particles: VoxelParticles
+    public readonly particles: VoxelParticles,
+    /** `null` sem a opcao `physics`. */
+    public readonly physics: PhysicsWorld | null = null
   ) {
     super();
     this.sound = new SoundStage(world, camera.position, (event, payload) => this.emitToMain(event, payload));
@@ -498,8 +504,10 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
   const ctx = new EngineContext(
     renderer, scene, camera, world, player,
     options.spawnPoint ?? { x: 0, y: 40, z: 0 },
-    new VoxelParticles(scene, world)
+    new VoxelParticles(scene, world),
+    options.physics?.({ world, scene, camera, renderer, player }) ?? null
   );
+  const { physics } = ctx;
 
   ctx.onMessage<{ scale: number }>('player:set_scale', (data) => {
     if (typeof data?.scale === 'number') {
@@ -563,6 +571,7 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
       if (!ctx.started) return;
       if (player) profiler.measure('jogador', () => player.update(deltaMs));
       profiler.measure('mundo:tick', () => world.tick(deltaMs));
+      if (physics) profiler.measure('fisica', () => physics.update(deltaMs));
       ctx.settleSpawn();
       profiler.measure('particulas', () => ctx.particles.update(deltaMs));
       profiler.measure('plugins:fixed', () => ctx.emit<FixedUpdateEvent>('fixedUpdate', { deltaMs, dtScale }));
@@ -575,12 +584,14 @@ function createContext(options: EngineWorkerOptions, init: InitPayload): EngineC
         world.renderFluids(frameDeltaMs);
         ctx.emit<RenderEvent>('render', { alpha, frameDeltaMs });
         profiler.measure('entidades', () => world.renderEntities(alpha, frameDeltaMs));
+        if (physics) profiler.measure('fisica:quadro', () => physics.render(alpha, 1000 / targetTps, frameDeltaMs));
       }
       // O shadow map e desenhado antes da cena (o terreno amostra a matriz deste quadro) e
       // antes do applyViewEffects: o balanco de passo mexe a camera em Y, e o mapa seguia
       // esse balanco, fazendo a sombra subir e descer a cada passo. Cosmetica de camera
       // nao deve entrar na conta de onde a luz incide.
       profiler.measure('sombras', () => world.renderShadows(renderer, scene));
+      if (physics) profiler.measure('fisica:sombra', () => physics.renderShadows());
 
       if (ctx.started) {
         player?.applyViewEffects();

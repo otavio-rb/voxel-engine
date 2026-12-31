@@ -24,7 +24,7 @@ import { ChunkStore, type LoadedChunk, type StoredChunkData } from './ChunkStore
 import { MeshChunks } from './MeshChunks';
 import { RaymarchChunks } from './RaymarchChunks';
 import type { RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
-import { WorldEditor, type SphereEditMode } from './WorldEditor';
+import { WorldEditor, type SphereEditMode, type VoxelEditListener } from './WorldEditor';
 import { VolumeFluids } from './VolumeFluids';
 import { Wind, type WindOptions } from './Wind';
 import FluidCellularAutomata from '../physics/FluidCellularAutomata';
@@ -37,6 +37,8 @@ import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
 import type { GpuTimer } from '../render/GpuTimer';
 import type { SurfaceUniforms } from '../render/surfaceLight';
+import type { GrainUniforms, MeshShadowUniforms } from '../render/looseRaymarchMaterial';
+import type { ObstacleSource } from '../physics/AABBPhysics';
 import { VoxelModels } from '../models/VoxelModels';
 import type { LightSample } from '../models/VoxelModelInstance';
 
@@ -267,8 +269,12 @@ export default class ProceduralWorld extends Group {
     return this.sky.daylight;
   }
 
-  /** World lifecycle hooks, e.g. `chunk:ready` (payload: ChunkReadyEvent). */
+  /** World lifecycle hooks: `chunk:ready` (payload: ChunkReadyEvent), `world:clear` (troca de mundo). */
   public readonly events = new EventEmitter();
+  /** Quem quer saber de cada voxel gravado depois da geracao. Um so; `null` nao custa nada. */
+  public onVoxelEdit: VoxelEditListener | null = null;
+  /** O que barra jogador e entidades alem dos voxels da grade; ver `VoxelColliderWorld`. */
+  public obstacles: ObstacleSource | null = null;
   /** Medidor de fases; o runtime injeta o dele para somar com o do quadro. */
   public profiler: FrameProfiler | null = null;
 
@@ -623,6 +629,7 @@ export default class ProceduralWorld extends Group {
   /** Esvazia o mundo e tudo que estava em andamento nele. */
   private clearChunks(): void {
     this.renderer.clear();
+    this.events.emit('world:clear');
     // O que ainda esta nos workers e do mundo anterior: as chaves sao as mesmas, e um resultado
     // atrasado plantaria no mundo novo um chunk do velho.
     this.worldEpoch++;
@@ -1070,6 +1077,47 @@ export default class ProceduralWorld extends Group {
     blockType: number = AIR
   ): Array<{ pos: Vector3; blockType: number }> {
     return this.editor.editSphere(center, radius, mode, blockType);
+  }
+
+  /** Tira uma lista de voxels `x, y, z` em uma passada. Ver `WorldEditor.clearVoxels`. */
+  public clearVoxels(cells: ArrayLike<number>): void {
+    this.editor.clearVoxels(cells);
+  }
+
+  /** Os blocos do chunk que contem esta celula, `(y * lado + z) * lado + x`; `null` se ele nao carregou. So para ler. */
+  public chunkBlocksAt(bx: number, by: number, bz: number): ArrayLike<number> | null {
+    return this.store.loaded.get(this.store.keyForBlock(bx, by, bz))?.data.blocks ?? null;
+  }
+
+  /** Luz propagada numa celula, so no desenho por malha: ceu nos 4 bits altos, blocos nos baixos. */
+  public packedLightAt(bx: number, by: number, bz: number): number {
+    const chunk = this.store.loaded.get(this.store.keyForBlock(bx, by, bz)), s = this.chunkSize;
+    if (!chunk || chunk.light.length === 0) return 0xf0;
+    return chunk.light[((by - chunk.data.startY) * s + bz - chunk.data.startZ) * s + bx - chunk.data.startX];
+  }
+
+  /** O relogio do mundo esta parado: nada que se mexe sozinho deve andar. */
+  public get timePaused(): boolean {
+    return this.isTimePaused;
+  }
+
+  /** Se o mundo e desenhado por raymarch, sem malha de terreno. */
+  public get isRaymarched(): boolean {
+    return this.raymarch !== null;
+  }
+
+  /** Grao e contorno de voxel do terreno, por referencia. */
+  public get grainUniforms(): GrainUniforms {
+    const { uVoxelGrain, uVoxelEdge, uVoxelEdgeFade } = this.opaqueMaterial.uniforms;
+    return this.raymarch?.pass.grainUniforms ?? { uVoxelGrain, uVoxelEdge, uVoxelEdgeFade };
+  }
+
+  /**
+   * So no raymarch: faz o terreno receber a sombra de malhas soltas. Chame antes do primeiro quadro, porque
+   * muda o shader. Devolve onde escrever o mapa a cada quadro; `null` no desenho por malha, que ja a recebe.
+   */
+  public receiveMeshShadows(): MeshShadowUniforms | null {
+    return this.raymarch?.pass.receiveMeshShadows() ?? null;
   }
 
   public getWaterLevel(bx: number, by: number, bz: number): number {

@@ -136,6 +136,13 @@ export interface BlockConfig {
    * O cubo continua reto: a planta verga porque o de cima cede mais que o de baixo.
    */
   bend?: number;
+  /** Massa de um metro cubico (um bloco cheio), em kg. So a fisica de corpos soltos a usa. Default 1000. */
+  density?: number;
+  /**
+   * Segura-se no que estiver ao lado, mas nao sustenta nada: folha de copa. Cortado o tronco, ela vai com ele
+   * mesmo encostada na arvore vizinha, e um corpo que cai passa por ela. Default: so o que tem `sway: 'leaves'`.
+   */
+  clings?: boolean;
   /** So no raymarch: ocupa meio voxel de largura, como dois cubos menores empilhados. Para hastes finas. */
   stalk?: boolean;
 }
@@ -149,7 +156,7 @@ const SWAY_ID: Record<BlockSway, number> = { leaves: SWAY_LEAVES, grass: SWAY_GR
 /** Capacidade da tabela indexada de propriedades de blocos (0..1023 cabem em Int16Array). */
 const BLOCK_TABLE_SIZE = 1024;
 
-// Dez flags, por isso Uint16Array e nao Uint8Array.
+// Onze flags, por isso Uint16Array e nao Uint8Array.
 const F_REGISTERED  = 1 << 0;
 const F_SOLID       = 1 << 1;
 const F_OPAQUE      = 1 << 2;
@@ -160,6 +167,10 @@ const F_SWIMMABLE   = 1 << 6;
 const F_MICROVOXEL  = 1 << 7;
 const F_FLOWS       = 1 << 8;
 const F_SPRING      = 1 << 9;
+const F_CLINGS      = 1 << 10;
+
+/** Densidade de um bloco que nao declara a sua: a da agua, em kg por metro cubico. */
+export const DEFAULT_DENSITY = 1000;
 
 export class BlockRegistry {
   private static instance: BlockRegistry | null = null;
@@ -196,6 +207,7 @@ export class BlockRegistry {
   private readonly surfaceTypeTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly viscosityTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly swayTable = new Uint8Array(BLOCK_TABLE_SIZE);
+  private readonly densityTable = new Float32Array(BLOCK_TABLE_SIZE);
   private readonly springEmitsTable = new Int16Array(BLOCK_TABLE_SIZE).fill(-1);
   private readonly meshBuilderTable: Array<MicrovoxelMeshBuilder | undefined> = new Array(BLOCK_TABLE_SIZE);
 
@@ -242,6 +254,7 @@ export class BlockRegistry {
     if (b.flows ?? false) f |= F_FLOWS;
     if (special) f |= F_MICROVOXEL;
     if (b.fluidConfig?.isSpring) f |= F_SPRING;
+    if (b.clings ?? b.sway === 'leaves') f |= F_CLINGS;
     this.flags[id] = f;
 
     this.lightOpacityTable[id] =
@@ -262,6 +275,7 @@ export class BlockRegistry {
     this.viscosityTable[id] = Math.max(1, b.fluidConfig?.viscosity ?? (b.fluid && !b.swimmable ? 3 : 1));
     this.springEmitsTable[id] = b.fluidConfig?.emitsFluidId ?? -1;
     this.swayTable[id] = b.sway ? SWAY_ID[b.sway] : 0;
+    this.densityTable[id] = Math.max(1, b.density ?? DEFAULT_DENSITY);
     this.meshBuilderTable[id] = b.meshBuilder;
   }
 
@@ -347,6 +361,16 @@ export class BlockRegistry {
   public getSlipperiness(id: number): number {
     if (id < 0 || !this.cached(id)) return DEFAULT_SLIPPERINESS;
     return this.slipperinessTable[id];
+  }
+
+  /** Em kg por metro cubico; ver `BlockConfig.density`. */
+  public getDensity(id: number): number {
+    return this.cached(id) ? this.densityTable[id] : DEFAULT_DENSITY;
+  }
+
+  /** Se o bloco so se agarra nos vizinhos, sem sustentar nada: ver `BlockConfig.clings`. */
+  public clings(id: number): boolean {
+    return id >= 0 && (this.flags[id] & (F_REGISTERED | F_CLINGS)) === (F_REGISTERED | F_CLINGS);
   }
 
   public flows(id: number): boolean {
