@@ -17,7 +17,7 @@ const page = new GamePage({
     [WorldType.Trianon]: 'Parque Trianon & Paulista (Google 3D Tiles): Mata Atlântica preservada do Parque Tenente Siqueira Campos cercada pelas torres da Avenida Paulista.',
     [WorldType.Cristo]: 'Cristo Redentor • Corcovado (Google 3D Tiles): Topo do Morro do Corcovado e monumento do Cristo Redentor no Rio de Janeiro.',
     [WorldType.Congresso]: 'Congresso Nacional • Brasília (Google 3D Tiles): Eixo Monumental, cúpulas e torres gêmeas de Oscar Niemeyer em Brasília.',
-    [WorldType.Standard]: 'Mundo padrão: Vastas florestas (carvalho, bétula, pinheiros, cerejeiras, selva), desertos com cactos e tundras com biomas em macro-escala.'
+    [WorldType.Standard]: 'Mundo padrão: 17 biomas que se misturam sem degrau: florestas de carvalho, bétula, outono e cerejeiras, taiga, selva, savana, pântano, campos de flores, deserto com oásis, cânion de terracota, tundra, geleira, montanhas e vulcões.'
   },
   ui: GEO_UI,
   labels: {

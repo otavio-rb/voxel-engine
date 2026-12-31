@@ -39,7 +39,7 @@ export const BIOMES: Record<OverworldBiome, BiomeInfo> = {
   snow_tundra: info('snow_tundra', 'Tundra nevada', ['tundra', 'neve'], 'snow', 0.45),
   glacier: info('glacier', 'Geleira', ['geleira', 'gelo'], 'snow', 0.55),
   desert: info('desert', 'Deserto', ['deserto', 'dunas'], 'none', 0.3, true),
-  oasis: info('oasis', 'Oásis', [], 'none', 0.1, true),
+  oasis: info('oasis', 'Oásis', ['oasis'], 'none', 0.1, true),
   canyon: info('canyon', 'Cânion de terracota', ['canion', 'terracota', 'mesa', 'badlands'], 'none', 0.2, true),
   savanna: info('savanna', 'Savana', ['savana', 'acacia', 'acacias'], 'rain', 0.15),
   jungle: info('jungle', 'Selva', ['selva'], 'rain', 0.6),
