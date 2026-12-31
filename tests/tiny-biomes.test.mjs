@@ -68,11 +68,11 @@ test('mesma semente, mesmo mundo em qualquer ordem, em todos os biomas', async (
   for (const c of list.reverse()) assert.deepEqual(second.chunk(...c), first.chunk(...c), `chunk ${c}`);
 });
 
-test('a agua parada nasce contida no pantano, no oasis, na neve e nas cerejeiras', async (t) => {
+test('a agua parada nasce contida no pantano, na neve e nas cerejeiras', async (t) => {
   for (const seed of [7, 4242]) {
     const { shape, world, places } = await open(t, seed), { at } = world();
     for (const { biome, spot } of places) {
-      if (!['swamp', 'desert', 'snow', 'blossom'].includes(biome.id)) continue;
+      if (!['swamp', 'snow', 'blossom'].includes(biome.id)) continue;
       let water = 0;
       const leaks = [], y0 = Math.floor(spot.y);
       for (let x = Math.floor(spot.x) - 160; x < spot.x + 160; x++) for (let z = Math.floor(spot.z) - 160; z < spot.z + 160; z++) for (let y = y0 - 30; y < y0 + 10; y++) {
@@ -88,6 +88,31 @@ test('a agua parada nasce contida no pantano, no oasis, na neve e nas cerejeiras
       });
       t.diagnostic(`semente ${seed}, ${biome.id}: ${water} voxels de agua, ${lost.length} vazando`);
       assert.equal(lost.length, 0, `semente ${seed}, ${biome.id}: ${lost.length} vazamentos, ex. ${lost.slice(0, 3).join(' | ')}`);
+    }
+  }
+});
+
+test('o lago do oasis nasce cheio e contido', async (t) => {
+  for (const seed of [7, 4242, 31337]) {
+    const { BIOMES, shape, world } = await open(t, seed), k = BIOMES.findIndex((b) => b.id === 'desert'), w = new Float32Array(BIOMES.length);
+    // Os lagos do meio do deserto: na beira dele, o lago pode ser de outro bioma.
+    const oases = shape.pondsNear(-700, -700, 700, 700, 0).filter((p) => { shape.biome(p.x, p.z, w); return w[k] > 0.8; }).slice(0, 3);
+    assert.ok(oases.length > 0, `semente ${seed}: deserto sem oasis`);
+    for (const p of oases) {
+      const { at } = world(), y1 = Math.ceil(p.level * s) + 6, r = Math.ceil(p.r * 1.7 * s), cx = Math.round(p.x * s), cz = Math.round(p.z * s);
+      const { streams } = shape.nearby(p.x - p.r * 2, p.z - p.r * 2, p.x + p.r * 2, p.z + p.r * 2);
+      let water = 0;
+      const leaks = [];
+      for (let x = cx - r; x <= cx + r; x++) for (let z = cz - r; z <= cz + r; z++) for (let y = y1 - 36; y < y1; y++) {
+        if (at(x, y, z) !== WATER) continue;
+        water++;
+        if (at(x, y - 1, z) !== -1 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => at(x + dx, y, z + dz) !== -1)) continue;
+        const mx = x / s, mz = z / s;
+        if (!streams.some((g) => Math.min(Math.hypot(g.ax - mx, g.az - mz), Math.hypot(g.bx - mx, g.bz - mz)) < 1.8)) leaks.push([x, y, z]);
+      }
+      t.diagnostic(`semente ${seed}: oasis em ${Math.round(p.x)}, ${Math.round(p.z)} m, ${water} voxels de agua, ${leaks.length} vazando`);
+      assert.ok(water > 1000, 'oasis seco');
+      assert.equal(leaks.length, 0, `vaza em ${leaks.slice(0, 3).join(' | ')}`);
     }
   }
 });

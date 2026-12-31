@@ -156,7 +156,7 @@ export const BIOMES: readonly BiomeDef[] = [
   {
     id: 'savanna', name: 'Savana', aliases: ['savana'], climate: [0.62, -0.06],
     relief: { base: 0.6, broad: 2.4, roll: 0.9 }, pads: 0.05, ponds: 0.3,
-    ground: STRAW, grass: { lush: 1.15, tall: 1.45, blades: DRY_BLADES },
+    ground: STRAW, grass: { lush: 0.62, tall: 0.75, blades: DRY_BLADES },
     trees: { chance: 0.17, mix: { acacia: 5, umbrella: 2, deadwood: 0.6 } },
     props: { bush: 0.07, stone: 0.045, kopje: 0.035, termites: 0.03, log: 0.01 }, bushes: [COATS.acacia, COATS.dryBush], rocks: TAN_ROCKS,
     sprouts: { flowers: 0.03, brush: 0.05 }
