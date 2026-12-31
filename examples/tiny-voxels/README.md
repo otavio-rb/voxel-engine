@@ -121,7 +121,8 @@ ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 | `TinyWorldGenerator.ts` | monta o chunk: chao, cavernas, construcoes, arvores, capim |
 | `plan.ts` | desenha um objeto grande por pecas, a fatia que cai em cada chunk |
 | `trees.ts`, `props.ts` | especies de arvore; arbustos, pedras, troncos, flores, samambaias |
-| `caves.ts`, `buildings.ts` | tuneis, camaras, cristais, lampioes; castelo, ruinas, pontes |
+| `caves.ts`, `buildings.ts` | tuneis, camaras, cristais, lampioes; pontes, e como uma construcao entra no chunk |
+| `structures/` | cada construcao, e quais existem em cada bioma (`index.ts`); `/estrutura <nome>` leva ate uma |
 | `palette.ts` | os tons, ids 32 a 127 |
 | `spawn.ts` | acha a margem de lago onde o jogador nasce |
 
