@@ -23,7 +23,7 @@ function* rings(x: number, z: number, step: number, reach: number): Generator<[n
 export function nearestBiome(shape: WorldShape, def: BiomeDef, s: number, x: number, z: number, atWater = false): Landing[] {
   const k = BIOMES.indexOf(def), found: Landing[] = [];
   for (const [px, pz] of rings(x, z, STEP, REACH)) {
-    if (shape.biome(px, pz)[k] < 0.97) continue;
+    if (shape.biome(px, pz)[k] < 0.88) continue;
     if (!atWater) for (const [qx, qz] of rings(px, pz, 3, 15)) land(shape, k, s, qx, qz, null, found);
     else for (const p of shape.pondsNear(px, pz, px, pz, STEP)) for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
@@ -37,7 +37,7 @@ export function nearestBiome(shape: WorldShape, def: BiomeDef, s: number, x: num
 function land(shape: WorldShape, k: number, s: number, x: number, z: number, look: { x: number; z: number } | null, found: Landing[]): void {
   if (found.length >= 8) return;
   const c = shape.column(x, z);
-  if (c.biome[k] < 0.95 || c.water > -Infinity || c.shore < 1.2 || c.site > 0 || c.rock > 0.5) return;
+  if (c.biome[k] < 0.85 || c.water > -Infinity || c.shore < 1.2 || c.site > 0 || c.rock > 0.5) return;
   // Longe da agua, para o deserto parecer deserto.
   if (!look && !BIOMES[k].pools && c.shore < 2.6) return;
   if (shape.mouthDistance(x, z, 6) < 5) return;

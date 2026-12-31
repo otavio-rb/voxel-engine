@@ -72,6 +72,7 @@ export class TinyWorldGenerator implements WorldGenerator {
   private shape: WorldShape | null = null;
   private simplex: ChunkContext['simplex'] | null = null;
   private s = 0;
+  private readonly near = new Float32Array(BIOME_COUNT);
   private trees!: CellCache<Plan | null>;
   private props!: CellCache<Plan | null>;
   private readonly dressings = new Map<Fall, Plan[]>();
@@ -203,9 +204,11 @@ export class TinyWorldGenerator implements WorldGenerator {
 
   private sproutIn(cx: number, cz: number): Sprout | null {
     const shape = this.shape!, s = this.s, d = new Dice(cx, cz, shape.seed + 909);
-    if (d.chance(0.45)) return null;
+    const bare = d.chance(0.45);
     const x = Math.floor((cx + d.next()) * SPROUT_CELL * s), z = Math.floor((cz + d.next()) * SPROUT_CELL * s);
-    const px = (x + 0.5) / s, pz = (z + 0.5) / s, c = shape.column(px, pz);
+    const px = (x + 0.5) / s, pz = (z + 0.5) / s;
+    if (bare && !biomeOf(shape.biome(px, pz, this.near), px, pz, shape.seed).planted) return null;
+    const c = shape.column(px, pz);
     if (shape.mouthDistance(px, pz, 3) < 2) return null;
     const grown = growSprout(s, d, c, px, pz, shape.seed, value2(px / 2.8, pz / 2.8, shape.seed + 910), value2(px / 6, pz / 6, shape.seed + 911));
     return grown && { x, z, y: Math.floor((grown.floats ? c.water : c.ground) * s) + 1, specks: grown.specks };
@@ -228,7 +231,7 @@ export class TinyWorldGenerator implements WorldGenerator {
         const wy = y + y0, i = (y * size + z) * size + x;
         if (wy > h) { blocks[i] = col.flow ? current(col, s, wy, w) : wy > lid ? iceTone(x + x0, wy, z + z0, salt) : WATER; continue; }
         const d = h - wy;
-        blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, def, ground, salt)
+        blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, def, ground, seen > 3, salt)
           : (wy >> 3) >= ((h - soilDepth) >> 3) && col.rock < 0.5 ? core : T.stoneMid;
       }
     }
@@ -297,7 +300,7 @@ function put(blocks: Int16Array, i: number, id: number): void {
 }
 
 const GROUND = new Set([T.grassLight, T.grassMid, T.grassDeep, T.grassForest, T.grassOlive, T.soilDark, T.soilMid, T.soilWarm, T.soilLight, T.sand,
-  T.leafRed, T.leafOrange, T.leafAmber, T.grassStraw, T.grassDry, T.grassDust, T.grassBog, T.grassMurk, T.soilMud, T.soilPeat, T.soilSilt, T.sandLight, T.sandMid, T.sandDeep]);
+  T.leafRed, T.leafOrange, T.leafAmber, T.grassStraw, T.grassDry, T.grassDust, T.grassBog, T.grassMurk, T.soilMud, T.soilPeat, T.soilSilt, T.sandLight, T.sandMid, T.sandDeep, T.clayRed, T.clayOrange, T.clayYellow, T.petalMid, T.petalLight]);
 const isGround = (id: number) => GROUND.has(id);
 
 /** Altura do capim na coluna, em voxels; negativo e uma folha caida (o id trocado de sinal). */
@@ -369,10 +372,15 @@ const iceTone = (wx: number, wy: number, wz: number, salt: number) => {
 };
 
 /** Tom do chao a `d` voxels do topo da coluna. */
-function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Column, def: BiomeDef, ground: Ground, salt: number): number {
+function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Column, def: BiomeDef, ground: Ground, steep: boolean, salt: number): number {
   const speck = hash3(wx, wy, wz, salt), depth = d / s, x = wx / s, z = wz / s;
   const chunk = hash3(Math.floor(wx / 4), Math.floor(wy / 3), Math.floor(wz / 4), salt), mix = chunk * 0.6 + speck * 0.4;
-  const stone = () => toneAt(ground.stone ?? STONE, mix);
+  const { strata } = ground;
+  const layer = () => {
+    const h = (wy / s + (value2(x / 5, z / 5, salt + 38) - 0.5) * 0.5) / 0.32, k = Math.floor(h);
+    return speck < 0.06 ? T.clayBrown : strata![((k % strata!.length) + strata!.length) % strata!.length];
+  };
+  const stone = () => strata ? layer() : toneAt(ground.stone ?? STONE, mix);
 
   if (c.rock > 0.5) {
     if (c.wet > 0.05) {
@@ -392,11 +400,13 @@ function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Co
   }
   // A grama escorre pela borda do degrau em fiapos de comprimento diferente.
   const turf = (0.09 + 0.17 * hash2(wx, wz, salt + 32) * value2(x / 0.25, z / 0.25, salt + 33) * 2) * (ground.depth ?? 1);
-  if (depth < turf) {
+  // Na parede a camada de rocha aparece ate a borda de cada degrau, e as faixas se leem de longe.
+  if (depth < turf && !(strata && steep)) {
     const tone = value2(x / 1.4, z / 1.4, salt + 34) * 0.55 + speck * 0.45;
     if (d === 0 && def.fallen && hash2(wx, wz, salt + 35) < 0.05) return def.fallen[Math.floor(speck * def.fallen.length)];
     return toneAt(ground.top, tone);
   }
+  if (strata) return layer();
   // Barranco: camadas de terra e, embaixo, pedra clara.
   const wave = value2(x / 1.8, z / 1.8, salt + 36) * 0.25;
   if (depth > 0.46 + wave) return stone();

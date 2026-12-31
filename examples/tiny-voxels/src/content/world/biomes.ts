@@ -16,6 +16,8 @@ export interface Ground {
   /** As faixas do barranco, entre a camada de cima e a pedra. */
   under?: Ramp;
   stone?: Ramp;
+  /** Camadas de rocha, de baixo para cima, repetidas: tomam o lugar do barranco e da pedra. */
+  strata?: readonly number[];
   /** O que se junta em cima da pedra nua; musgo se nao disser. */
   crust?: Ramp;
   /** O fundo raso e a margem da agua. */
@@ -32,10 +34,13 @@ export interface BiomeDef {
   name: string;
   /** Como o jogador pode chama-lo em `/bioma`; o primeiro aparece na lista. */
   aliases: readonly string[];
-  /** Onde ele fica no clima: temperatura e umidade, de -1 a 1. Vizinhos aqui sao vizinhos no mundo. */
-  climate: readonly [heat: number, wet: number];
+  /**
+   * Onde ele fica no clima: temperatura e umidade, de -1 a 1. Vizinhos aqui sao vizinhos no mundo.
+   * Dois biomas do mesmo clima dividem a area por `variant`, -0.5 ou 0.5, em vez de se espremerem.
+   */
+  climate: readonly [heat: number, wet: number, variant?: number];
   /** O relevo, em metros. `broad` sao os morros largos e `roll` as ondulacoes. */
-  relief: { base?: number; broad: number; roll: number; ridge?: number; dunes?: number };
+  relief: { base?: number; broad: number; roll: number; ridge?: number; dunes?: number; /** Altura das mesas em patamares, com um leito seco entre elas. */ mesas?: number };
   /** Chance de cada degrau redondo do terreno. */
   pads: number;
   /** Chance de haver lago numa celula de lago, e poca numa celula de poca. */
@@ -59,6 +64,8 @@ export interface BiomeDef {
   bushes?: readonly Coat[];
   rocks?: readonly [large: Coat, small: Coat];
   sprouts: Partial<Record<SproutKind, number>>;
+  /** Plantado: nenhuma celula de planta pequena fica vazia por sorteio. */
+  planted?: boolean;
 }
 
 const at = (ramp: Ramp, v: number): number => {
@@ -92,6 +99,12 @@ const SNOW: Ground = {
   under: [[0.35, T.snowShade], [0.7, T.iceMid], [1, T.iceLight]], crust: [[0.4, T.snowMid], [1, T.snowLight]], bed: [[0.5, T.snowShade], [1, T.stoneGrey]]
 };
 
+const CLAY: Ground = {
+  top: [[0.3, T.clayRed], [0.8, T.clayOrange], [1, T.clayYellow]], depth: 0.7,
+  strata: [T.clayRed, T.clayOrange, T.clayOrange, T.clayCream, T.clayPlum, T.clayRed, T.clayYellow, T.clayBrown, T.clayOrange, T.clayRed, T.clayCream, T.clayOrange],
+  crust: [[0.5, T.clayOrange], [1, T.clayYellow]], bed: [[0.5, T.clayOrange], [1, T.sandDeep]], core: T.clayOrange
+};
+
 const GREEN_BLADES: Blades = [T.bladeDark, T.bladeLow, T.bladeMid, T.bladeLight, T.bladeTip];
 const DRY_BLADES: Blades = [T.bladeDryDark, T.bladeDryLow, T.bladeDryMid, T.bladeDryLight, T.bladeDryTip];
 const BOG_BLADES: Blades = [T.bladeDark, T.bladeDark, T.bladeLow, T.bladeMid, T.reed];
@@ -110,10 +123,10 @@ const oasis = (c: Column) => 1 - smoothstep(1.7, 2.3, c.shore);
  */
 export const BIOMES: readonly BiomeDef[] = [
   {
-    id: 'garden', name: 'Jardim outonal', aliases: ['jardim', 'outono'], climate: [0, 0.02],
+    id: 'garden', name: 'Jardim outonal', aliases: ['jardim', 'outono'], climate: [0, 0.05, 0.5],
     relief: { broad: 5.5, roll: 2.1 }, pads: 0.95, ponds: 0.95,
     ground: GRASS, grass: { lush: 0.85, gold: 0.16 }, litter: { chance: 0.018, tones: AUTUMN_LITTER }, fallen: [T.leafRed, T.leafOrange, T.leafAmber],
-    trees: { chance: 0.5, mix: { maple: 3, orange: 3, oak: 2.2, linden: 1.4, slate: 1.6, birch: 0.8, cherry: 0.5 } },
+    trees: { chance: 0.5, mix: { maple: 3, orange: 3, oak: 2.2, linden: 1.4, slate: 1.6, golden: 1.8, birch: 0.8, cherry: 0.5 } },
     props: { bush: 0.3, stone: 0.11, log: 0.03 }, bushes: [...REDS, ...GREENS],
     sprouts: { flowers: 0.5, ferns: 0.22, mushrooms: 0.015 }
   },
@@ -126,7 +139,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sprouts: { flowers: 0.12, ferns: 0.4, mushrooms: 0.03 }
   },
   {
-    id: 'meadow', name: 'Campina', aliases: ['campina', 'campo'], climate: [0.1, -0.58],
+    id: 'meadow', name: 'Campina', aliases: ['campina', 'campo'], climate: [0, -0.52, 0.5],
     relief: { broad: 5.5, roll: 2.1 }, pads: 0.12, ponds: 0.65,
     ground: GRASS, grass: { lush: 1 },
     trees: { chance: 0.16, mix: { oak: 3, linden: 2, birch: 1.2, cherry: 0.6 } },
@@ -134,14 +147,14 @@ export const BIOMES: readonly BiomeDef[] = [
     sprouts: { flowers: 0.75 }
   },
   {
-    id: 'rocky', name: 'Serra de pedra', aliases: ['serra', 'pedras'], climate: [-0.5, -0.55],
+    id: 'rocky', name: 'Serra de pedra', aliases: ['serra', 'pedras'], climate: [-0.55, -0.6],
     relief: { broad: 5.5, roll: 2.1, ridge: 1 }, pads: 0.55, ponds: 0.25, rock: 1,
     ground: GRASS, grass: { lush: 0.35 },
     trees: { chance: 0.3, mix: { pine: 4, slate: 1.5, birch: 0.8 } },
     props: { stone: 0.55 }, sprouts: {}
   },
   {
-    id: 'savanna', name: 'Savana', aliases: ['savana'], climate: [0.6, -0.08],
+    id: 'savanna', name: 'Savana', aliases: ['savana'], climate: [0.62, -0.06],
     relief: { base: 0.6, broad: 2.4, roll: 0.9 }, pads: 0.05, ponds: 0.3,
     ground: STRAW, grass: { lush: 1.15, tall: 1.45, blades: DRY_BLADES },
     trees: { chance: 0.17, mix: { acacia: 5, umbrella: 2, deadwood: 0.6 } },
@@ -149,7 +162,7 @@ export const BIOMES: readonly BiomeDef[] = [
     sprouts: { flowers: 0.03, brush: 0.05 }
   },
   {
-    id: 'desert', name: 'Deserto com oásis', aliases: ['deserto', 'oasis'], climate: [0.72, -0.72],
+    id: 'desert', name: 'Deserto com oásis', aliases: ['deserto', 'oasis'], climate: [0.86, -0.55],
     relief: { base: 0.4, broad: 3, roll: 0.5, dunes: 2.6 }, pads: 0, ponds: 0.8, trail: 0,
     ground: (c) => (oasis(c) > 0.5 ? OASIS : SAND), grass: { lush: (c) => oasis(c) * 0.9 },
     trees: { chance: (c) => oasis(c) * 0.85, mix: { palm: 1 } },
@@ -171,6 +184,30 @@ export const BIOMES: readonly BiomeDef[] = [
     trees: { chance: 0.32, mix: { snowPine: 5, spire: 1.3, deadwood: 0.25 } },
     props: { ice: 0.09, stone: 0.05, drift: 0.12, snag: 0.012 }, rocks: [COATS.snowRock, COATS.snowRock],
     sprouts: { brush: 0.02 }
+  },
+  {
+    id: 'canyon', name: 'Cânion de terracota', aliases: ['canion', 'terracota'], climate: [0.5, -0.9],
+    relief: { base: -1, broad: 2, roll: 0.8, mesas: 10 }, pads: 0, ponds: 0.2, trail: 0.5,
+    ground: CLAY, grass: { lush: 0.05, blades: DRY_BLADES },
+    trees: { chance: 0.07, mix: { deadwood: 1 } },
+    props: { hoodoo: 0.035, stone: 0.07, cactus: 0.03, snag: 0.025 }, rocks: [COATS.clay, COATS.clayPale],
+    sprouts: { brush: 0.07 }
+  },
+  {
+    id: 'lavender', name: 'Campos de lavanda e tulipas', aliases: ['lavanda', 'tulipas', 'flores'], climate: [0.08, -0.48, -0.5],
+    relief: { broad: 3.8, roll: 1.7 }, pads: 0, ponds: 0.4,
+    ground: GRASS, grass: { lush: 0.3, tall: 0.6 },
+    trees: { chance: 0.07, mix: { cypress: 4, oak: 1, linden: 1 } },
+    props: { bush: 0.015, stone: 0.02 }, bushes: GREENS,
+    sprouts: { lavender: 1, tulips: 1 }, planted: true
+  },
+  {
+    id: 'blossom', name: 'Bosque de cerejeiras', aliases: ['cerejeiras', 'cerejeira', 'sakura'], climate: [0.06, 0.1, -0.5],
+    relief: { broad: 5, roll: 2 }, pads: 0.75, ponds: 0.95,
+    ground: GRASS, grass: { lush: 0.55 }, litter: { chance: 0.13, tones: [T.litterPetal, T.litterPetal, T.litterBlush] }, fallen: [T.petalMid, T.petalLight],
+    trees: { chance: 0.6, mix: { cherry: 5, weeping: 2.5, birch: 0.4 } },
+    props: { bush: 0.12, stone: 0.09, log: 0.015 }, bushes: [COATS.petal, COATS.green, COATS.lime],
+    sprouts: { flowers: 0.35, ferns: 0.15 }
   }
 ];
 
@@ -182,10 +219,10 @@ export type Weights = Float32Array;
 /** Quanto mais alto, mais estreita a faixa em que dois biomas se misturam. */
 const EDGE = 11;
 
-export function weigh(heat: number, wet: number, out: Weights): Weights {
+export function weigh(heat: number, wet: number, variant: number, out: Weights): Weights {
   let nearest = Infinity;
   for (let i = 0; i < BIOME_COUNT; i++) {
-    const [h, w] = BIOMES[i].climate, d = (heat - h) ** 2 + (wet - w) ** 2;
+    const [h, w, v] = BIOMES[i].climate, d = (heat - h) ** 2 + (wet - w) ** 2 + (v === undefined ? 0 : (variant - v) ** 2);
     out[i] = d;
     if (d < nearest) nearest = d;
   }

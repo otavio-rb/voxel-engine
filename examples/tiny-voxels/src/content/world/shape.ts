@@ -61,7 +61,7 @@ const POND_CELL = 34;
 /** Pocas do pantano: menores que um lago, e uma perto da outra. */
 const POOL_CELL = 10;
 /** De um bioma ao seguinte ha uns 200 m. */
-const CLIMATE_SCALE = 430;
+const CLIMATE_SCALE = 430, STRETCH = 1.3;
 /** Em volta da origem e sempre jardim: e la que se nasce. */
 const HOME = BIOMES.findIndex((b) => b.id === 'garden'), HOME_NEAR = 45, HOME_FAR = 170;
 const CASTLE_CELL = 130;
@@ -106,21 +106,23 @@ export class WorldShape {
 
   /** Temperatura e umidade decidem o bioma, entao os vizinhos combinam: a neve nunca encosta no deserto. */
   public biome(x: number, z: number, out: Weights = new Float32Array(BIOME_COUNT)): Weights {
-    const n = this.simplex, k = smoothstep(HOME_NEAR, HOME_FAR, Math.hypot(x, z)), [heat, wet] = BIOMES[HOME].climate;
-    if (k === 0) return weigh(heat, wet, out);
+    const n = this.simplex, k = smoothstep(HOME_NEAR, HOME_FAR, Math.hypot(x, z)), [heat, wet, variant = 0] = BIOMES[HOME].climate;
+    if (k === 0) return weigh(heat, wet, variant, out);
     // O ruido passa quase todo o tempo perto de zero: esticado, os extremos ganham area tambem.
-    const a = n.noise(x / CLIMATE_SCALE + 31, z / CLIMATE_SCALE - 12) * 1.45, b = n.noise(x / CLIMATE_SCALE - 57, z / CLIMATE_SCALE + 44) * 1.45;
-    return weigh(lerp(heat, a, k), lerp(wet, b, k), out);
+    const a = n.noise(x / CLIMATE_SCALE + 31, z / CLIMATE_SCALE - 12) * STRETCH, b = n.noise(x / CLIMATE_SCALE - 57, z / CLIMATE_SCALE + 44) * STRETCH;
+    // Este satura: quase todo lugar e de um lado ou do outro, e a troca entre os dois ainda e aos poucos.
+    const c = clamp(n.noise(x / 390 + 12, z / 390 + 71) * 2.2, -0.5, 0.5);
+    return weigh(lerp(heat, a, k), lerp(wet, b, k), lerp(variant, c, k), out);
   }
 
   /** Colinas, sem nada em cima. */
   private hills(x: number, z: number, w: Weights = this.biome(x, z, this.mix)): number {
     const n = this.simplex;
-    let base = 0, broad = 0, roll = 0, ridge = 0, dunes = 0;
+    let base = 0, broad = 0, roll = 0, ridge = 0, dunes = 0, mesas = 0;
     for (let i = 0; i < BIOME_COUNT; i++) {
       if (w[i] === 0) continue;
       const r = BIOMES[i].relief;
-      base += w[i] * (r.base ?? 0); broad += w[i] * r.broad; roll += w[i] * r.roll; ridge += w[i] * (r.ridge ?? 0); dunes += w[i] * (r.dunes ?? 0);
+      base += w[i] * (r.base ?? 0); broad += w[i] * r.broad; roll += w[i] * r.roll; ridge += w[i] * (r.ridge ?? 0); dunes += w[i] * (r.dunes ?? 0); mesas += w[i] * (r.mesas ?? 0);
     }
     let h = SEA + base + n.noise(x / 105, z / 105) * broad + n.noise(x / 40 + 7, z / 40) * roll + n.noise(x / 15, z / 15 + 3) * 0.35;
     if (ridge > 0.35) {
@@ -128,7 +130,16 @@ export class WorldShape {
       h += crest * crest * 4.5 * smoothstep(0.35, 0.85, ridge);
     }
     if (dunes > 0) h += dunes * this.dune(x, z);
+    if (mesas > 0) h += mesas * this.mesa(x, z);
     return h;
+  }
+
+  /** Mesas de 0 a 1 em quatro patamares de parede quase reta, com um leito seco serpenteando entre elas. */
+  private mesa(x: number, z: number): number {
+    const n = this.simplex, m = n.noise(x / 74 - 33, z / 74 + 21) + n.noise(x / 17, z / 17 - 60) * 0.12;
+    const q = 4 * smoothstep(-0.35, 0.6, m), k = Math.floor(q);
+    const bed = 1 - smoothstep(0.04, 0.17, Math.abs(n.noise(x / 85 + 140, z / 85 - 9)));
+    return ((k + smoothstep(0.72, 1, q - k)) / 4) * (1 - bed) - 0.12 * bed;
   }
 
   /** Dunas de 0 a 1: sobem devagar contra o vento e caem ingremes do outro lado, com a crista sinuosa. */

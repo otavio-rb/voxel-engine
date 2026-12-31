@@ -63,11 +63,14 @@ const MORE_SOLID = {
   barkSwamp: [0x584638], barkSwampPale: [0x7a6551], leafVine: [0x6b8a3a],
   // Neve
   snowLight: [0xf5f9fd], snowMid: [0xe3edf6], snowShade: [0xc6d7e8], pineSnow: [0xeef4fa],
+  // Canion
+  clayRed: [0xb4522f], clayOrange: [0xcf7741], clayYellow: [0xdba55e], clayCream: [0xe9d2ab], clayBrown: [0x7e4430], clayPlum: [0x995449],
   iceLight: [0xc6e8f5], iceMid: [0x97cfe8], iceDeep: [0x68abd4]
 } satisfies Record<string, Look>;
 
 const MORE_SOFT = {
   bladeDryDark: [0x8a7230], bladeDryLow: [0xa68a3a], bladeDryMid: [0xc0a246], bladeDryLight: [0xd6ba5a], bladeDryTip: [0xe8d27c],
+  flowerLavender: [0xa78bec], flowerViolet: [0x7a5bc7], litterPetal: [0xf3aac0], litterBlush: [0xfbd5de],
   twig: [0x8d7350], twigPale: [0xb59c72]
 } satisfies Record<string, Look>;
 
@@ -97,6 +100,7 @@ const BEND: Partial<Record<Tone, number>> = {
   bladeLow: 0.25, bladeMid: 0.5, bladeLight: 0.8, bladeGold: 0.8, bladeTip: 1, bladeStraw: 1,
   stem: 0.25, flowerRed: 0.5, flowerBlue: 0.5, flowerYellow: 0.5, flowerWhite: 0.5, flowerPink: 0.5, flowerPurple: 0.5,
   bladeDryLow: 0.25, bladeDryMid: 0.5, bladeDryLight: 0.8, bladeDryTip: 1,
+  flowerLavender: 0.5, flowerViolet: 0.4,
   fernDark: 0.12, fernLight: 0.3, reed: 0.2, reedTip: 0.4
 };
 const MOVES = SETTINGS.grass === 'voxels';

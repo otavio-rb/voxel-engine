@@ -2,7 +2,7 @@ import type { Column } from './shape';
 import { biomeOf, blend, BIOMES, type BiomeDef } from './biomes';
 import { COATS, Plan } from './plan';
 import { TONE as T } from './palette';
-import { Dice } from './noise';
+import { Dice, hash2, value2 } from './noise';
 
 /** Objetos medios: arbustos, pedras, troncos caidos e tocos. */
 export const PROP_CELL = 2.3;
@@ -80,6 +80,16 @@ const PROPS = {
       p.capsule(bx, by, bz, bx + Math.cos(b) * l, by + l * d.range(0.3, 0.9), bz + Math.sin(b) * l, 0.05, 0.025, COATS.barkDry);
     }
   },
+  /** Torre de pedra em faixas, com um chapeu mais largo. */
+  hoodoo({ p, d, x, y, z }: Prop) {
+    const n = 4 + Math.floor(d.next() * 4), r = d.range(0.3, 0.5), coats = [COATS.clay, COATS.clayPale, COATS.clayDark];
+    let up = 0;
+    for (let i = 0; i < n; i++) {
+      const w = i === n - 1 ? r * 1.35 : r * d.range(0.7, 1), h = d.range(0.25, 0.42);
+      p.tuft(x, y + up + h * 0.5, z, w, h, w * d.range(0.9, 1.1), coats[i % 3], 0.14, 0.15);
+      up += h * 1.35;
+    }
+  },
   /** Cristais de gelo baixos. */
   ice({ p, d, x, z, groundAt }: Prop) {
     const n = 3 + Math.floor(d.next() * 4);
@@ -117,7 +127,7 @@ export const SPROUT_CELL = 0.55;
 /** Alcance de uma planta pequena, em voxels, para os lados. */
 export const sproutReach = (s: number) => Math.ceil(0.42 * s) + 1;
 
-interface Sprout { out: Speck[]; d: Dice; s: number; hue: number; vox: (m: number) => number }
+interface Sprout { x: number; z: number; salt: number; out: Speck[]; d: Dice; s: number; hue: number; vox: (m: number) => number }
 
 /** As plantas pequenas de terra firme. A quantidade de cada uma esta em `biomes.ts`. */
 const SPROUTS = {
@@ -158,6 +168,21 @@ const SPROUTS = {
     }
   },
   reeds({ out, d, vox }: Sprout) { reeds(out, d, vox, 4); },
+  /** Um tufo largo de lavanda: as fileiras se fecham. */
+  lavender({ out, d, s, vox }: Sprout) {
+    for (let i = 0; i < 13; i++) {
+      const a = i * 2.4, r = 0.075 * Math.sqrt(i) * s, dx = Math.round(Math.cos(a) * r), dz = Math.round(Math.sin(a) * r), h = vox(d.range(0.24, 0.42)), color = d.chance(0.65) ? T.flowerLavender : T.flowerViolet;
+      for (let y = 0; y < h; y++) out.push([dx, y, dz, y < h * 0.5 ? T.stem : color]);
+    }
+  },
+  tulips({ out, d, s, x, z, salt, vox }: Sprout) {
+    const colors = [T.flowerRed, T.flowerYellow, T.flowerPink, T.flowerWhite, T.litterOrange], color = colors[Math.floor(hash2(rowOf(x, z, salt).strip, 1, salt + 951) * colors.length)];
+    for (let i = 0; i < 5; i++) {
+      const a = i * 2.4 + d.next(), r = 0.11 * Math.sqrt(i) * s, dx = Math.round(Math.cos(a) * r), dz = Math.round(Math.sin(a) * r), h = vox(d.range(0.2, 0.32));
+      for (let y = 0; y < h; y++) out.push([dx, y, dz, T.stem]);
+      out.push([dx + 1, 0, dz, T.fernLight], [dx, h, dz, color], [dx, h + 1, dz, color]);
+    }
+  },
   /** Moita seca: gravetos que abrem do mesmo pe. */
   brush({ out, d, s }: Sprout) {
     const n = 7 + Math.floor(d.next() * 5), l = d.range(0.2, 0.4) * s;
@@ -172,6 +197,17 @@ const SPROUTS = {
 } satisfies Record<string, (o: Sprout) => void>;
 export type SproutKind = keyof typeof SPROUTS;
 const SPROUT_KINDS = Object.keys(SPROUTS) as SproutKind[];
+
+/** A fileira de plantio em que o ponto cai: talhoes de uns 9 m, cada um de uma planta, riscados de fileiras. */
+function rowOf(x: number, z: number, salt: number): { strip: number; on: boolean } {
+  const bend = value2(x / 24, z / 24, salt + 950) * 7, u = x * 0.42 + z * 0.91 + bend, strip = Math.floor(u / 9.2), row = u / 1.15;
+  return { strip, on: row - Math.floor(row) < 0.56 && u / 9.2 - strip < 0.9 };
+}
+
+function inRow(kind: SproutKind, x: number, z: number, salt: number): number {
+  const { strip, on } = rowOf(x, z, salt);
+  return on && (hash2(strip, 0, salt + 952) < 0.6) === (kind === 'lavender') ? 1 : 0;
+}
 
 /** Flores e samambaias nascem em canteiros, cada uma no seu. */
 const inPatch = (kind: SproutKind, patch: number) => kind === 'flowers' ? (patch > 0.52 ? 1 : 0.08) : kind === 'ferns' ? (patch < 0.45 ? 1 : 0.2) : 1;
@@ -203,8 +239,8 @@ export function growSprout(s: number, d: Dice, c: Column, x: number, z: number, 
 
   let roll = d.next();
   for (const kind of SPROUT_KINDS) {
-    if ((roll -= blend(c.biome, (b) => b.sprouts[kind] ?? 0) * inPatch(kind, patch)) >= 0) continue;
-    SPROUTS[kind]({ out, d, s, hue, vox });
+    if ((roll -= blend(c.biome, (b) => b.sprouts[kind] ?? 0) * (kind === 'lavender' || kind === 'tulips' ? inRow(kind, x, z, salt) : inPatch(kind, patch))) >= 0) continue;
+    SPROUTS[kind]({ x, z, salt, out, d, s, hue, vox });
     return { specks: out, floats: false };
   }
   return null;
