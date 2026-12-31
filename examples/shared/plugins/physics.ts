@@ -93,7 +93,7 @@ function findBlock(text: string): number | null {
 /** Um tronco cortado reto ficaria equilibrado no toco: um toque no alto decide o lado, para longe de quem olha. */
 function topple(ctx: EngineContext, physics: PhysicsWorld, body: LooseBody, isTrunk: (id: number) => boolean): void {
   const s = ctx.voxelsPerBlock, [sx, sy, sz] = body.piece.size;
-  if (sy < 3 * s || sy < 0.4 * Math.max(sx, sz) || !body.piece.ids.some(isTrunk)) return;
+  if (sy < 1.5 * s || sy < 0.4 * Math.max(sx, sz) || !body.piece.ids.some(isTrunk)) return;
   const away = new Vector3().subVectors(body.position, ctx.camera.position).setY(0);
   if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
   physics.nudge(body, away.normalize().multiplyScalar(0.9 * s), new Vector3(body.position.x, body.bounds.maxY, body.position.z));

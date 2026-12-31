@@ -5,6 +5,7 @@ import { BRUSH_RADII, DEFAULT_BRUSH, brushCenter, keepForward, playerBox, type B
 import { PLAYER_BODY, REACH } from '../config';
 import type { SetBrushMessage } from '../types';
 import { applyBody } from './body';
+import { Felling } from './felling';
 
 /** Tres aneis de raio 1: o desenho de uma esfera que se enxerga de qualquer lado. */
 function rings(): BufferGeometry {
@@ -63,12 +64,14 @@ export class SculptorPlugin implements EnginePlugin {
         solid ? playerBox(player.body) : undefined);
     };
 
+    const felling = new Felling((x, y, z) => ctx.world.getBlock(x, y, z), ctx.voxelsPerBlock);
     // Cada clique edita uma esfera, no lugar de um voxel.
     const actions: Record<VoxelAction, BrushAction> = { remove: 'carve', add: 'build' };
     tool.before = (edit) => {
       const action = actions[edit.action];
       edit.radius = this.sizes[action] * ctx.voxelsPerBlock;
       edit.center.copy(place(edit.hit, action));
+      if (action === 'carve') felling.chop(edit, edit.hit.blockPos);
     };
 
     const geometry = rings();

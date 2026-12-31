@@ -123,7 +123,7 @@ export function registerWorldPalette(): void {
   add(MORE_SOFT, false);
 }
 
-const TRUNKS = new Set(Object.entries(TONE).filter(([name]) => name.startsWith('bark')).map(([, id]) => id as number));
+const TRUNKS = new Set(Object.entries(TONE).filter(([name]) => /^(bark|cactus)/.test(name)).map(([, id]) => id as number));
 
 export function isTrunk(id: number): boolean {
   return TRUNKS.has(id);

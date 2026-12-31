@@ -36,9 +36,10 @@ export class Plan {
   /** `s` = voxels por metro; as medidas entram em metros. */
   constructor(private readonly s: number) {}
 
+  /** Um galho nunca e mais fino que `THIN`: abaixo disso ele sai em pedacos que nao se tocam, e um corte os deixaria no ar. */
   public capsule(x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, r0: number, r1: number, coat: Coat): this {
     const s = this.s, r = Math.max(r0, r1) * s + 1;
-    this.parts.push({ kind: 0, x0: x0 * s, y0: y0 * s, z0: z0 * s, x1: x1 * s, y1: y1 * s, z1: z1 * s, r0: Math.max(0.55, r0 * s), r1: Math.max(0.55, r1 * s), coat });
+    this.parts.push({ kind: 0, x0: x0 * s, y0: y0 * s, z0: z0 * s, x1: x1 * s, y1: y1 * s, z1: z1 * s, r0: Math.max(THIN, r0 * s), r1: Math.max(THIN, r1 * s), coat });
     this.grow(Math.min(x0, x1) * s - r, Math.min(y0, y1) * s - r, Math.min(z0, z1) * s - r, Math.max(x0, x1) * s + r, Math.max(y0, y1) * s + r, Math.max(z0, z1) * s + r);
     return this;
   }
@@ -78,6 +79,8 @@ export class Plan {
     for (const p of this.parts) if (p.kind === 1) drawTuft(c, p);
   }
 }
+
+const THIN = 0.87;
 
 const span = (lo: number, hi: number, at: number, size: number): [number, number] =>
   [Math.max(0, Math.floor(lo) - at), Math.min(size - 1, Math.ceil(hi) - at)];

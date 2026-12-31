@@ -201,7 +201,7 @@ const spire: Grow = (p, d, x, y, z, scale) => {
   p.tuft(x, y + 0.05, z, 1.3 * scale, 0.35 * scale, 1.3 * scale, COATS.snow, 0.2, 0.3);
 };
 
-const SPECIES = {
+export const SPECIES = {
   maple: broad(COATS.maple, COATS.barkBrown), orange: broad(COATS.orange, COATS.barkWarm, 0.8),
   oak: broad(COATS.green, COATS.barkBrown), linden: broad(COATS.lime, COATS.barkWarm, 0.66, 1.2),
   cherry: broad(COATS.petal, COATS.barkGrey, 0.7), slate, pine: conifer(COATS.pine), birch,
