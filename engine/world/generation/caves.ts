@@ -330,6 +330,12 @@ export class CaveCarver {
     return this.resolveBiome(x, y, z).id;
   }
 
+  /** Whether the caves open this point, also outside the chunk: what stood there is gone, so nothing can rest on it. */
+  public isOpen(x: number, y: number, z: number): boolean {
+    const cell = this.maskAt(x, y, z);
+    return cell !== Cell.Solid && cell !== Cell.Outside;
+  }
+
   // ── Structures ───────────────────────────────────────────────────────────
 
   private collectStructures(): void {
