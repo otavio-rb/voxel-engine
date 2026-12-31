@@ -1,6 +1,7 @@
-import type { Biome } from './shape';
+import type { Column } from './shape';
+import { BIOMES, BIOME_COUNT, treesOf } from './biomes';
 import { COATS, Plan, type Coat } from './plan';
-import { Dice } from './noise';
+import { Dice, lerp } from './noise';
 
 type Grow = (p: Plan, d: Dice, x: number, y: number, z: number, scale: number) => void;
 
@@ -85,7 +86,7 @@ const slate: Grow = (p, d, x, y, z, scale) => {
 };
 
 /** Pinheiro: saias de galhos caidos, cada vez menores. */
-const pine: Grow = (p, d, x, y, z, scale) => {
+const conifer = (leaf: Coat): Grow => (p, d, x, y, z, scale) => {
   const h = d.range(7, 9.5) * scale, r = 0.24 * scale;
   p.capsule(x, y - 0.5, z, x, y + h * 0.95, z, r, 0.05, COATS.barkBrown);
   roots(p, d, x, y, z, r, COATS.barkBrown);
@@ -95,10 +96,10 @@ const pine: Grow = (p, d, x, y, z, scale) => {
     const n = Math.max(3, Math.round(reach * 3.6)), turn = d.next() * TAU;
     for (let k = 0; k < n; k++) {
       const a = turn + (k / n) * TAU, l = reach * d.range(0.5, 0.72), w = Math.max(0.24, reach * 0.42);
-      p.tuft(x + Math.cos(a) * l, by - l * 0.3, z + Math.sin(a) * l, w, Math.max(0.2, w * 0.5), w, COATS.pine, 0.11);
+      p.tuft(x + Math.cos(a) * l, by - l * 0.3, z + Math.sin(a) * l, w, Math.max(0.2, w * 0.5), w, leaf, 0.11);
     }
   }
-  p.tuft(x, y + h, z, 0.22, 0.55, 0.22, COATS.pine, 0.1);
+  p.tuft(x, y + h, z, 0.22, 0.55, 0.22, leaf, 0.1);
 };
 
 /** Betula: fina, clara, com tufos pequenos ao longo do tronco. */
@@ -114,36 +115,119 @@ const birch: Grow = (p, d, x, y, z, scale) => {
   }
 };
 
+/** Acacia: poucos galhos que abrem em V e copas finas, todas quase na mesma altura. `n` galhos. */
+const acacia = (branches: number, wide: number): Grow => (p, d, x, y, z, scale) => {
+  const h = d.range(3.6, 5) * scale, r = 0.17 * scale + 0.03, turn = d.next() * TAU;
+  const at = trunk(p, d, x, y, z, h * 0.55, r, d.range(0.05, 0.22), COATS.barkWarm), [fx, fy, fz, fr] = at(1);
+  roots(p, d, x, y, z, r * 0.8, COATS.barkWarm);
+  for (let i = 0; i < branches; i++) {
+    const a = turn + (i / branches) * TAU + d.range(-0.35, 0.35), out = branches === 1 ? 0.2 : scale * d.range(1.2, 1.9) * wide, top = y + h * d.range(0.9, 1.06);
+    const mx = fx + Math.cos(a) * out * 0.55, my = lerp(fy, top, 0.5), mz = fz + Math.sin(a) * out * 0.55, ex = fx + Math.cos(a) * out, ez = fz + Math.sin(a) * out;
+    p.capsule(fx, fy, fz, mx, my, mz, fr * 0.95, fr * 0.7, COATS.barkWarm).capsule(mx, my, mz, ex, top, ez, fr * 0.7, fr * 0.35, COATS.barkWarm);
+    const w = scale * d.range(1.35, 1.9) * wide;
+    p.tuft(ex, top + 0.16 * scale, ez, w, 0.34 * scale, w, COATS.acacia, 0.13);
+    // Um andar menor, um pouco acima.
+    if (d.chance(0.6)) p.tuft(ex + d.range(-0.4, 0.4) * w, top + 0.5 * scale, ez + d.range(-0.4, 0.4) * w, w * 0.6, 0.24 * scale, w * 0.6, COATS.acacia, 0.13);
+    for (let k = 0; k < 3; k++) {
+      const b = a + (k - 1) * 1.1, l = w * 0.6;
+      p.capsule(mx, my, mz, ex + Math.cos(b) * l, top + 0.1 * scale, ez + Math.sin(b) * l, fr * 0.4, fr * 0.2, COATS.barkWarm);
+    }
+  }
+};
+
+/** Arvore seca: so galhos. */
+const deadwood: Grow = (p, d, x, y, z, scale) => {
+  const h = d.range(2.4, 4) * scale, at = trunk(p, d, x, y, z, h, 0.16 * scale + 0.03, d.range(0.05, 0.25), COATS.barkDry);
+  for (let i = 0; i < 6; i++) {
+    const [bx, by, bz, br] = at(0.4 + i * 0.1), a = i * GOLDEN + d.next(), l = scale * d.range(0.6, 1.3), up = l * d.range(0.4, 0.9);
+    const mx = bx + Math.cos(a) * l * 0.6, my = by + up * 0.4, mz = bz + Math.sin(a) * l * 0.6;
+    p.capsule(bx, by, bz, mx, my, mz, br * 0.6, br * 0.4, COATS.barkDry).capsule(mx, my, mz, bx + Math.cos(a + 0.4) * l, by + up, bz + Math.sin(a + 0.4) * l, br * 0.4, 0.03, COATS.barkDry);
+  }
+};
+
+/** Palmeira: tronco curvo com aneis e folhas que saem do topo, sobem e pendem. */
+const palm: Grow = (p, d, x, y, z, scale) => {
+  const h = d.range(4.2, 6.6) * scale, r = 0.13 * scale + 0.03, at = trunk(p, d, x, y, z, h, r, d.range(0.08, 0.3), COATS.barkPalm), [tx, ty, tz] = at(1);
+  p.tuft(x, y + 0.05, z, r * 2.1, r * 1.6, r * 2.1, COATS.barkPalm, 0.1, 0.3);
+  const n = 9 + Math.floor(d.next() * 3), turn = d.next() * TAU;
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i / n) * TAU + d.range(-0.15, 0.15), l = scale * d.range(1.9, 2.5), lift = (i % 2 ? 0.85 : 0.35) * scale, cx = Math.cos(a), cz = Math.sin(a);
+    let px = tx, py = ty, pz = tz;
+    for (let k = 1; k <= 7; k++) {
+      const t = k / 7, qx = tx + cx * l * t, qy = ty + lift * Math.sin(t * 2.1) - 1.5 * scale * t * t * t, qz = tz + cz * l * t, w = scale * 0.46 * Math.sin(Math.PI * Math.min(0.95, t * 0.8 + 0.15));
+      p.capsule(px, py, pz, qx, qy, qz, 0.05, 0.035, COATS.palm);
+      // Os foliolos: abrem para os lados e caem um pouco.
+      for (const side of [-1, 1]) p.capsule(qx, qy, qz, qx - cz * side * w + cx * 0.14, qy - w * 0.4, qz + cx * side * w + cz * 0.14, 0.06, 0.04, COATS.palm);
+      px = qx; py = qy; pz = qz;
+    }
+  }
+  p.tuft(tx, ty + 0.05, tz, 0.24 * scale, 0.22 * scale, 0.24 * scale, COATS.palm, 0.08);
+  for (let i = 0; i < 4; i++) { const a = turn + i * 1.6; p.tuft(tx + Math.cos(a) * 0.2, ty - 0.16, tz + Math.sin(a) * 0.2, 0.11, 0.12, 0.11, COATS.barkBrown, 0.1, 0.1); }
+};
+
+/** Mangue: o tronco comeca no ar, em cima de raizes em arco, e da copa pendem cipos. */
+const mangrove: Grow = (p, d, x, y, z, scale) => {
+  const stand = d.range(0.9, 1.5) * scale, h = d.range(3, 4.4) * scale, r = 0.16 * scale + 0.04, turn = d.next() * TAU, foot = y + stand, bark = COATS.barkSwamp;
+  const n = 6 + Math.floor(d.next() * 4);
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i / n) * TAU + d.range(-0.25, 0.25), out = d.range(0.8, 1.6) * scale, cx = Math.cos(a), cz = Math.sin(a), k = r * d.range(0.34, 0.5);
+    p.capsule(x, foot + d.range(0, 0.35) * scale, z, x + cx * out * 0.55, foot - stand * 0.18, z + cz * out * 0.55, k * 1.4, k, bark)
+      .capsule(x + cx * out * 0.55, foot - stand * 0.18, z + cz * out * 0.55, x + cx * out * 0.92, y + stand * 0.3, z + cz * out * 0.92, k, k * 0.85, bark)
+      .capsule(x + cx * out * 0.92, y + stand * 0.3, z + cz * out * 0.92, x + cx * out, y - 0.9, z + cz * out, k * 0.85, k * 0.6, bark);
+  }
+  const at = trunk(p, d, x, foot + 0.4, z, h, r, d.range(0.05, 0.2), bark), crown: [number, number, number, number][] = [];
+  for (let i = 0; i < 6; i++) {
+    const t = 0.5 + i * 0.1, [bx, by, bz, br] = at(t), a = turn + i * GOLDEN, l = scale * d.range(1.2, 2), ex = bx + Math.cos(a) * l, ey = by + l * 0.42, ez = bz + Math.sin(a) * l, w = scale * d.range(0.9, 1.3);
+    p.capsule(bx, by, bz, ex, ey, ez, br * 0.6, br * 0.25, bark).tuft(ex, ey + 0.15, ez, w, w * 0.55, w, COATS.mangrove);
+    crown.push([ex, ey, ez, w]);
+  }
+  const [tx, ty, tz] = at(1), w = 1.25 * scale;
+  p.tuft(tx, ty + 0.35, tz, w, w * 0.55, w, COATS.mangrove);
+  crown.push([tx, ty + 0.3, tz, w]);
+  for (const [cx, cy, cz, cw] of crown) for (let k = 0; k < 3; k++) {
+    const a = d.next() * TAU, off = cw * d.range(0.35, 0.8), l = d.range(0.7, 2) * scale, vx = cx + Math.cos(a) * off, vz = cz + Math.sin(a) * off;
+    p.capsule(vx, cy, vz, vx + d.range(-0.1, 0.1), Math.max(y + 0.5, cy - l), vz + d.range(-0.1, 0.1), 0.05, 0.03, COATS.vine);
+  }
+};
+
+/** Agulhas de gelo: uma alta no meio e as outras inclinadas para fora. */
+const spire: Grow = (p, d, x, y, z, scale) => {
+  const n = 5 + Math.floor(d.next() * 4), turn = d.next() * TAU, h = d.range(3.2, 6) * scale;
+  p.capsule(x, y - 0.6, z, x + d.range(-0.3, 0.3), y + h, z + d.range(-0.3, 0.3), 0.5 * scale, 0.05, COATS.ice);
+  for (let i = 0; i < n; i++) {
+    const a = turn + (i / n) * TAU, o = d.range(0.45, 1) * scale, l = h * d.range(0.25, 0.65), lean = l * d.range(0.12, 0.35);
+    p.capsule(x + Math.cos(a) * o, y - 0.5, z + Math.sin(a) * o, x + Math.cos(a) * (o + lean), y + l, z + Math.sin(a) * (o + lean), 0.3 * scale, 0.04, COATS.ice);
+  }
+  p.tuft(x, y + 0.05, z, 1.3 * scale, 0.35 * scale, 1.3 * scale, COATS.snow, 0.2, 0.3);
+};
+
 const SPECIES = {
   maple: broad(COATS.maple, COATS.barkBrown), orange: broad(COATS.orange, COATS.barkWarm, 0.8),
   oak: broad(COATS.green, COATS.barkBrown), linden: broad(COATS.lime, COATS.barkWarm, 0.66, 1.2),
-  cherry: broad(COATS.petal, COATS.barkGrey, 0.7), slate, pine, birch
+  cherry: broad(COATS.petal, COATS.barkGrey, 0.7), slate, pine: conifer(COATS.pine), birch,
+  acacia: acacia(3, 1), umbrella: acacia(1, 1.5), deadwood, palm, mangrove, snowPine: conifer(COATS.snowPine), spire
 };
-
-/** Em cada ambiente, o peso de cada especie. */
-const MIX: Record<keyof Biome, Partial<Record<keyof typeof SPECIES, number>>> = {
-  garden: { maple: 3, orange: 3, oak: 2.2, linden: 1.4, slate: 1.6, birch: 0.8, cherry: 0.5 },
-  forest: { oak: 4, linden: 2, pine: 3, birch: 0.7, maple: 0.3 },
-  meadow: { oak: 3, linden: 2, birch: 1.2, cherry: 0.6 },
-  rocky: { pine: 4, slate: 1.5, birch: 0.8 }
-};
+export type Species = keyof typeof SPECIES;
 
 export const TREE_CELL = 4.6;
 /** Ate onde uma copa vai a partir do pe, em metros. */
 export const TREE_REACH = 6;
 
-export function treeChance(b: Biome): number {
-  return b.garden * 0.5 + b.forest * 0.72 + b.meadow * 0.16 + b.rocky * 0.3;
+export function treeChance(c: Column): number {
+  let sum = 0;
+  for (let i = 0; i < BIOME_COUNT; i++) if (c.biome[i] > 0) sum += c.biome[i] * treesOf(BIOMES[i], c);
+  return sum;
 }
 
 /** Monta a arvore plantada em `(x, y, z)`, em metros. */
-export function growTree(s: number, d: Dice, b: Biome, x: number, y: number, z: number): Plan {
-  const names = Object.keys(SPECIES) as (keyof typeof SPECIES)[];
-  const weight = (n: keyof typeof SPECIES) =>
-    b.garden * (MIX.garden[n] ?? 0) + b.forest * (MIX.forest[n] ?? 0) + b.meadow * (MIX.meadow[n] ?? 0) + b.rocky * (MIX.rocky[n] ?? 0);
+export function growTree(s: number, d: Dice, c: Column, x: number, y: number, z: number): Plan {
+  const names = Object.keys(SPECIES) as Species[];
+  // Um bioma sem arvores neste ponto, como o deserto longe da agua, nao empresta as dele aos vizinhos.
+  const share = BIOMES.map((b, i) => (c.biome[i] > 0 && treesOf(b, c) > 0 ? c.biome[i] : 0));
+  const weight = (n: Species) => share.reduce((sum, w, i) => sum + (w && w * (BIOMES[i].trees.mix[n] ?? 0)), 0);
   let roll = d.next() * names.reduce((sum, n) => sum + weight(n), 0);
   let name = names[0];
-  for (const n of names) { name = n; roll -= weight(n); if (roll <= 0) break; }
+  for (const n of names) { const w = weight(n); if (w === 0) continue; name = n; roll -= w; if (roll <= 0) break; }
   const plan = new Plan(s);
   // Uma em cada cinco e muda: mistura de idades, como em mata de verdade.
   SPECIES[name](plan, d, x, y, z, d.chance(0.2) ? d.range(0.5, 0.7) : d.range(0.85, 1.25));

@@ -6,9 +6,11 @@ import { SETTINGS } from '../../settings';
  * varios verdes lado a lado. Cada material daqui e uma familia de tons, sorteada por mancha e por
  * voxel; os blocos que o jogador escolhe na biblioteca continuam em `blocks.ts`.
  *
- * Os ids vao de 32 a 127: acima disso o chunk deixa de caber em 8 bits por voxel.
+ * Os primeiros ids vao de 32 a 116: ate 127 o chunk cabe em 8 bits por voxel. Dali em diante vem a agua
+ * corrente (`currents.ts`), e depois dela os tons de `MORE`: um chunk com um deles ocupa 16 bits por
+ * voxel na memoria, entao aqui em cima fica o que aparece em todo lugar.
  */
-const FIRST_ID = 32;
+const FIRST_ID = 32, MORE_ID = 145;
 
 type Look = [hex: number, luminance?: number];
 
@@ -47,21 +49,45 @@ const SOFT = {
   capRed: [0xc43a2a], capBrown: [0xa8744a], capStem: [0xeee3cd]
 } satisfies Record<string, Look>;
 
-export type Tone = keyof typeof SOLID | keyof typeof SOFT;
+/** Os tons dos biomas que nao existem em todo mundo. */
+const MORE_SOLID = {
+  // Deserto e savana
+  sandLight: [0xecd8a4], sandMid: [0xdfc286], sandDeep: [0xc9a565], rockTan: [0xc79d6c], rockRust: [0xa8744a],
+  grassStraw: [0xcdb553], grassDry: [0xb59a41], grassDust: [0x978039],
+  leafAcaciaDark: [0x57692a], leafAcacia: [0x778a32], leafAcaciaLight: [0x9dab45], leafDry: [0xa99b50],
+  leafPalm: [0x5b9a34], leafPalmLight: [0x8cc24a],
+  cactusDark: [0x2f6b3c], cactusMid: [0x45894c], cactusLight: [0x6bab5e],
+  barkPalm: [0xa58860], barkPalmDark: [0x7c6242], barkDry: [0xb3a083], barkDryDark: [0x8b7759],
+  // Pantano
+  soilPeat: [0x33291c], soilMud: [0x4c3f2b], soilSilt: [0x6d5b3e], grassBog: [0x40592a], grassMurk: [0x5b7431],
+  barkSwamp: [0x584638], barkSwampPale: [0x7a6551], leafVine: [0x6b8a3a],
+  // Neve
+  snowLight: [0xf5f9fd], snowMid: [0xe3edf6], snowShade: [0xc6d7e8], pineSnow: [0xeef4fa],
+  iceLight: [0xc6e8f5], iceMid: [0x97cfe8], iceDeep: [0x68abd4]
+} satisfies Record<string, Look>;
+
+const MORE_SOFT = {
+  bladeDryDark: [0x8a7230], bladeDryLow: [0xa68a3a], bladeDryMid: [0xc0a246], bladeDryLight: [0xd6ba5a], bladeDryTip: [0xe8d27c],
+  twig: [0x8d7350], twigPale: [0xb59c72]
+} satisfies Record<string, Look>;
+
+export type Tone = keyof typeof SOLID | keyof typeof SOFT | keyof typeof MORE_SOLID | keyof typeof MORE_SOFT;
 
 /** Id de bloco de cada tom. */
-export const TONE = Object.fromEntries(
-  [...Object.keys(SOLID), ...Object.keys(SOFT)].map((name, i) => [name, FIRST_ID + i])
-) as Record<Tone, number>;
+export const TONE = Object.fromEntries([
+  ...[...Object.keys(SOLID), ...Object.keys(SOFT)].map((name, i) => [name, FIRST_ID + i]),
+  ...[...Object.keys(MORE_SOLID), ...Object.keys(MORE_SOFT)].map((name, i) => [name, MORE_ID + i])
+]) as Record<Tone, number>;
 
-const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap)/;
+const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap|cactus|twig)/;
 const LEAF = /^(leaf|pine|petal)/;
-const PLANT = /^(flower|stem|fern|reed|litter|cap)/;
-const EARTH = /^(soil|path|bark|plank|sand)/;
-const WOOD = /^(bark|plank)/;
+const PLANT = /^(flower|stem|fern|reed|litter|cap[A-Z]|twig)/;
+const EARTH = /^(soil|path|bark|plank|sand|snow)/;
+const WOOD = /^(bark|plank|cactus)/;
+const FROZEN = /^(snow|ice)/;
 
 /** Em kg por metro cubico: a copa pesa pouco, e a arvore tomba pelo tronco. */
-const densityOf = (name: string) => LEAF.test(name) ? 60 : WOOD.test(name) ? 600 : FOLIAGE.test(name) ? 300 : EARTH.test(name) ? 1600 : 2500;
+const densityOf = (name: string) => LEAF.test(name) ? 60 : FROZEN.test(name) ? 900 : WOOD.test(name) ? 600 : FOLIAGE.test(name) ? 300 : EARTH.test(name) ? 1600 : 2500;
 
 /**
  * Quanto cada tom de planta cede ao vento. O pe fica preso e a ponta anda quase um voxel; entre um
@@ -70,6 +96,7 @@ const densityOf = (name: string) => LEAF.test(name) ? 60 : WOOD.test(name) ? 600
 const BEND: Partial<Record<Tone, number>> = {
   bladeLow: 0.25, bladeMid: 0.5, bladeLight: 0.8, bladeGold: 0.8, bladeTip: 1, bladeStraw: 1,
   stem: 0.25, flowerRed: 0.5, flowerBlue: 0.5, flowerYellow: 0.5, flowerWhite: 0.5, flowerPink: 0.5, flowerPurple: 0.5,
+  bladeDryLow: 0.25, bladeDryMid: 0.5, bladeDryLight: 0.8, bladeDryTip: 1,
   fernDark: 0.12, fernLight: 0.3, reed: 0.2, reedTip: 0.4
 };
 const MOVES = SETTINGS.grass === 'voxels';
@@ -78,7 +105,7 @@ export function registerWorldPalette(): void {
   const add = (looks: Record<string, Look>, solid: boolean) => {
     for (const [name, [color, luminance = 0]] of Object.entries(looks)) {
       const id = TONE[name as Tone];
-      if (id > 127) throw new Error(`paleta do mundo passou de 127 ids em ${name}`);
+      if (id > 254) throw new Error(`paleta do mundo passou dos ids que o atlas guarda em ${name}`);
       blockRegistry.register({
         id, name: `world:${name}`, color, luminance, solid, opaque: solid,
         sway: name.startsWith('blade') ? 'grass' : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
@@ -92,6 +119,8 @@ export function registerWorldPalette(): void {
   };
   add(SOLID, true);
   add(SOFT, false);
+  add(MORE_SOLID, true);
+  add(MORE_SOFT, false);
 }
 
 const TRUNKS = new Set(Object.entries(TONE).filter(([name]) => name.startsWith('bark')).map(([, id]) => id as number));

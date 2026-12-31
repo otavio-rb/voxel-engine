@@ -1,11 +1,9 @@
 import type { ChunkContext } from '@voxel/engine/chunk-worker';
 import { FALL_REACH, FLOW_RUN, FLOW_SOURCE, inFall, shapeFall, traceOutlet, type Fall } from './falls';
+import { BIOMES, BIOME_COUNT, blend, weigh, type BiomeDef, type Weights } from './biomes';
 import { CellCache, Dice, clamp, eachCell, hash2, lerp, smoothstep, value2 } from './noise';
 
 type Simplex = ChunkContext['simplex'];
-
-/** Pesos dos quatro ambientes numa coluna. Somam 1 e mudam devagar: nao ha linha de fronteira. */
-export interface Biome { garden: number; forest: number; meadow: number; rocky: number }
 
 /** Um lago. `level` e a altura da agua, em metros. */
 export interface Pond { x: number; z: number; r: number; level: number; salt: number }
@@ -53,13 +51,19 @@ export interface Column {
   rock: number;
   /** 1 dentro da area de uma construcao. */
   site: number;
-  biome: Biome;
+  biome: Weights;
 }
 
 export const SEA = 64;
 
 const PAD_CELL = 2.5;
 const POND_CELL = 34;
+/** Pocas do pantano: menores que um lago, e uma perto da outra. */
+const POOL_CELL = 10;
+/** De um bioma ao seguinte ha uns 200 m. */
+const CLIMATE_SCALE = 430;
+/** Em volta da origem e sempre jardim: e la que se nasce. */
+const HOME = BIOMES.findIndex((b) => b.id === 'garden'), HOME_NEAR = 45, HOME_FAR = 170;
 const CASTLE_CELL = 130;
 const RUIN_CELL = 46;
 /** Uma cachoeira por celula, no maximo: quatro celulas de lago de lado. */
@@ -86,6 +90,8 @@ export class WorldShape {
   private readonly ponds = new CellCache<Pond | null>((cx, cz) => this.keepPond(cx, cz));
   private readonly rawFalls = new CellCache<Fall | null>((cx, cz) => this.makeFall(cx, cz));
   private readonly falls = new CellCache<Fall | null>((cx, cz) => this.keepFall(cx, cz));
+  private readonly pools = new CellCache<Pond | null>((cx, cz) => this.makePool(cx, cz));
+  private readonly mix: Weights = new Float32Array(BIOME_COUNT);
   private home: Fall | null | undefined;
   private readonly pads = new CellCache<Pad | null>((cx, cz) => this.makePad(cx, cz), 16384);
   private readonly castles = new CellCache<Site | null>((cx, cz) => this.makeCastle(cx, cz));
@@ -98,26 +104,41 @@ export class WorldShape {
 
   // ─── Campos continuos ──────────────────────────────────────────────────────
 
-  public biome(x: number, z: number): Biome {
-    const a = this.simplex.noise(x / 92 + 31, z / 92 - 12);
-    const b = this.simplex.noise(x / 92 - 57, z / 92 + 44);
-    const near = (p: number, q: number, bias: number) => Math.exp(-4.5 * ((a - p) ** 2 + (b - q) ** 2)) * bias;
-    const garden = near(0.4, 0.3, 1.5), forest = near(-0.5, 0.35, 1), meadow = near(0.25, -0.55, 1), rocky = near(-0.6, -0.6, 0.8);
-    const sum = garden + forest + meadow + rocky;
-    return { garden: garden / sum, forest: forest / sum, meadow: meadow / sum, rocky: rocky / sum };
+  /** Temperatura e umidade decidem o bioma, entao os vizinhos combinam: a neve nunca encosta no deserto. */
+  public biome(x: number, z: number, out: Weights = new Float32Array(BIOME_COUNT)): Weights {
+    const n = this.simplex, k = smoothstep(HOME_NEAR, HOME_FAR, Math.hypot(x, z)), [heat, wet] = BIOMES[HOME].climate;
+    if (k === 0) return weigh(heat, wet, out);
+    // O ruido passa quase todo o tempo perto de zero: esticado, os extremos ganham area tambem.
+    const a = n.noise(x / CLIMATE_SCALE + 31, z / CLIMATE_SCALE - 12) * 1.45, b = n.noise(x / CLIMATE_SCALE - 57, z / CLIMATE_SCALE + 44) * 1.45;
+    return weigh(lerp(heat, a, k), lerp(wet, b, k), out);
   }
 
   /** Colinas, sem nada em cima. */
-  private hills(x: number, z: number): number {
+  private hills(x: number, z: number, w: Weights = this.biome(x, z, this.mix)): number {
     const n = this.simplex;
-    const b = this.biome(x, z);
-    const ridge = 1 - Math.abs(n.noise(x / 26 + 9, z / 26));
-    return SEA +
-      n.noise(x / 105, z / 105) * 5.5 +
-      n.noise(x / 40 + 7, z / 40) * 2.1 +
-      n.noise(x / 15, z / 15 + 3) * 0.35 +
-      ridge * ridge * 4.5 * smoothstep(0.35, 0.85, b.rocky);
+    let base = 0, broad = 0, roll = 0, ridge = 0, dunes = 0;
+    for (let i = 0; i < BIOME_COUNT; i++) {
+      if (w[i] === 0) continue;
+      const r = BIOMES[i].relief;
+      base += w[i] * (r.base ?? 0); broad += w[i] * r.broad; roll += w[i] * r.roll; ridge += w[i] * (r.ridge ?? 0); dunes += w[i] * (r.dunes ?? 0);
+    }
+    let h = SEA + base + n.noise(x / 105, z / 105) * broad + n.noise(x / 40 + 7, z / 40) * roll + n.noise(x / 15, z / 15 + 3) * 0.35;
+    if (ridge > 0.35) {
+      const crest = 1 - Math.abs(n.noise(x / 26 + 9, z / 26));
+      h += crest * crest * 4.5 * smoothstep(0.35, 0.85, ridge);
+    }
+    if (dunes > 0) h += dunes * this.dune(x, z);
+    return h;
   }
+
+  /** Dunas de 0 a 1: sobem devagar contra o vento e caem ingremes do outro lado, com a crista sinuosa. */
+  private dune(x: number, z: number): number {
+    const n = this.simplex, u = (x * 0.86 + z * 0.51) / 17 + n.noise(x / 34 + 70, z / 34) * 0.75, t = u - Math.floor(u);
+    const slope = t < 0.72 ? smoothstep(0, 0.72, t) : 1 - smoothstep(0.72, 1, t);
+    return slope * (0.45 + 0.55 * smoothstep(-0.6, 0.5, n.noise(x / 48 - 15, z / 48 + 90)));
+  }
+
+  private share(x: number, z: number, of: (def: BiomeDef) => number): number { return blend(this.biome(x, z, this.mix), of); }
 
   /** Quanto a coluna e trilha: a linha de zero de um ruido lento serpenteia sem nunca acabar. */
   private pathAt(x: number, z: number): number {
@@ -169,8 +190,7 @@ export class WorldShape {
   private makePond(cx: number, cz: number): Pond | null {
     const d = new Dice(cx, cz, this.seed + 303);
     const x = (cx + d.range(0.36, 0.64)) * POND_CELL, z = (cz + d.range(0.36, 0.64)) * POND_CELL;
-    const b = this.biome(x, z);
-    if (!d.chance(0.95 - b.rocky * 0.7 - b.meadow * 0.3)) return null;
+    if (!d.chance(this.share(x, z, (b) => b.ponds))) return null;
     const r = d.range(3.8, 7.2);
     // Lagos mandam nas ruinas (que desviam deles), castelos mandam nos lagos.
     if (this.nearCastle(x, z, r * 2)) return null;
@@ -183,12 +203,31 @@ export class WorldShape {
     return { x, z, r, level: level - 0.12, salt: this.seed + cx * 7 + cz * 11 };
   }
 
+  /** Uma poca rasa: so onde ha chao para ela entre os lagos, que mandam nela. */
+  private makePool(cx: number, cz: number): Pond | null {
+    const d = new Dice(cx, cz, this.seed + 313);
+    const x = (cx + d.range(0.4, 0.6)) * POOL_CELL, z = (cz + d.range(0.4, 0.6)) * POOL_CELL;
+    const share = this.share(x, z, (b) => b.pools ?? 0);
+    if (share < 0.3 || !d.chance(share)) return null;
+    const r = d.range(1.7, 2.5);
+    if (this.nearCastle(x, z, r * 2) || this.inFall(x, z, r * 2)) return null;
+    let clear = true;
+    eachCell(x, z, x, z, POND_CELL, 18, (px, pz) => {
+      const p = this.ponds.get(px, pz);
+      if (p && Math.hypot(p.x - x, p.z - z) < p.r * 1.95 + r * 1.5) clear = false;
+    });
+    if (!clear) return null;
+    let level = Infinity;
+    for (let i = 0; i < 8; i++) level = Math.min(level, this.hills(x + Math.cos(i * 0.785) * r * 1.2, z + Math.sin(i * 0.785) * r * 1.2));
+    return { x, z, r, level: level - 0.1, salt: this.seed + cx * 19 + cz * 23 };
+  }
+
   public pondsNear(x0: number, z0: number, x1: number, z1: number, reach: number): Pond[] {
     const found: Pond[] = [];
-    eachCell(x0, z0, x1, z1, POND_CELL, reach, (cx, cz) => {
-      const p = this.ponds.get(cx, cz);
-      if (p && p.x > x0 - reach && p.x < x1 + reach && p.z > z0 - reach && p.z < z1 + reach) found.push(p);
-    });
+    const add = (p: Pond | null) => { if (p && p.x > x0 - reach && p.x < x1 + reach && p.z > z0 - reach && p.z < z1 + reach) found.push(p); };
+    eachCell(x0, z0, x1, z1, POND_CELL, reach, (cx, cz) => add(this.ponds.get(cx, cz)));
+    // O alcance dos lagos e folgado demais para uma poca.
+    eachCell(x0, z0, x1, z1, POOL_CELL, Math.min(reach, 7), (cx, cz) => add(this.pools.get(cx, cz)));
     return found;
   }
 
@@ -202,7 +241,7 @@ export class WorldShape {
 
   /** Quanto um lago serve para a primeira vista do mundo. */
   public pondAppeal(p: Pond): number {
-    return this.biome(p.x, p.z).garden + p.r / 25 - Math.hypot(p.x, p.z) / 400;
+    return this.biome(p.x, p.z, this.mix)[HOME] + p.r / 25 - Math.hypot(p.x, p.z) / 400;
   }
 
   /** A cachoeira do lago onde se nasce: existe sempre que algum lago de perto tenha encosta para ela. */
@@ -299,6 +338,8 @@ export class WorldShape {
     for (let i = 0; i <= n; i += 2) {
       const { x, z } = pts[i];
       if (this.inFall(x, z, 2.5)) return [];
+      // A agua do riacho e a de uma poca tem alturas diferentes: onde se cruzassem, uma vazaria na outra.
+      if (this.pondsNear(x, z, x, z, 6).some(p => p !== a && p !== b && this.shoreOf(p, x, z) < 2)) return [];
       if (this.sitesNear(x, z, x, z, 4).some(s => Math.hypot(s.x - x, s.z - z) < s.r + 4)) return [];
       for (const c of this.cavesNear(x, z, x, z)) {
         if (!c.entrance) continue;
@@ -419,8 +460,7 @@ export class WorldShape {
   private makePad(cx: number, cz: number): Pad | null {
     const d = new Dice(cx, cz, this.seed + 606);
     const x = (cx + d.next()) * PAD_CELL, z = (cz + d.next()) * PAD_CELL;
-    const b = this.biome(x, z);
-    if (!d.chance(b.garden * 0.95 + b.forest * 0.5 + b.meadow * 0.12 + b.rocky * 0.55)) return null;
+    if (!d.chance(this.share(x, z, (b) => b.pads))) return null;
     const lift = d.range(0, 0.5), r = d.range(0.9, 2.1), salt = Math.floor(d.next() * 1e6);
     let top = this.hills(x, z) + lift;
     for (const p of this.pondsNear(x, z, x, z, 17)) {
@@ -448,7 +488,7 @@ export class WorldShape {
 
   public column(x: number, z: number, near: Nearby = this.nearby(x, z, x, z)): Column {
     const biome = this.biome(x, z);
-    const smooth = this.hills(x, z);
+    const smooth = this.hills(x, z, biome);
     let ground = smooth + (value2(x / 0.55, z / 0.55, this.seed + 1) - 0.5) * 0.09;
     let site = 0;
     for (const s of near.sites) {
@@ -458,7 +498,7 @@ export class WorldShape {
       site = Math.max(site, t);
     }
 
-    let rock = smoothstep(0.55, 0.8, biome.rocky + (value2(x / 1.7, z / 1.7, this.seed + 2) - 0.5) * 0.5);
+    let rock = smoothstep(0.55, 0.8, blend(biome, (b) => b.rock ?? 0) + (value2(x / 1.7, z / 1.7, this.seed + 2) - 0.5) * 0.5);
     for (const h of near.hills) {
       const d = Math.hypot(x - h.x, z - h.z) / h.r + (value2(x / 1.1, z / 1.1, this.seed + 3) - 0.5) * 0.4;
       if (d >= 1.1) continue;
@@ -466,7 +506,7 @@ export class WorldShape {
       rock = Math.max(rock, 1 - smoothstep(0.8, 1.08, d));
     }
 
-    const path = this.pathAt(x, z) * (1 - rock);
+    const path = this.pathAt(x, z) * (1 - rock) * blend(biome, (b) => b.trail ?? 1);
     let shore = 9, pond: Pond | null = null;
     for (const p of near.ponds) {
       const e = this.shoreOf(p, x, z);

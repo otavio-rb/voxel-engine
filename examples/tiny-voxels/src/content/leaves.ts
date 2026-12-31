@@ -26,7 +26,7 @@ export function leafRules(m: number): BlockParticleRule[] {
   return [
     rule(tones('leafRed', 'leafScarlet', 'leafOrange', 'leafAmber', 'leafHoney', 'leafGold'), 0.9, whole, 0.75),
     rule(tones('petalDeep', 'petalMid', 'petalLight'), 1, half, 0.5),
-    rule(tones('leafDark', 'leafGreen', 'leafLight', 'leafLime', 'leafSlate', 'leafTeal', 'leafMist'), 0.35, whole, 0.8),
+    rule(tones('leafDark', 'leafGreen', 'leafLight', 'leafLime', 'leafSlate', 'leafTeal', 'leafMist', 'leafAcacia', 'leafAcaciaLight'), 0.35, whole, 0.8),
     rule(tones('pineDark', 'pineMid', 'pineLight'), 0.15, half, 1.1)
   ];
 }

@@ -9,6 +9,7 @@ import { bird, butterfly, duck, fish, hopGait, quadruped, rabbit } from './model
 /** Onde bicho de terra nasce: gramado e terra, nunca copa, telhado ou pedra de caverna. */
 const MEADOW = new Set<number>([
   TONE.grassLight, TONE.grassMid, TONE.grassDeep, TONE.grassForest, TONE.grassOlive, TONE.soilDark, TONE.soilMid, TONE.soilWarm,
+  TONE.grassStraw, TONE.grassDry, TONE.grassDust, TONE.grassMurk, TONE.grassBog,
   TinyBlockType.LushGrass, TinyBlockType.RichSoil
 ]);
 

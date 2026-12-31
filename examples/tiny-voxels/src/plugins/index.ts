@@ -9,6 +9,7 @@ import { NaturePlugin, songOfBird, songPerch } from './nature';
 import { AmbiencePlugin } from './ambience';
 import { ExplosionPlugin } from './explosion';
 import { physicsPlugin } from '../../../shared/plugins/physics';
+import { biomesPlugin } from './biomes';
 import { TinyBlockType } from '../content/blocks';
 import { isTrunk } from '../content/world/palette';
 
@@ -22,6 +23,7 @@ export const tinyPlugins = [
   new FluidPlugin(),
   new ExplosionPlugin(),
   physicsPlugin({ material: TinyBlockType.RedBrick, size: 0.5, isTrunk }),
+  biomesPlugin,
   new NaturePlugin(),
   new DevicePlugin(),
   new AmbiencePlugin({ perch: songPerch, songOf: songOfBird })

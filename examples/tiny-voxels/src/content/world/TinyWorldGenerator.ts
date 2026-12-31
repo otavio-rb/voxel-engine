@@ -2,6 +2,7 @@ import type { ChunkContext, WorldGenerator } from '@voxel/engine/chunk-worker';
 import { TinyBlockType } from '../blocks';
 import { SETTINGS } from '../../settings';
 import { TONE as T } from './palette';
+import { BIOME_COUNT, MOSS, SHORE_BED, SOIL, STONE, biomeOf, bladesOf, blend, groundOf, lushOf, toneAt, type BiomeDef, type Blades, type Ground } from './biomes';
 import { CellCache, Dice, eachCell, hash2, hash3, smoothstep, value2 } from './noise';
 import { WorldShape, type Column, type Pond } from './shape';
 import { Plan, type Canvas } from './plan';
@@ -26,6 +27,8 @@ interface Tile {
   water: Int32Array;
   /** As colunas em numeros corridos, `FIELDS` por coluna: ver `readColumn`. */
   columns: Float64Array;
+  /** O peso de cada bioma, `BIOME_COUNT` por coluna. */
+  biomes: Float32Array;
   seal: Float32Array;
   plans: Plan[];
   sprouts: Sprout[];
@@ -37,8 +40,8 @@ interface Tile {
   stubs: Map<number, Uint8Array>;
 }
 
-const FIELDS = 13;
-const shared: Column = { ground: 0, water: 0, drop: 0, flow: 0, wet: 0, shore: 0, path: 0, rock: 0, site: 0, biome: { garden: 0, forest: 0, meadow: 0, rocky: 0 } };
+const FIELDS = 9;
+const shared: Column = { ground: 0, water: 0, drop: 0, flow: 0, wet: 0, shore: 0, path: 0, rock: 0, site: 0, biome: new Float32Array(BIOME_COUNT) };
 
 /**
  * Uma coluna guardada. Devolve sempre o MESMO objeto: vale ate a proxima leitura.
@@ -46,10 +49,10 @@ const shared: Column = { ground: 0, water: 0, drop: 0, flow: 0, wet: 0, shore: 0
  * Mil objetos por azulejo, 48 azulejos em 11 workers, passavam de 100 MB so de cabecalhos.
  */
 function readColumn(tile: Tile, i: number): Column {
-  const v = tile.columns, k = i * FIELDS, b = shared.biome;
+  const v = tile.columns, k = i * FIELDS, w = i * BIOME_COUNT;
   shared.ground = v[k]; shared.water = v[k + 1]; shared.shore = v[k + 2]; shared.path = v[k + 3]; shared.rock = v[k + 4]; shared.site = v[k + 5];
-  b.garden = v[k + 6]; b.forest = v[k + 7]; b.meadow = v[k + 8]; b.rocky = v[k + 9];
-  shared.drop = v[k + 10]; shared.flow = v[k + 11]; shared.wet = v[k + 12];
+  shared.drop = v[k + 6]; shared.flow = v[k + 7]; shared.wet = v[k + 8];
+  for (let j = 0; j < BIOME_COUNT; j++) shared.biome[j] = tile.biomes[w + j];
   return shared;
 }
 
@@ -153,7 +156,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     const shape = this.shape!, s = this.s, n = size + 2;
     const mx0 = x0 / s, mz0 = z0 / s, mx1 = (x0 + size) / s, mz1 = (z0 + size) / s;
     const near = shape.nearby(mx0 - 0.1, mz0 - 0.1, mx1 + 0.1, mz1 + 0.1);
-    const top = new Int32Array(n * n), water = new Int32Array(n * n), seal = new Float32Array(size * size), columns = new Float64Array(size * size * FIELDS);
+    const top = new Int32Array(n * n), water = new Int32Array(n * n), seal = new Float32Array(size * size), columns = new Float64Array(size * size * FIELDS), biomes = new Float32Array(size * size * BIOME_COUNT);
     let low = Infinity, high = -Infinity;
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
       const px = (x0 + x - 0.5) / s, pz = (z0 + z - 0.5) / s, c = shape.column(px, pz, near);
@@ -162,9 +165,10 @@ export class TinyWorldGenerator implements WorldGenerator {
       low = Math.min(low, top[z * n + x]);
       high = Math.max(high, top[z * n + x], water[z * n + x]);
       if (x > 0 && z > 0 && x <= size && z <= size) {
-        const b = c.biome;
-        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, b.garden, b.forest, b.meadow, b.rocky, c.drop, c.flow, c.wet], ((z - 1) * size + x - 1) * FIELDS);
-        seal[(z - 1) * size + x - 1] = sealOf(near, c.shore, px, pz);
+        const i = (z - 1) * size + x - 1;
+        columns.set([c.ground, c.water, c.shore, c.path, c.rock, c.site, c.drop, c.flow, c.wet], i * FIELDS);
+        biomes.set(c.biome, i * BIOME_COUNT);
+        seal[i] = sealOf(near, c.shore, px, pz);
       }
     }
     // Capim e plantas pequenas.
@@ -194,7 +198,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       const sprout = this.sproutIn(cx, cz);
       if (sprout) sprouts.push(sprout);
     });
-    return { top, water, columns, seal, plans, sprouts, buildings, caves: gatherCaves(shape, s, mx0, mz0, mx1, mz1), low, high, stubs: new Map() };
+    return { top, water, columns, biomes, seal, plans, sprouts, buildings, caves: gatherCaves(shape, s, mx0, mz0, mx1, mz1), low, high, stubs: new Map() };
   }
 
   private sproutIn(cx: number, cz: number): Sprout | null {
@@ -203,7 +207,7 @@ export class TinyWorldGenerator implements WorldGenerator {
     const x = Math.floor((cx + d.next()) * SPROUT_CELL * s), z = Math.floor((cz + d.next()) * SPROUT_CELL * s);
     const px = (x + 0.5) / s, pz = (z + 0.5) / s, c = shape.column(px, pz);
     if (shape.mouthDistance(px, pz, 3) < 2) return null;
-    const grown = growSprout(s, d, c, value2(px / 2.8, pz / 2.8, shape.seed + 910), value2(px / 6, pz / 6, shape.seed + 911));
+    const grown = growSprout(s, d, c, px, pz, shape.seed, value2(px / 2.8, pz / 2.8, shape.seed + 910), value2(px / 6, pz / 6, shape.seed + 911));
     return grown && { x, z, y: Math.floor((grown.floats ? c.water : c.ground) * s) + 1, specks: grown.specks };
   }
 
@@ -216,12 +220,16 @@ export class TinyWorldGenerator implements WorldGenerator {
       // Quanto da lateral desta coluna aparece: so ela merece varios tons. Ver `Coat.core`.
       const seen = h - Math.min(top[k - 1], top[k + 1], top[k - n], top[k + n]) + 2;
       const from = Math.min(size - 1, Math.max(h, w) - y0);
+      if (from < 0) continue;
+      const def = biomeOf(col.biome, (x + x0 + 0.5) / s, (z + z0 + 0.5) / s, salt), ground = groundOf(def, col), core = ground.core ?? T.soilMid;
+      // Gelo so em agua parada: a que corre continua correndo por baixo dele.
+      const lid = def.frozen && !col.flow ? w - Math.max(1, Math.round(0.14 * s)) : w;
       for (let y = from; y >= 0; y--) {
         const wy = y + y0, i = (y * size + z) * size + x;
-        if (wy > h) { blocks[i] = col.flow ? current(col, s, wy, w) : WATER; continue; }
+        if (wy > h) { blocks[i] = col.flow ? current(col, s, wy, w) : wy > lid ? iceTone(x + x0, wy, z + z0, salt) : WATER; continue; }
         const d = h - wy;
-        blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, salt)
-          : (wy >> 3) >= ((h - soilDepth) >> 3) && col.rock < 0.5 ? T.soilMid : T.stoneMid;
+        blocks[i] = d <= seen ? surface(x + x0, wy, z + z0, d, s, col, def, ground, salt)
+          : (wy >> 3) >= ((h - soilDepth) >> 3) && col.rock < 0.5 ? core : T.stoneMid;
       }
     }
   }
@@ -240,11 +248,12 @@ export class TinyWorldGenerator implements WorldGenerator {
       // So brota de chao de terra: nem sobre pedra, nem na boca de uma caverna.
       if (base > 0 && !isGround(blocks[((base - 1) * size + z) * size + x])) continue;
       if (blade < 0) { if (base >= 0 && base < size) put(blocks, (base * size + z) * size + x, -blade); continue; }
-      const gold = hash2(wx >> 4, wz >> 4, salt + 21) < col.biome.garden * (TUFTS ? 0.16 : 0.45);
+      const def = biomeOf(col.biome, (wx + 0.5) / s, (wz + 0.5) / s, salt), tones = bladesOf(def);
+      const gold = hash2(wx >> 4, wz >> 4, salt + 21) < blend(col.biome, (b) => b.grass.gold ?? 0) * (TUFTS ? 1 : 2.8);
       if (!TUFTS) {
         for (let y = Math.max(0, base); y < Math.min(size, base + blade); y++) {
           const t = (y - base) / blade;
-          put(blocks, (y * size + z) * size + x, t < 0.35 ? T.bladeDark : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight);
+          put(blocks, (y * size + z) * size + x, t < 0.35 ? tones[0] : t < 0.75 ? tones[2] : gold ? T.bladeGold : tones[3]);
         }
         continue;
       }
@@ -255,7 +264,7 @@ export class TinyWorldGenerator implements WorldGenerator {
       // A haste acaba no primeiro voxel ocupado: ela nao atravessa um arbusto.
       let alive = base > 0 ? TRUNK : from ? from[z * size + x] : 0;
       for (let y = Math.max(0, base); y < Math.min(size, base + blade) && alive; y++) {
-        const up = y - base, id = bladeTone(up, blade, gold), i = (y * size + z) * size + x, j = (y * size + tz) * size + tx;
+        const up = y - base, id = bladeTone(up, blade, gold, tones), i = (y * size + z) * size + x, j = (y * size + tz) * size + tx;
         if (up <= knee) {
           if (blocks[i] !== -1) { alive = 0; break; }
           blocks[i] = id;
@@ -288,43 +297,51 @@ function put(blocks: Int16Array, i: number, id: number): void {
 }
 
 const GROUND = new Set([T.grassLight, T.grassMid, T.grassDeep, T.grassForest, T.grassOlive, T.soilDark, T.soilMid, T.soilWarm, T.soilLight, T.sand,
-  T.leafRed, T.leafOrange, T.leafAmber]);
+  T.leafRed, T.leafOrange, T.leafAmber, T.grassStraw, T.grassDry, T.grassDust, T.grassBog, T.grassMurk, T.soilMud, T.soilPeat, T.soilSilt, T.sandLight, T.sandMid, T.sandDeep]);
 const isGround = (id: number) => GROUND.has(id);
 
 /** Altura do capim na coluna, em voxels; negativo e uma folha caida (o id trocado de sinal). */
 export function bladeAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
   if (c.path > 0.35 || c.water > -Infinity) return 0;
-  const b = c.biome, v = hash2(wx, wz, salt + 20);
-  if (v > 1 - 0.018 * b.garden - 0.008 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
+  const b = c.biome, v = hash2(wx, wz, salt + 20), fallen = litterAt(wx, wz, v, s, c, 1, salt);
+  if (fallen) return -fallen;
   const x = (wx + 0.5) / s, z = (wz + 0.5) / s;
   // Manchas de alguns metros, com clareiras entre elas; a borda do caminho rareia sozinha.
   const field = value2(x / 3.4, z / 3.4, salt + 23) * 0.7 + value2(x / 1.1, z / 1.1, salt + 26) * 0.3;
-  const lush = (b.garden * 0.85 + b.forest * 0.7 + b.meadow + b.rocky * 0.35) * smoothstep(0.12, 0.5, field) * (1 - c.path / 0.35);
+  const lush = blend(b, (def) => lushOf(def, c)) * smoothstep(0.12, 0.5, field) * (1 - c.path / 0.35);
   if (lush < 0.03) return 0;
   const tall = tuftAt(x, z, lush, salt);
   // Por metro quadrado, nao por voxel: com voxel de 8 cm ha um quarto das colunas.
   const thin = (s / 25) ** 2;
   // Em alguns lugares o capim passa do joelho.
   const high = 1 + 0.9 * smoothstep(0.62, 0.8, value2(x / 5.5, z / 5.5, salt + 32));
-  if (tall > 0) return v < Math.min(0.8, 0.42 / Math.sqrt(thin)) ? Math.max(1, Math.round(tall * high * (0.5 + 0.9 * hash2(wx, wz, salt + 25)) * s)) : 0;
+  if (tall > 0) return v < Math.min(0.8, 0.42 / Math.sqrt(thin)) ? Math.max(1, Math.min(s, Math.round(tall * high * blend(b, (def) => def.grass.tall ?? 1) * (0.5 + 0.9 * hash2(wx, wz, salt + 25)) * s))) : 0;
   return v < Math.min(0.3, (0.06 * lush) / thin) ? Math.max(1, Math.round(0.05 * (0.5 + hash2(wx, wz, salt + 25) * 1.6) * s)) : 0;
 }
 
 /** Tom do voxel a `up` do pe de uma haste de `h`: escuro embaixo, claro na ponta. E o tom que diz quanto ele verga. */
-function bladeTone(up: number, h: number, gold: boolean): number {
-  if (up === 0) return h === 1 ? T.bladeLow : T.bladeDark;
+function bladeTone(up: number, h: number, gold: boolean, [foot, low, mid, light, tip]: Blades): number {
+  if (up === 0) return h === 1 ? low : foot;
   const t = up / (h - 1);
-  if (h >= 4 && up === h - 1) return gold ? T.bladeStraw : T.bladeTip;
-  return t < 0.4 ? T.bladeLow : t < 0.75 ? T.bladeMid : gold ? T.bladeGold : T.bladeLight;
+  if (h >= 4 && up === h - 1) return gold ? T.bladeStraw : tip;
+  return t < 0.4 ? low : t < 0.75 ? mid : gold ? T.bladeGold : light;
+}
+
+/** A folha caida na coluna, ou 0. `v` e o sorteio dela. */
+function litterAt(wx: number, wz: number, v: number, s: number, c: Column, more: number, salt: number): number {
+  const chance = blend(c.biome, (b) => b.litter?.chance ?? 0) * more;
+  if (v <= 1 - chance) return 0;
+  const tones = biomeOf(c.biome, (wx + 0.5) / s, (wz + 0.5) / s, salt).litter?.tones;
+  return tones ? tones[Math.floor(hash2(wx, wz, salt + 22) * tones.length)] : 0;
 }
 
 /** O mesmo para a grama simples, em que cada coluna de voxels e uma haste. */
 function cubeGrassAt(wx: number, wz: number, s: number, c: Column, salt: number): number {
   if (c.path > 0.35 || c.water > -Infinity) return 0;
-  const x = wx / s, z = wz / s, b = c.biome, v = hash2(wx, wz, salt + 20);
-  if (v > 1 - 0.05 * b.garden - 0.012 * b.forest) return -[T.litterRed, T.litterOrange, T.litterGold][Math.floor(hash2(wx, wz, salt + 22) * 3)];
+  const x = wx / s, z = wz / s, v = hash2(wx, wz, salt + 20), fallen = litterAt(wx, wz, v, s, c, 2.5, salt);
+  if (fallen) return -fallen;
   const field = value2(x / 3.2, z / 3.2, salt + 23), tuft = value2(x / 0.2, z / 0.2, salt + 24);
-  const lush = (b.garden * 0.8 + b.forest * 0.55 + b.meadow + b.rocky * 0.3) * (0.25 + 1.2 * field) * (1 - c.path);
+  const lush = blend(c.biome, (def) => lushOf(def, c)) * (0.25 + 1.2 * field) * (1 - c.path);
   if (v > 0.42 * lush * (tuft > 0.45 ? 1 : 0.12)) return 0;
   const tall = 0.05 + 0.75 * Math.max(0, field - 0.2) * tuft * (0.15 + hash2(wx, wz, salt + 25) ** 2);
   return Math.max(1, Math.round(tall * s * 1.25));
@@ -346,51 +363,57 @@ function tuftAt(x: number, z: number, lush: number, salt: number): number {
   return best;
 }
 
+const iceTone = (wx: number, wy: number, wz: number, salt: number) => {
+  const v = hash3(wx >> 2, wy, wz >> 2, salt) * 0.7 + hash3(wx, wy, wz, salt) * 0.3;
+  return v < 0.3 ? T.iceMid : v < 0.8 ? T.iceLight : T.snowMid;
+};
+
 /** Tom do chao a `d` voxels do topo da coluna. */
-function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Column, salt: number): number {
+function surface(wx: number, wy: number, wz: number, d: number, s: number, c: Column, def: BiomeDef, ground: Ground, salt: number): number {
   const speck = hash3(wx, wy, wz, salt), depth = d / s, x = wx / s, z = wz / s;
   const chunk = hash3(Math.floor(wx / 4), Math.floor(wy / 3), Math.floor(wz / 4), salt), mix = chunk * 0.6 + speck * 0.4;
-  const stone = () => mix < 0.2 ? T.stoneDark : mix < 0.45 ? T.stoneMid : mix < 0.72 ? T.stoneGrey : T.stonePale;
+  const stone = () => toneAt(ground.stone ?? STONE, mix);
 
   if (c.rock > 0.5) {
     if (c.wet > 0.05) {
       const tone = wetTone(x, wy / s, z, mix, c.wet, salt);
       if (tone !== null) return tone;
     }
-    if (depth < 0.1 && value2(x / 1.1, z / 1.1, salt + 30) > 0.52) return speck < 0.5 ? T.stoneMoss : T.grassDeep;
+    if (depth < 0.1 && value2(x / 1.1, z / 1.1, salt + 30) > 0.52) return toneAt(ground.crust ?? MOSS, speck);
     return stone();
   }
   if (c.shore < 1.03) {
     const bed = value2(x / 0.7, z / 0.7, salt + 31);
-    return bed > 0.62 ? stone() : c.shore < 0.8 ? (mix < 0.5 ? T.soilDark : mix < 0.8 ? T.stoneMoss : T.soilMid) : mix < 0.35 ? T.soilLight : T.sand;
+    if (ground.bed) return bed > 0.8 ? stone() : toneAt(ground.bed, c.shore < 0.8 ? mix * 0.7 : mix);
+    return bed > 0.62 ? stone() : c.shore < 0.8 ? (mix < 0.5 ? T.soilDark : mix < 0.8 ? T.stoneMoss : T.soilMid) : toneAt(SHORE_BED, mix);
   }
   if (c.path > 0.45 + (speck - 0.5) * 0.5 && depth < 0.12) {
     return chunk > 0.86 ? T.stoneGrey : mix < 0.35 ? T.pathDark : mix < 0.8 ? T.pathLight : T.soilLight;
   }
   // A grama escorre pela borda do degrau em fiapos de comprimento diferente.
-  const turf = 0.09 + 0.17 * hash2(wx, wz, salt + 32) * value2(x / 0.25, z / 0.25, salt + 33) * 2;
+  const turf = (0.09 + 0.17 * hash2(wx, wz, salt + 32) * value2(x / 0.25, z / 0.25, salt + 33) * 2) * (ground.depth ?? 1);
   if (depth < turf) {
-    const b = c.biome, tone = value2(x / 1.4, z / 1.4, salt + 34) * 0.55 + speck * 0.45;
-    if (d === 0 && hash2(wx, wz, salt + 35) < 0.05 * b.garden) return [T.leafRed, T.leafOrange, T.leafAmber][Math.floor(speck * 3)];
-    if (b.forest > 0.5) return tone < 0.35 ? T.grassForest : tone < 0.68 ? T.grassDeep : tone < 0.9 ? T.grassMid : T.grassOlive;
-    return tone < 0.25 ? T.grassDeep : tone < 0.58 ? T.grassMid : tone < 0.92 ? T.grassLight : T.grassOlive;
+    const tone = value2(x / 1.4, z / 1.4, salt + 34) * 0.55 + speck * 0.45;
+    if (d === 0 && def.fallen && hash2(wx, wz, salt + 35) < 0.05) return def.fallen[Math.floor(speck * def.fallen.length)];
+    return toneAt(ground.top, tone);
   }
   // Barranco: camadas de terra e, embaixo, pedra clara.
   const wave = value2(x / 1.8, z / 1.8, salt + 36) * 0.25;
   if (depth > 0.46 + wave) return stone();
   const band = hash2(Math.floor((wy / s + wave * 0.4) / 0.11), 0, salt + 37) * 0.6 + chunk * 0.25 + speck * 0.15;
-  return band < 0.24 ? T.soilDark : band < 0.48 ? T.soilMid : band < 0.72 ? T.soilWarm : T.soilLight;
+  return toneAt(ground.under ?? SOIL, band);
 }
 
 export function treeIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {
   const d = new Dice(cx, cz, shape.seed + 707);
   const x = (cx + d.range(0.2, 0.8)) * TREE_CELL, z = (cz + d.range(0.2, 0.8)) * TREE_CELL, roll = d.next();
   const c = shape.column(x, z);
-  if (roll > treeChance(c.biome) || c.path > 0.15 || c.shore < 1.12 || c.rock > 0.6) return null;
+  if (roll > treeChance(c) || c.path > 0.15 || c.rock > 0.6 || c.flow > 0) return null;
+  if (c.shore < (biomeOf(c.biome, x, z, shape.seed).trees.shore ?? 1.12)) return null;
   if (shape.sitesNear(x, z, x, z, 2.5).some(q => Math.hypot(q.x - x, q.z - z) < q.r + 1.5)) return null;
   if (shape.mouthDistance(x, z, 5) < 3.5 || underBridge(shape.pondsNear(x, z, x, z, 13), x, z, 2)) return null;
   if (shape.fallsNear(x, z, x, z).some(f => inFallView(f, x, z))) return null;
-  return growTree(s, d, c.biome, x, c.ground, z);
+  return growTree(s, d, c, x, c.ground, z);
 }
 
 export function propIn(shape: WorldShape, s: number, cx: number, cz: number): Plan | null {

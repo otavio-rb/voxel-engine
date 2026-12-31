@@ -145,6 +145,6 @@ for (const s of [25, 12]) test(`${s} voxels por metro: todo voxel de capim esta 
 });
 
 test('os ids dos tons nao invadem os da agua corrente', async (t) => {
-  const [{ TONE }, { RUN }, { isWater }] = await loadEngine(t, `${D}palette.ts`, '/examples/tiny-voxels/src/content/currents.ts', '/examples/tiny-voxels/src/content/currents.ts');
-  for (const [name, id] of Object.entries(TONE)) assert.ok(id < RUN && !isWater(id), `${name} usa o id ${id}, da agua`);
+  const [{ TONE }, { isWater }] = await loadEngine(t, `${D}palette.ts`, '/examples/tiny-voxels/src/content/currents.ts');
+  for (const [name, id] of Object.entries(TONE)) assert.ok(id < 255 && !isWater(id), `${name} usa o id ${id}, da agua`);
 });

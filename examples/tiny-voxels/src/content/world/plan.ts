@@ -1,4 +1,5 @@
 import { TONE } from './palette';
+import { TinyBlockType } from '../blocks';
 import { hash3 } from './noise';
 
 /** Janela de voxels de um chunk, escrita direto no array. */
@@ -14,7 +15,7 @@ export interface Canvas {
  *
  * O miolo e uniforme de proposito: ninguem o ve, e brick de um bloco so nao ocupa o atlas.
  */
-export interface Coat { tones: readonly number[]; core: number }
+export interface Coat { tones: readonly number[]; core: number; /** Toma o lugar da agua parada, como a raiz de um mangue. */ wades?: boolean }
 
 interface Capsule { kind: 0; x0: number; y0: number; z0: number; x1: number; y1: number; z1: number; r0: number; r1: number; coat: Coat }
 interface Tuft { kind: 1; x: number; y: number; z: number; rx: number; ry: number; rz: number; coat: Coat; clump: number; loose: number }
@@ -88,11 +89,11 @@ function drawCapsule(c: Canvas, p: Capsule): void {
   const [az, bz] = span(Math.min(p.z0, p.z1) - r, Math.max(p.z0, p.z1) + r, c.z0, size);
   if (ax > bx || ay > by || az > bz) return;
   const dx = p.x1 - p.x0, dy = p.y1 - p.y0, dz = p.z1 - p.z0, inv = 1 / (dx * dx + dy * dy + dz * dz + 1e-6);
-  const { tones, core } = p.coat, n = tones.length;
+  const { tones, core, wades } = p.coat, n = tones.length;
   for (let y = ay; y <= by; y++) for (let z = az; z <= bz; z++) {
     let i = (y * size + z) * size + ax;
     for (let x = ax; x <= bx; x++, i++) {
-      if (c.blocks[i] >= 0) continue;
+      if (c.blocks[i] >= 0 && !(wades && c.blocks[i] === TinyBlockType.ClearWater)) continue;
       const wx = x + c.x0, wy = y + c.y0, wz = z + c.z0;
       const qx = wx + 0.5 - p.x0, qy = wy + 0.5 - p.y0, qz = wz + 0.5 - p.z0;
       let t = (qx * dx + qy * dy + qz * dz) * inv;
@@ -161,6 +162,21 @@ export const COATS = {
   petal: coat(T.petalMid, T.petalDeep, T.petalMid, T.petalMid, T.petalLight, T.petalLight),
   stone: coat(T.stoneGrey, T.stoneDark, T.stoneMid, T.stoneGrey, T.stonePale, T.stoneMoss),
   boulder: coat(T.stoneGrey, T.stoneMid, T.stoneGrey, T.stoneGrey, T.stonePale),
+  acacia: coat(T.leafAcacia, T.leafAcaciaDark, T.leafAcaciaDark, T.leafAcacia, T.leafAcacia, T.leafAcaciaLight),
+  dryBush: coat(T.leafDry, T.leafAcaciaDark, T.leafDry, T.leafDry, T.leafAcaciaLight),
+  palm: coat(T.leafPalm, T.leafDark, T.leafPalm, T.leafPalm, T.leafPalmLight),
+  mangrove: coat(T.leafDark, T.pineDark, T.leafDark, T.leafDark, T.leafGreen, T.leafVine),
+  vine: coat(T.leafVine, T.leafDark, T.leafVine, T.leafVine, T.leafGreen),
+  snowPine: coat(T.pineMid, T.pineDark, T.pineMid, T.pineSnow, T.pineSnow),
+  barkPalm: coat(T.barkPalm, T.barkPalmDark, T.barkPalm, T.barkPalm),
+  barkDry: coat(T.barkDry, T.barkDryDark, T.barkDry, T.barkDry),
+  barkSwamp: { ...coat(T.barkSwamp, T.barkDark, T.barkSwamp, T.barkSwamp, T.barkSwampPale), wades: true },
+  cactus: coat(T.cactusMid, T.cactusDark, T.cactusMid, T.cactusMid, T.cactusLight),
+  sandstone: coat(T.rockTan, T.rockRust, T.rockRust, T.rockTan, T.rockTan, T.sandDeep),
+  termites: coat(T.rockRust, T.soilWarm, T.rockRust, T.rockRust, T.rockTan),
+  snow: coat(T.snowMid, T.snowShade, T.snowMid, T.snowLight, T.snowLight),
+  snowRock: coat(T.stoneGrey, T.stoneDark, T.stoneMid, T.stoneGrey, T.snowMid, T.snowLight),
+  ice: coat(T.iceMid, T.iceDeep, T.iceMid, T.iceMid, T.iceLight),
   lamp: coat(T.lamp, T.lamp),
   glowMoss: coat(T.mossBright, T.mossDeep, T.mossBright, T.mossGlow, T.mossGlow),
   crystal: coat(T.crystalBlue, T.crystalDeep, T.crystalBlue, T.crystalGlow, T.crystalPale),
