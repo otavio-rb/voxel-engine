@@ -146,7 +146,7 @@ engine/
   chunk-worker.ts   entrada do chunk worker e do worker de fluido: @voxel/engine/chunk-worker
   blocks/ chunk/ world/ dimension/     blocos, volumes, geração, streaming e dimensões
   render/ effects/ camera/             malha, raymarch, efeitos e câmera orbital
-  physics/ player/ entities/           colisão, fluidos, jogador e entidades
+  physics/ player/ entities/           colisão, corpos rígidos, fluidos, jogador e entidades
   runtime/ core/ utils/                workers, comandos, eventos e laço fixo
 examples/           aplicações que usam a engine pela API
 docs/               documentação, em português e inglês

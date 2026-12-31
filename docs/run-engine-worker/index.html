@@ -251,6 +251,10 @@
           <div><p data-lang="pt">Máximo de quadros por segundo: a taxa da tela dividida por um inteiro que não passe dele. Muda durante o uso por <code>ctx.maxFps</code>.</p><p data-lang="en" lang="en" hidden>Maximum frames per second: the screen rate divided by an integer that does not exceed it. Change it while running through <code>ctx.maxFps</code>.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>null</code></p></div>
         </div>
         <div class="entry">
+          <h3><code>physics</code><span class="type">PhysicsFactory</span></h3>
+          <div><p data-lang="pt">Corpos rígidos feitos de voxels: <code>physics: voxelPhysics({ gravity: 9.81 })</code>. O que perde o apoio depois de uma edição cai, e <code>ctx.physics.spawn</code> solta uma peça. Sem a opção, nada da física é baixado.</p><p data-lang="en" lang="en" hidden>Rigid bodies made of voxels: <code>physics: voxelPhysics({ gravity: 9.81 })</code>. Whatever loses its support after an edit falls, and <code>ctx.physics.spawn</code> drops a piece. Without the option, none of the physics is downloaded.</p></div>
+        </div>
+        <div class="entry">
           <h3><code>dynamicResolution</code><span class="type">boolean | object</span></h3>
           <div><p data-lang="pt">Baixa a resolução quando a GPU passa do tempo. Ver <a href="/docs/dynamic-resolution/">DynamicResolution</a>.</p><p data-lang="en" lang="en" hidden>Lowers the resolution when the GPU runs over time. See <a href="/docs/dynamic-resolution/">DynamicResolution</a>.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>false</code></p></div>
         </div>

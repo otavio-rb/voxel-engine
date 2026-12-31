@@ -47,6 +47,7 @@ buttons({
         e('playerScale', 'number', '1', 'Tamanho do jogador em relação ao normal.', 'Player size relative to normal.'),
         e('targetTps', 'number', '60', 'Passos de simulação por segundo.', 'Simulation steps per second.'),
         e('maxFps', 'number | null', 'null', 'Máximo de quadros por segundo: a taxa da tela dividida por um inteiro que não passe dele. Muda durante o uso por `ctx.maxFps`.', 'Maximum frames per second: the screen rate divided by an integer that does not exceed it. Change it while running through `ctx.maxFps`.'),
+        e('physics', 'PhysicsFactory', '', 'Corpos rígidos feitos de voxels: `physics: voxelPhysics({ gravity: 9.81 })`. O que perde o apoio depois de uma edição cai, e `ctx.physics.spawn` solta uma peça. Sem a opção, nada da física é baixado.', 'Rigid bodies made of voxels: `physics: voxelPhysics({ gravity: 9.81 })`. Whatever loses its support after an edit falls, and `ctx.physics.spawn` drops a piece. Without the option, none of the physics is downloaded.'),
         e('dynamicResolution', 'boolean | object', 'false', 'Baixa a resolução quando a GPU passa do tempo. Ver [DynamicResolution](dynamic-resolution).', 'Lowers the resolution when the GPU runs over time. See [DynamicResolution](dynamic-resolution).')
       ])
     ],
