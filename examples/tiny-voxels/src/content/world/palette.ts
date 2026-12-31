@@ -1,5 +1,6 @@
 import { blockRegistry } from '@voxel/engine/chunk-worker';
 import { SETTINGS } from '../../settings';
+import { FINE, FIXED } from './plants';
 
 /**
  * Tons do mundo gerado. Um voxel de 4 cm nao tem textura: o que faz grama parecer grama e haver
@@ -86,17 +87,30 @@ const MORE_SOFT = {
   twig: [0x8d7350], twigPale: [0xb59c72]
 } satisfies Record<string, Look>;
 
-export type Tone = keyof typeof SOLID | keyof typeof SOFT | keyof typeof MORE_SOLID | keyof typeof MORE_SOFT | keyof typeof BUILT;
+/** Lavoura, tulipa e fogo. O desenho miudo de cada planta esta em `plants.ts`; aqui, a cor de quem a ve sem ele. */
+const PLANTED = {
+  tulipRed: [0xd8262c], tulipYellow: [0xf6c62e], tulipPink: [0xee7fae], tulipWhite: [0xf5efe2],
+  cropWheatFoot: [0x9a8c36], cropWheatStalk: [0xb89433], cropWheatHigh: [0xc8a03a], cropWheatEar: [0xdba93a],
+  cropFoot: [0x5f8f35], cropStalk: [0x6a9c3a], cropLeafUpX: [0x5b9a34], cropLeafDownX: [0x5b9a34], cropLeafUpZ: [0x5b9a34], cropLeafDownZ: [0x5b9a34], cropCob: [0xe8c640], cropTassel: [0xd9bd72],
+  cropSunA: [0xf4b81e], cropSunB: [0xf4b81e], cropSunC: [0xf4b81e], cropSunD: [0xf4b81e],
+  cropVine: [0x4f8a30], cropLettuce: [0x8cc24a], cropGreens: [0x4f9a35], cropTomato: [0x4d8a34],
+  flameCore: [0xffb84a, 14], flameMid: [0xff8a2e, 13], flameTip: [0xf2581a, 11]
+} satisfies Record<string, Look>;
+
+/** O calor no pe e no topo de cada voxel de chama. */
+const FLAME: Partial<Record<Tone, readonly [number, number]>> = { flameCore: [0.92, 0.84], flameMid: [0.72, 0.6], flameTip: [0.48, 0.32] };
+
+export type Tone = keyof typeof PLANTED | keyof typeof SOLID | keyof typeof SOFT | keyof typeof MORE_SOLID | keyof typeof MORE_SOFT | keyof typeof BUILT;
 
 /** Id de bloco de cada tom. */
 export const TONE = Object.fromEntries([
   ...[...Object.keys(SOLID), ...Object.keys(SOFT)].map((name, i) => [name, FIRST_ID + i]),
-  ...[...Object.keys(MORE_SOLID), ...Object.keys(MORE_SOFT), ...Object.keys(BUILT)].map((name, i) => [name, MORE_ID + i])
+  ...[...Object.keys(MORE_SOLID), ...Object.keys(MORE_SOFT), ...Object.keys(BUILT), ...Object.keys(PLANTED)].map((name, i) => [name, MORE_ID + i])
 ]) as Record<Tone, number>;
 
-const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap|cactus|twig)/;
+const FOLIAGE = /^(grass|leaf|pine|petal|moss|blade|flower|stem|fern|lily|reed|litter|cap|cactus|twig|tulip|crop)/;
 const LEAF = /^(leaf|pine|petal)/;
-const PLANT = /^(flower|stem|fern|reed|litter|cap[A-Z]|twig)/;
+const PLANT = /^(flower|stem|fern|reed|litter|cap[A-Z]|twig|tulip|crop|flame)/;
 const EARTH = /^(soil|path|bark|plank|sand|snow|beam|thatch|cloth|adobe)/;
 const WOOD = /^(bark|plank|cactus|beam)/;
 const LIGHT = /^(thatch|cloth)/;
@@ -107,16 +121,21 @@ const densityOf = (name: string) => LEAF.test(name) ? 60 : LIGHT.test(name) ? 20
 
 /**
  * Quanto cada tom de planta cede ao vento. O pe fica preso e a ponta anda quase um voxel; entre um
- * degrau e o seguinte a diferenca e menor que um voxel, para a haste nunca se partir.
+ * degrau e o seguinte a diferenca e menor que um voxel, para a haste nunca se partir. Quem tem desenho miudo se inclina
+ * do primeiro numero ao segundo, e o de cima comeca onde o de baixo acaba.
  */
-const BEND: Partial<Record<Tone, number>> = {
+const BEND: Partial<Record<Tone, number | readonly [number, number]>> = {
   bladeLow: 0.25, bladeMid: 0.5, bladeLight: 0.8, bladeGold: 0.8, bladeTip: 1, bladeStraw: 1,
-  stem: 0.25, flowerRed: 0.5, flowerBlue: 0.5, flowerYellow: 0.5, flowerWhite: 0.5, flowerPink: 0.5, flowerPurple: 0.5,
+  stem: [0, 0.12], flowerRed: [0.12, 0.6], flowerBlue: [0.12, 0.6], flowerYellow: [0.12, 0.6], flowerWhite: [0.12, 0.6], flowerPink: [0.12, 0.6], flowerPurple: [0.12, 0.6],
+  tulipRed: [0.12, 0.5], tulipYellow: [0.12, 0.5], tulipPink: [0.12, 0.5], tulipWhite: [0.12, 0.5],
+  cropWheatFoot: [0, 0.15], cropWheatStalk: 0.15, cropWheatHigh: [0.15, 0.5], cropWheatEar: [0.5, 1],
+  cropFoot: [0, 0.2], cropStalk: 0.2, cropLeafUpX: 0.2, cropLeafDownX: 0.2, cropLeafUpZ: 0.2, cropLeafDownZ: 0.2, cropCob: 0.2, cropTassel: [0.2, 0.55],
+  cropSunA: 0.2, cropSunB: 0.2, cropSunC: 0.2, cropSunD: 0.2, cropVine: [0, 0.2], cropLettuce: [0, 0.08], cropGreens: [0, 0.4], cropTomato: [0, 0.08],
   bladeDryLow: 0.25, bladeDryMid: 0.5, bladeDryLight: 0.8, bladeDryTip: 1,
-  flowerLavender: 0.5, flowerViolet: 0.4,
-  fernDark: 0.12, fernLight: 0.3, reed: 0.2, reedTip: 0.4
+  flowerLavender: 0.25, flowerViolet: 0.2,
+  fernDark: 0.12, fernLight: 0.3, reed: 0.2, reedTip: [0.2, 0.5]
 };
-const MOVES = SETTINGS.grass === 'voxels';
+export const MOVES = SETTINGS.grass === 'voxels';
 
 export function registerWorldPalette(): void {
   const add = (looks: Record<string, Look>, solid: boolean) => {
@@ -127,6 +146,8 @@ export function registerWorldPalette(): void {
         id, name: `world:${name}`, color, luminance, solid, opaque: solid,
         sway: name.startsWith('blade') ? 'grass' : LEAF.test(name) ? 'leaves' : PLANT.test(name) ? 'plant' : undefined,
         bend: MOVES ? BEND[name as Tone] : undefined,
+        detail: MOVES ? FINE[name] : undefined, detailFixed: FIXED.has(name),
+        flame: FLAME[name as Tone],
         // Um voxel de 8 cm e grosso demais para uma haste.
         stalk: MOVES && SETTINGS.voxels < 20 && name.startsWith('blade'),
         density: densityOf(name),
@@ -139,6 +160,7 @@ export function registerWorldPalette(): void {
   add(MORE_SOLID, true);
   add(MORE_SOFT, false);
   add(BUILT, true);
+  add(PLANTED, false);
 }
 
 const TRUNKS = new Set(Object.entries(TONE).filter(([name]) => /^(bark|cactus)/.test(name)).map(([, id]) => id as number));

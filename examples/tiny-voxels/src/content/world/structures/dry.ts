@@ -228,8 +228,8 @@ function puebloAt(v: Voxel): number {
   }
   // Kiva redonda no patio, fornos e potes.
   const k = Math.hypot(x, z - 6.2);
-  if (k < 2.3 && y > -0.8 && y < 0.7) return k > 1.95 ? clay(v) : y < -0.1 ? T.clayBrown : campfire(v, 0, 6.2);
-  for (const ox of [-3, 3.2]) { const o = Math.hypot(x - ox, y, z - 5); if (o < 0.8 && y > -0.2) return o > 0.55 ? (z > 5.4 && Math.abs(x - ox) < 0.28 && y < 0.45 ? KEEP : clay(v)) : y < 0.15 ? T.ember : KEEP; }
+  if (k < 2.3 && y > -0.8 && y < 1.2) return k > 1.95 ? (y < 0.7 ? clay(v) : KEEP) : y < -0.1 ? T.clayBrown : campfire(v, 0, 6.2);
+  for (const ox of [-3, 3.2]) { const o = Math.hypot(x - ox, y, z - 5); if (o < 0.8 && y > -0.2) return o > 0.55 ? (z > 5.4 && Math.abs(x - ox) < 0.28 && y < 0.45 ? KEEP : clay(v)) : y < 0.15 ? T.ember : y < 0.4 && o < 0.45 ? T.flameTip : KEEP; }
   return KEEP;
 }
 

@@ -1,3 +1,5 @@
+import type { VoxelSculpt } from '../models/VoxelSculpt';
+
 /** Block ID used for empty space. Chunks are filled with it before generation. */
 export const AIR = -1;
 
@@ -134,8 +136,9 @@ export interface BlockConfig {
   /**
    * Quanto o vento desloca este voxel no desenho, de 0 (preso) a 1 (quase um voxel numa rajada).
    * O cubo continua reto: a planta verga porque o de cima cede mais que o de baixo.
+   * Com `detail`, um par diz quanto cedem o pe e o topo do voxel, e ele se inclina entre os dois.
    */
-  bend?: number;
+  bend?: number | readonly [foot: number, top: number];
   /** Massa de um metro cubico (um bloco cheio), em kg. So a fisica de corpos soltos a usa. Default 1000. */
   density?: number;
   /**
@@ -145,7 +148,23 @@ export interface BlockConfig {
   clings?: boolean;
   /** So no raymarch: ocupa meio voxel de largura, como dois cubos menores empilhados. Para hastes finas. */
   stalk?: boolean;
+  /**
+   * So no raymarch: o que ha dentro do voxel, em 8x8x8 voxels miudos com coordenadas de 0 a 7. Para o que e mais
+   * fino que um voxel: flor, espiga, folha, cabo, grade. Varios desenhos se alternam pelo mundo, cada coluna
+   * girada para um lado. O bloco continua um id so; colisao e mira nao mudam.
+   */
+  detail?: readonly VoxelSculpt[];
+  /** Os desenhos de `detail` ficam como foram feitos, sem girar: para os que se encaixam no voxel vizinho. */
+  detailFixed?: boolean;
+  /**
+   * So no raymarch: o voxel e chama, que se mexe sozinha e nao tapa a luz. O par e o calor no pe e no topo dele, de
+   * 0 a 1: perto de 1 quase tudo arde, perto de 0 so passa uma lingua ou outra. Com `luminance`, a luz tremula.
+   */
+  flame?: readonly [foot: number, top: number];
 }
+
+/** Quanto cedem ao vento o pe e o topo do voxel. */
+export const bendOf = ({ bend = 0 }: Pick<BlockConfig, 'bend'>): readonly [foot: number, top: number] => typeof bend === 'number' ? [bend, bend] : bend;
 
 export type BlockSway = 'leaves' | 'grass' | 'plant';
 export const SWAY_LEAVES = 1;
@@ -419,7 +438,11 @@ export class BlockRegistry {
   /** Se o desenho deste voxel sai do lugar ou nao enche a celula: ver `bend` e `stalk`. */
   public isLoose(id: number): boolean {
     const block = id < 0 ? undefined : this.blocks.get(id);
-    return block !== undefined && ((block.bend ?? 0) > 0 || block.stalk === true);
+    return block !== undefined && (bendOf(block)[1] > 0 || block.stalk === true || block.detail !== undefined || block.flame !== undefined);
+  }
+
+  public isFlame(id: number): boolean {
+    return id >= 0 && this.blocks.get(id)?.flame !== undefined;
   }
 
   public getColor(id: number): number {

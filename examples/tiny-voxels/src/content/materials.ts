@@ -15,7 +15,7 @@ const TONES: Array<[RegExp, Material]> = [
   [/^(snow|pineSnow)/, 'snow'],
   [/^(ice|crystal|lamp)/, 'glass'],
   [/^(bark|plank|beam|cactus|bone|ember)/, 'wood'],
-  [/^(leaf|pine|petal|flower|stem|fern|lily|reed|litter|cap[A-Z]|twig|thatch)/, 'leaves'],
+  [/^(leaf|pine|petal|flower|stem|fern|lily|reed|litter|cap[A-Z]|twig|thatch|tulip|crop|flame)/, 'leaves'],
   [/^tile/, 'brick'],
   [/^copper/, 'metal'],
   [/^cloth/, 'cloth']

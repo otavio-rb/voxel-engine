@@ -13,6 +13,8 @@ import {
 import type { VoxelColliderWorld } from '../physics/AABBPhysics';
 
 const CUBE = [1, 1, 1] as const;
+/** Somado ao vermelho da cor de quem brilha: a cor vai de 0 a 1, e o que passa disso e o aviso. */
+const GLOWS = 2;
 
 /** Particle motion is expressed per tick of 50 ms, like the player's movement. */
 const TICK_MS = 50;
@@ -52,6 +54,8 @@ export interface ParticleOptions {
   drift?: number;
   /** Pousa na superficie dos fluidos em vez de atravessar. Default false. */
   floats?: boolean;
+  /** Brilha sozinha, sem depender do sol: faisca, brasa no ar. Default false. */
+  glow?: boolean;
   /** Shrink during the last third of the lifetime instead of vanishing (default true). */
   shrink?: boolean;
 }
@@ -92,6 +96,20 @@ interface Particle {
   floats: boolean;
 }
 
+function particleMaterial(): MeshLambertMaterial {
+  const material = new MeshLambertMaterial();
+  material.onBeforeCompile = (shader) => {
+    shader.fragmentShader = shader.fragmentShader.replace('#include <color_fragment>', `
+      if (vColor.r >= ${GLOWS.toFixed(1)}) {
+        totalEmissiveRadiance += vec3(vColor.r - ${GLOWS.toFixed(1)}, vColor.gb) * 1.6;
+        diffuseColor.rgb = vec3(0.0);
+      } else {
+        #include <color_fragment>
+      }`);
+  };
+  return material;
+}
+
 /**
  * Pool of small colored cubes with simple physics and voxel collision,
  * drawn as a single InstancedMesh. What to emit, and when, is up to the game.
@@ -113,9 +131,10 @@ export class VoxelParticles {
 
   constructor(parent: Object3D, private readonly world: ParticleWorld, options: VoxelParticlesOptions = {}) {
     this.maxParticles = options.maxParticles ?? 2048;
-    this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), new MeshLambertMaterial(), this.maxParticles);
+    this.mesh = new InstancedMesh(new BoxGeometry(1, 1, 1), particleMaterial(), this.maxParticles);
     this.mesh.instanceMatrix.setUsage(DynamicDrawUsage);
     this.mesh.frustumCulled = false; // instâncias espalhadas: o bounding da geometria base não serve
+    this.mesh.setColorAt(0, this.color); // o shader usa a cor por instancia ja na primeira compilacao
     this.mesh.count = 0;
     parent.add(this.mesh);
   }
@@ -156,7 +175,9 @@ export class VoxelParticles {
       floats: options.floats ?? false
     });
 
-    this.mesh.setColorAt(index, this.color.setHex(options.color));
+    this.color.setHex(options.color);
+    if (options.glow) this.color.r += GLOWS;
+    this.mesh.setColorAt(index, this.color);
     this.writeInstance(index);
     this.mesh.count = this.particles.length;
     this.markDirty();

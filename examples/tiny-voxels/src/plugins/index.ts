@@ -12,6 +12,7 @@ import { ExplosionPlugin } from './explosion';
 import { physicsPlugin } from '../../../shared/plugins/physics';
 import { biomesPlugin } from './biomes';
 import { structuresPlugin } from './structures';
+import { firePlugin } from './fire';
 import { TinyBlockType } from '../content/blocks';
 import { isTrunk } from '../content/world/palette';
 
@@ -28,6 +29,7 @@ export const tinyPlugins = [
   biomesPlugin,
   structuresPlugin,
   new NaturePlugin(),
+  firePlugin,
   new DevicePlugin(),
   new AmbiencePlugin({ perch: songPerch, songOf: songOfBird }),
   new FoleyPlugin()

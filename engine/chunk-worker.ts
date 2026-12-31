@@ -15,6 +15,7 @@ export {
   type MicrovoxelBuilderContext,
   type MicrovoxelMeshBuilder
 } from './blocks/BlockRegistry';
+export { VoxelSculpt } from './models/VoxelSculpt';
 export { worldGeneratorRegistry, WorldGeneratorRegistry } from './world/WorldGeneratorRegistry';
 export type { WorldGenerator, ChunkContext, ChunkArea } from './world/WorldGenerator';
 export { generatorData } from './world/generatorData';

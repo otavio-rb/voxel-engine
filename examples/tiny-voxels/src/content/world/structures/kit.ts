@@ -1,3 +1,4 @@
+import { SETTINGS } from '../../../settings';
 import { TONE as T } from '../palette';
 import { hash2, hash3, value3 } from '../noise';
 
@@ -157,6 +158,8 @@ export interface House {
   roof(v: Voxel, u: number): number;
   floor?(v: Voxel): number;
   chimney?: boolean;
+  /** Cores das flores nas janelas; sem elas, nao ha floreira. */
+  flowers?: readonly number[];
 }
 
 /** Casa de duas aguas, com a porta em +z, janelas, moveis e luz. */
@@ -167,8 +170,13 @@ export function house(v: Voxel, o: House): number {
     const cx = Math.abs(x - o.hx + 0.9), cz = Math.abs(z + o.hz - 0.35);
     if (cx < 0.45 && cz < 0.4 && y > -0.5 && y < o.wall + o.rise + 0.7) {
       if (y > o.wall + o.rise + 0.3 && cx < 0.2 && cz < 0.2) return KEEP;
-      return z > -o.hz + 0.35 && cx < 0.25 && y > 0.15 && y < 0.8 ? T.ember : rubble(v);
+      if (z > -o.hz + 0.35 && cx < 0.28 && y > 0.15 && y < 0.9) return y < 0.3 ? (speck(v) < 0.6 ? T.ember : T.beamDark) : fire(v, cx, y - 0.3, 0.3, 0.6);
+      return rubble(v);
     }
+  }
+  if (o.flowers && y > 0.66 && y < 1.25) {
+    const front = az > o.hz, out = front ? az - o.hz : ax - o.hx, side = front ? Math.abs(ax - o.hx * 0.6) : Math.abs(az - (o.hz > 3.5 ? o.hz * 0.45 : 0));
+    if (out > 0 && out < 0.26 && (front ? ax < o.hx : az < o.hz) && side < 0.52) return y < 0.91 ? (out < 0.17 && y > 0.82 ? T.soilDark : T.plankDark) : out < 0.17 ? posy(v, y - 0.91, 2, o.flowers) : KEEP;
   }
   if (ax < o.hx + eave && az < o.hz + eave && y > roof && y < roof + 0.26 + slope * 0.13) return o.roof(v, x);
   if (ax > o.hx || az > o.hz || y > roof) return KEEP;
@@ -211,11 +219,33 @@ export function lantern(v: Voxel, x: number, z: number): number {
   return m < 0.4 - (y - 1.2) ? T.stoneMid : KEEP;
 }
 
+/** Quantos voxels cabem numa altura: para o que se monta voxel a voxel, como o pe, a haste e a flor. */
+export const steps = (m: number) => Math.floor(m * SETTINGS.voxels + 0.01);
+
+/** Flores num canteiro, a `up` metros da terra: cada coluna com a sua altura, ate `tall` voxels de haste. */
+export function posy(v: Voxel, up: number, tall: number, colors: readonly number[]): number {
+  const k = steps(up), h = hash2(v.wx, v.wz, v.salt + 70), high = Math.floor(h * 97) % (tall + 1);
+  if (k < 0 || k > high) return KEEP;
+  if (h > 0.72) return k ? KEEP : T.fernLight;
+  return k < high ? T.stem : colors[Math.floor(h * 41) % colors.length];
+}
+
+/** Chama de `h` metros sobre um braseiro de raio `r`, a `d` metros do eixo dele e `up` acima da brasa. */
+export function fire(v: Voxel, d: number, up: number, r: number, h: number): number {
+  // Cada par de colunas tem a sua altura: o fogo termina em linguas, e nao num cone.
+  const t = up / (h * (0.6 + 0.4 * hash2(v.wx >> 1, v.wz >> 1, v.salt + 71))), w = r * (1 - 0.55 * t);
+  if (t < 0 || t > 1 || d > w) return KEEP;
+  const heat = 1 - t * 0.85 - (d / w) ** 2 * 0.25;
+  return heat > 0.6 ? T.flameCore : heat > 0.32 ? T.flameMid : T.flameTip;
+}
+
 /** Fogueira num anel de pedras. */
 export function campfire(v: Voxel, x: number, z: number): number {
   const dx = v.x - x, dz = v.z - z, d = Math.hypot(dx, dz), y = v.y;
-  if (d > 0.85 || y > 0.7 || y < -0.3) return KEEP;
+  if (d > 0.85 || y > 1.2 || y < -0.3) return KEEP;
   if (d > 0.55) return y < 0.12 + 0.14 * hash2(Math.floor(Math.atan2(dz, dx) * 2), 0, v.salt) ? rubble(v) : KEEP;
   if (y < 0.08) return speck(v) < 0.5 ? T.ember : T.stoneDark;
-  return y < 0.6 - d && (Math.abs(dx - dz) < 0.12 || Math.abs(dx + dz) < 0.12) ? (y < 0.35 ? T.ember : T.beamDark) : KEEP;
+  // Lenha cruzada, apoiada em pe; a chama sai de entre ela.
+  if (y < 0.5 - d * 0.7 && (Math.abs(dx - dz) < 0.1 || Math.abs(dx + dz) < 0.1)) return speck(v) < 0.25 ? T.ember : T.beamDark;
+  return fire(v, d, y - 0.08, 0.46, 1.05);
 }

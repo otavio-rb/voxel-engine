@@ -3,6 +3,7 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  type Data3DTexture,
   DataTexture,
   GLSL3,
   Matrix4,
@@ -16,8 +17,9 @@ import {
   type PerspectiveCamera
 } from 'three';
 import type { GpuTimer } from '../GpuTimer';
-import { blockRegistry } from '../../blocks/BlockRegistry';
+import { bendOf, blockRegistry } from '../../blocks/BlockRegistry';
 import { BRICK, REGION } from './brickFormat';
+import { FINE_VOXELS_GLSL, createDetailTiles, createFlameNoise, type DetailTiles } from './fineVoxels';
 import type { GlobalBrickMap } from './GlobalBrickMap';
 import { MAX_ACTIVE_LIGHTS, type EmissiveLightField } from './EmissiveLightField';
 import { SKY_DOME_RADIUS, SKY_GRADIENT_GLSL } from '../../world/Sky';
@@ -31,10 +33,12 @@ import { MESH_SHADOW_GLSL, type GrainUniforms, type MeshShadowUniforms } from '.
  * cristal precisa brilhar sozinho, alem de iluminar os vizinhos pela lista de luzes.
  *
  * A segunda linha e a agua corrente: RG e a direcao no plano (0,5 = parada), B a espuma e A o papel,
- * 0 em tudo o que nao corre.
+ * 0 em tudo o que nao corre. Em quem nao e agua ela diz como o vento o pega: R o quanto o topo cede, G se e haste, e
+ * B o que ha dentro: metade para `detail`, cheio para `flame`. So desses se le a terceira linha: em `detail`, o quanto o
+ * pe cede, a primeira peca, quantas sao (mais 128 se nao giram) e a caixa que ocupam; em `flame`, o calor no pe e no topo.
  */
-export function createPaletteTexture(): DataTexture {
-  const data = new Uint8Array(256 * 2 * 4);
+export function createPaletteTexture(tiles?: Pick<DetailTiles, 'first' | 'box'>): DataTexture {
+  const data = new Uint8Array(256 * 3 * 4);
   const color = new Color();
   for (const block of blockRegistry.getAll()) {
     if (block.id < 0 || block.id > 255) continue;
@@ -45,8 +49,16 @@ export function createPaletteTexture(): DataTexture {
     data[o + 2] = Math.round(color.b * 255);
     data[o + 3] = Math.round((blockRegistry.getLightEmission(block.id) / 15) * 255);
     // A segunda linha e da agua corrente ou, em quem nao e agua, de como o vento o pega.
-    data[o + 1024] = Math.round(Math.min(1, Math.max(0, block.bend ?? 0)) * 255);
+    const byte = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255), [foot, top] = bendOf(block);
+    data[o + 1024] = byte(top);
     data[o + 1025] = block.stalk ? 255 : 0;
+    if (block.flame) {
+      data[o + 1026] = 255;
+      data.set(block.flame.map(byte), o + 2048);
+    } else if (block.detail && tiles?.first.has(block.id)) {
+      data[o + 1026] = 128;
+      data.set([byte(foot), tiles.first.get(block.id)!, block.detail.length + (block.detailFixed ? 128 : 0), tiles.box.get(block.id)!], o + 2048);
+    }
     const current = blockRegistry.getFluidCurrent(block.id);
     if (!current || current.role === 'still') continue;
     const turn = ((current.heading ?? 0) * Math.PI) / 4, runs = current.role === 'run' ? 1 : 0, f = o + 1024;
@@ -55,7 +67,7 @@ export function createPaletteTexture(): DataTexture {
     data[f + 2] = Math.round((current.foam ?? 0) * 255);
     data[f + 3] = current.role === 'drop' || current.role === 'fall' ? 255 : 128;
   }
-  const texture = new DataTexture(data, 256, 2, RGBAFormat, UnsignedByteType);
+  const texture = new DataTexture(data, 256, 3, RGBAFormat, UnsignedByteType);
   texture.minFilter = NearestFilter;
   texture.magFilter = NearestFilter;
   texture.generateMipmaps = false;
@@ -132,7 +144,13 @@ const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
     uvec2 upwind = uvec2(0u);
     uint cellUp = 0u;
     float windHere = 0.0, windUp = 0.0;
+    bool again = false, second = false;
+    float best = 0.0;
+    int axisBest = -1;
+    vec3 pushedBest = vec3(0.0), thinBest = vec3(-1.0);
+    vec4 fineBest = vec4(0.0);
     gStalk = vec3(-1.0);
+    gFine = vec4(0.0);
     float tLeave = 0.0;
     ivec3 vLeave = ivec3(0);
     int axisLeave = 0;
@@ -202,31 +220,33 @@ const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
               bool inside = (from >> 2) == c;
               bool came = bitAt(inside ? voxels : upwind, from & 3);
               if (own || came) {
-                float tOut = min(min((float(v.x + ahead.x) - ro.x) * inv.x, (float(v.y + ahead.y) - ro.y) * inv.y), (float(v.z + ahead.z) - ro.z) * inv.z);
-                float best = tOut + 1e-3, tBox; int axisBox, axisBest = -1; vec3 pushed, thin; vec3 pushedBest, thinBest; bool second = false;
-                if (own) {
-                  vec4 kind = texelFetch(uPalette, ivec2(int(idAt(cell, v)), 1), 0);
-                  // Chao e pedra enchem a celula: o raio bate na entrada dela, como em qualquer brick.
-                  if (kind.r <= 0.0 && kind.g <= 0.0) { if (wet) gWetEnd = t; return true; }
-                  if (windHere < 0.0) windHere = looseWind(c.xz);
-                  if (looseBox(ro, inv, v, kind.rg, windHere, tBox, axisBox, pushed, thin) && tBox < best) {
-                    best = tBox; axisBest = axisBox; pushedBest = pushed; thinBest = thin;
+                // A planta daqui e a que chegou, uma em cada volta DESTE laco: com duas chamadas, ou num laco de
+                // dentro, a planta inteira entra dobrada no shader, e ele leva o dobro para compilar.
+                bool here = own && !again;
+                if (!again) {
+                  best = min(min((float(v.x + ahead.x) - ro.x) * inv.x, (float(v.y + ahead.y) - ro.y) * inv.y), (float(v.z + ahead.z) - ro.z) * inv.z) + 1e-3;
+                  axisBest = -1;
+                }
+                ivec3 at = here ? v : from;
+                int id = int(idAt(here || inside ? cell : cellUp, at));
+                vec4 kind = texelFetch(uPalette, ivec2(id, 1), 0);
+                bool moves = kind.r > 0.0 || kind.g > 0.0 || kind.b > 0.0;
+                // Chao e pedra enchem a celula: o raio bate na entrada dela, como em qualquer brick.
+                if (here && !moves) { if (wet) gWetEnd = t; return true; }
+                // A chama nao sai do voxel dela.
+                if (moves && (here || kind.b < 0.75)) {
+                  float wind;
+                  if (here || inside) { if (windHere < 0.0) windHere = looseWind(c.xz); wind = windHere; }
+                  else { if (windUp < 0.0) windUp = looseWind(from.xz >> 2); wind = windUp; }
+                  float tBox; int axisBox; vec3 pushed, thin;
+                  if (looseBox(ro, rd, inv, at, id, kind.rgb, wind, tBox, axisBox, pushed, thin) && tBox < best) {
+                    best = tBox; axisBest = axisBox; pushedBest = pushed; thinBest = thin; fineBest = gFineHit; second = !here;
                   }
                 }
-                if (came) {
-                  uint source = inside ? cell : cellUp;
-                  vec4 kind = texelFetch(uPalette, ivec2(int(idAt(source, from)), 1), 0);
-                  if (kind.r > 0.0 || kind.g > 0.0) {
-                    float wind;
-                    if (inside) { if (windHere < 0.0) windHere = looseWind(c.xz); wind = windHere; }
-                    else { if (windUp < 0.0) windUp = looseWind(from.xz >> 2); wind = windUp; }
-                    if (looseBox(ro, inv, from, kind.rg, wind, tBox, axisBox, pushed, thin) && tBox < best) {
-                      best = tBox; axisBest = axisBox; pushedBest = pushed; thinBest = thin; second = true;
-                    }
-                  }
-                }
+                again = here && came;
+                if (again) continue;
                 if (axisBest >= 0 && best <= tMax) {
-                  t = best; axis = axisBest; gSwayed = pushedBest; gStalk = thinBest;
+                  t = best; axis = axisBest; gSwayed = pushedBest; gStalk = thinBest; gFine = fineBest;
                   if (second) { v = from; if (!inside) cell = cellUp; }
                   if (wet) gWetEnd = t;
                   return true;
@@ -235,7 +255,7 @@ const traceGlsl = (name: string, sways: boolean) => /* glsl */ `
             }
           } else` : ''}
           if ((voxels.x | voxels.y) != 0u) {
-            if (bitAt(voxels, v & 3)${sways ? '' : ' && fills(ro, inv, v, cell)'}) { if (wet) gWetEnd = t; return true; }
+            if (bitAt(voxels, v & 3)${sways ? '' : ' && fills(ro, rd, inv, v, cell)'}) { if (wet) gWetEnd = t; return true; }
             size = 0;
           }
         }
@@ -345,7 +365,7 @@ export const WORLD_GLSL = /* glsl */ `
   uniform ivec3 uLoose;
   /** Deslocamento maximo de quem tem 'bend' 1, em voxels. */
   uniform float uBend;
-  uniform bool uStalks;
+  uniform bool uHasFine;
 
   ${SKY_GRADIENT_GLSL}
   ${WIND_GLSL}
@@ -371,6 +391,8 @@ export const WORLD_GLSL = /* glsl */ `
   vec3 gSwayed = vec3(0.0);
   /** Numa haste, onde a caixa de meio voxel comeca dentro da celula. -1 em x: voxel inteiro. */
   vec3 gStalk = vec3(-1.0);
+  /** Num voxel com desenho proprio, a cor do voxel miudo; em w, 1 para 'detail' e 2 para chama. */
+  vec4 gFine = vec4(0.0);
 
   /** Endereco no toro. As coordenadas passam no maximo uma volta para cada lado: dispensa o '%'. */
   ivec3 wrap(ivec3 a, ivec3 n) {
@@ -438,6 +460,8 @@ export const WORLD_GLSL = /* glsl */ `
       abs(d.z) < 1e-6 ? (d.z < 0.0 ? -1e-6 : 1e-6) : d.z);
   }
 
+  ${FINE_VOXELS_GLSL}
+
   /**
    * Quanto o vento desloca um brick de folhas. Um so valor por brick: o raio continua reto dentro
    * dele, e entre dois vizinhos a diferenca e uma fracao de voxel.
@@ -468,12 +492,21 @@ export const WORLD_GLSL = /* glsl */ `
    * O raio contra UM voxel de planta: um cubo reto, alinhado a grade, empurrado menos de um voxel
    * inteiro. Cada altura cede o que o 'bend' dela manda, e por isso a de baixo fica presa.
    */
-  bool looseBox(vec3 ro, vec3 inv, ivec3 at, vec2 kind, float wind, out float tHit, out int axis, out vec3 pushed, out vec3 thin) {
+  bool looseBox(vec3 ro, vec3 rd, vec3 inv, ivec3 at, int id, vec3 kind, float wind, out float tHit, out int axis, out vec3 pushed, out vec3 thin) {
     uint h = (uint(at.x + uBase.x) * 0x27d4eb2du) ^ (uint(at.z + uBase.z) * 0x165667b1u);
     h = (h ^ (h >> 15)) * 0x85ebca6bu;
     h ^= h >> 13;
     vec3 along = vec3(float(uLoose.x), 0.0, float(uLoose.y));
     float give = wind * (0.85 + 0.15 * sin(uWindTime * 4.1 + float(h & 63u) * 0.1));
+    gFineHit = vec4(0.0);
+    if (kind.b > 0.25) {
+      vec4 more = texelFetch(uPalette, ivec2(id, 2), 0);
+      pushed = vec3(0.0);
+      thin = vec3(-1.0);
+      bool flame = kind.b > 0.75;
+      vec2 lean = flame ? vec2(0.0) : min(vec2(more.r, kind.r) * uBend * give, vec2(0.98));
+      return fineBox(ro, rd, at, flame, more, lean.x, lean.y, tHit, axis, pushed);
+    }
     pushed = along * min(kind.r * uBend * give, 0.98);
     vec3 size = vec3(1.0);
     thin = vec3(-1.0);
@@ -493,12 +526,33 @@ export const WORLD_GLSL = /* glsl */ `
   }
 
   /** Para luz e reflexo: o voxel solido em 'v' esta no caminho? So uma haste, que nao enche a celula, pode nao estar. */
-  bool fills(vec3 ro, vec3 inv, ivec3 v, uint cell) {
-    if (!uStalks || (cell & TAG_LOOSE_ANY) == 0u) return true;
-    vec4 kind = texelFetch(uPalette, ivec2(int(idAt(cell, v)), 1), 0);
-    if (kind.g < 0.5) return true;
-    float t; int axis; vec3 pushed, thin;
-    return looseBox(ro, inv, v, vec2(0.0, kind.g), 0.0, t, axis, pushed, thin);
+  bool fills(vec3 ro, vec3 rd, vec3 inv, ivec3 v, uint cell) {
+    if (!uHasFine || (cell & TAG_LOOSE_ANY) == 0u) return true;
+    int id = int(idAt(cell, v));
+    vec4 kind = texelFetch(uPalette, ivec2(id, 1), 0);
+    if (kind.b > 0.75) return false;
+    bool detail = kind.b > 0.25;
+    if (!detail && kind.g < 0.5) return true;
+    vec3 low, high, p = ro - vec3(v);
+    vec4 more = texelFetch(uPalette, ivec2(id, 2), 0);
+    detailSpan(more, low, high);
+    if (!detail) {
+      // Uma haste parada, como em 'looseBox'.
+      uint h = (uint(v.x + uBase.x) * 0x27d4eb2du) ^ (uint(v.z + uBase.z) * 0x165667b1u);
+      h = (h ^ (h >> 15)) * 0x85ebca6bu;
+      h ^= h >> 13;
+      low = vec3(float((h >> 7) & 1u), 0.0, float((h >> 8) & 1u)) * 0.5;
+      high = low + vec3(0.5, 1.0, 0.5);
+    }
+    vec3 a = (low - p) * inv, b = (high - p) * inv, near = min(a, b), far = max(a, b);
+    float t = max(near.x, max(near.y, near.z)), tEnd = min(far.x, min(far.y, far.z));
+    if (!detail) return t > 0.0 && t <= tEnd;
+    // Duas amostras do primeiro desenho, sem giro: a sombra de uma planta nao precisa de mais.
+    t = max(t, 0.0);
+    if (tEnd <= t) return false;
+    ivec3 tile = ivec3(0, 0, int(more.g * 255.0 + 0.5) * 8);
+    vec3 s = (p + rd * mix(t, tEnd, 0.3)) * 8.0, e = (p + rd * mix(t, tEnd, 0.7)) * 8.0;
+    return texelFetch(uDetail, clamp(ivec3(s), 0, 7) + tile, 0).a + texelFetch(uDetail, clamp(ivec3(e), 0, 7) + tile, 0).a > 0.5;
   }
 
   ${traceGlsl('trace', false)}
@@ -845,17 +899,29 @@ const FRAGMENT_SHADER = /* glsl */ `
     vec3 n = -rd;
     if (axis >= 0) n = vec3(equal(ivec3(axis), ivec3(0, 1, 2))) * -sign(rd);
 
+    // A chama e a propria luz: nao recebe sol, sombra nem contorno. De noite a imagem abre a exposicao, e ela ficaria branca.
+    if (gFine.w > 1.5) {
+      vec3 fire = mix(flameColor(gFine.x) * mix(0.6, 1.25, uDaylight), skyAt(ro, rd), fog);
+      if (water) fire = throughWater(fire, ro, rd, tSurface, waterFace, waterDepth, waterId);
+      pc_fragColor = vec4(fire, 1.0);
+      return;
+    }
+    bool fine = gFine.w > 0.5;
+
     vec4 pal = texelFetch(uPalette, ivec2(int(idAt(cell, voxel)), 0), 0);
+    if (fine) pal.rgb = gFine.rgb;
     vec3 albedo = pal.rgb;
     float emission = pal.a;
 
     // Grao por voxel: aqui sai de graca, o voxel exato ja e conhecido.
     // Numa haste cada metade da altura e um cubo.
     float upper = gStalk.x >= 0.0 && fract(ro.y + rd.y * t) > 0.5 ? 0.37 : 0.0;
+    if (fine) upper = dot(floor((worldHit - swayed - vec3(voxel) - n * 0.02) * 8.0), vec3(0.37, 0.71, 0.13));
     float grain = hash13(vec3(voxel + uBase) + 17.0 + upper);
     albedo *= 1.0 - uVoxelGrain * 0.5 + uVoxelGrain * grain;
 
-    float ao = voxelAO(voxel, n);
+    // Entre folhas miudas a sombra vem dos raios: a dos vizinhos cheios escureceria a planta inteira.
+    float ao = fine ? 0.92 : voxelAO(voxel, n);
 
     // Origem das secundarias, deslocada da face para nao bater no proprio voxel.
     // No mundo parado: numa folha ou numa haste, de volta ao lugar dela.
@@ -960,7 +1026,7 @@ const FRAGMENT_SHADER = /* glsl */ `
     // --- Contorno de voxel ---
     // A posicao exata dentro do voxel e conhecida: nao precisa de fract do mundo nem de
     // heuristica de derivada como no caminho de malha.
-    if (uVoxelEdge > 0.0) {
+    if (uVoxelEdge > 0.0 && !fine) {
       vec3 inVoxel = stalk ? fract(local * 2.0) : local;
       vec3 d = abs(inVoxel - 0.5);
       vec3 planeMask = 1.0 - abs(n);
@@ -1030,9 +1096,10 @@ export class GlobalRaymarchPass {
   public readonly wind: Wind;
   public leafSway: boolean;
   public plantSway: boolean;
-  private readonly hasStalks: boolean;
+  private readonly hasFine: boolean;
   private readonly voxelsPerBlock: number;
   private readonly palette: DataTexture;
+  private readonly fine: Data3DTexture[];
   /** Canto da janela residente, em regioes do mundo. */
   private readonly windowOrigin = new Vector3();
   private meshShadow: MeshShadowUniforms | null = null;
@@ -1044,13 +1111,15 @@ export class GlobalRaymarchPass {
     private readonly lights: EmissiveLightField,
     options: GlobalRaymarchPassOptions
   ) {
-    this.palette = createPaletteTexture();
+    const detail = createDetailTiles(), flame = createFlameNoise();
+    this.fine = [detail.texture, flame];
+    this.palette = createPaletteTexture(detail);
 
     const s = this.voxelsPerBlock = options.voxelsPerBlock;
     this.wind = options.wind ?? new Wind();
     this.leafSway = options.look?.leafSway ?? true;
     this.plantSway = options.look?.plantSway ?? true;
-    this.hasStalks = blockRegistry.getAll().some((block) => block.stalk === true);
+    this.hasFine = blockRegistry.getAll().some((block) => block.stalk || block.detail || block.flame);
 
     this.material = new ShaderMaterial({
       glslVersion: GLSL3,
@@ -1066,6 +1135,8 @@ export class GlobalRaymarchPass {
         uMasks: { value: brickMap.masks.texture },
         uRegions: { value: brickMap.regions.texture },
         uPalette: { value: this.palette },
+        uDetail: { value: detail.texture },
+        uFlame: { value: flame },
         uLights: { value: lights.texture },
 
         uBase: { value: new Vector3() },
@@ -1116,7 +1187,7 @@ export class GlobalRaymarchPass {
         uSway: { value: new Vector2() },
         uLoose: { value: new Vector3() },
         uBend: { value: 0 },
-        uStalks: { value: false },
+        uHasFine: { value: false },
         ...this.wind.uniforms,
         uReflectLength: { value: (options.look?.waterReflectionBlocks ?? 0) * s }
       }
@@ -1195,9 +1266,9 @@ export class GlobalRaymarchPass {
     // As plantas so andam num eixo da grade, o que o vento mais segue: assim o raio olha um vizinho, e nao tres.
     const dx = Math.cos(this.wind.direction), dz = Math.sin(this.wind.direction), alongX = Math.abs(dx) >= Math.abs(dz);
     const blows = this.plantSway && this.wind.strength > 0;
-    u.uLoose.value.set(alongX ? Math.sign(dx) : 0, alongX ? 0 : Math.sign(dz), blows || this.hasStalks ? 1 : 0);
+    u.uLoose.value.set(alongX ? Math.sign(dx) : 0, alongX ? 0 : Math.sign(dz), blows || this.hasFine ? 1 : 0);
     u.uBend.value = blows ? 1.35 : 0;
-    u.uStalks.value = this.hasStalks;
+    u.uHasFine.value = this.hasFine;
 
     this.viewProjection.copy(camera.matrixWorldInverse).setPosition(0, 0, 0);
     this.viewProjection.premultiply(camera.projectionMatrix);
@@ -1215,5 +1286,6 @@ export class GlobalRaymarchPass {
     this.mesh.geometry.dispose();
     this.material.dispose();
     this.palette.dispose();
+    for (const texture of this.fine) texture.dispose();
   }
 }

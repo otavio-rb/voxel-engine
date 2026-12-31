@@ -1,6 +1,6 @@
 import { TONE as T } from '../palette';
 import { hash2, hash3 } from '../noise';
-import { KEEP, arch, beam, boards, drift, hang, ice, logs, marble, mossy, rep, rod, rubble, slates, snow, speck, spiral, stone, thatch, tiles, trait, turned, type StructureDef, type Voxel } from './kit';
+import { KEEP, fire, arch, beam, boards, drift, hang, ice, logs, marble, mossy, rep, rod, rubble, slates, snow, speck, spiral, stone, thatch, tiles, trait, turned, type StructureDef, type Voxel } from './kit';
 import { cabinAt, crooked } from './temperate';
 
 // ─── Serra de pedra ──────────────────────────────────────────────────────────
@@ -85,7 +85,7 @@ function watchtowerAt(v: Voxel): number {
   if (ring < 3.4 && h > roof && h < roof + 0.36) return tiles(v, u);
   // Braseiro de sinal no meio.
   const d = Math.hypot(x - 1.7, z - 1.7);
-  if (d < 0.5 && h < 0.8) return h > 0.6 && d < 0.36 ? T.ember : T.slateDark;
+  if (d < 0.5 && h < 1.7) return h < 0.8 ? (h > 0.6 && d < 0.36 ? T.ember : T.slateDark) : fire(v, d, h - 0.8, 0.4, 0.85);
   return Math.hypot(x, z) < 0.1 && h > 4.6 && h < 6.4 ? T.beamDark : z > -0.1 && z < 0.1 && x > 0 && x < 1.3 && h > 5.6 && h < 6.3 ? [T.clothRed, T.clothBlue, T.clothGold][Math.floor(trait(v, 4) * 3)] : KEEP;
 }
 
@@ -253,7 +253,7 @@ function iglooAt(v: Voxel): number {
   if (R > 2.2) return z > 0 && ax < 0.62 && y < 1.85 ? KEEP : wallTone(Math.atan2(z, x) * 2.3);
   if (z < -0.7 && y < 0.35 && ax < 1.5) return y > 0.22 ? T.clothWhite : T.beamMid;
   const f = Math.hypot(x - 1, z - 0.4);
-  return f < 0.35 && y < 0.25 ? (f < 0.2 ? T.ember : T.stoneDark) : KEEP;
+  return f < 0.35 && y < 0.17 ? (f < 0.22 ? T.ember : T.stoneDark) : fire(v, f, y - 0.17, 0.22, 0.45);
 }
 
 /** Salao comprido com o telhado ate quase o chao, coberto de neve. */
@@ -273,6 +273,7 @@ function longhouseAt(v: Voxel): number {
   if (Math.abs(ax - 1.75) < 0.15 && rep(z + 0.15, 2.4) < 0.3) return beam(v);
   // Fogo comprido no meio, bancos com peles dos lados.
   if (ax < 0.45 && az < 2.4 && y < 0.3) return ax > 0.3 || az > 2.25 ? rubble(v) : speck(v) < 0.6 ? T.ember : T.beamDark;
+  if (ax < 0.45 && az < 2.4) { const id = fire(v, Math.hypot(ax, Math.max(0, az - 1.8)), y - 0.3, 0.34, 0.5 + 0.35 * hash2(Math.floor(z / 0.4), 9, v.salt)); if (id !== KEEP) return id; }
   if (ax > 2 && ax < 2.9 && az < 5.4 && y < 0.5) return y > 0.36 ? (rep(z, 1.8) < 0.9 ? T.barkPale : T.adobeDark) : T.plankDark;
   return hang(x, y - 3.2, rep(z, 4) - 2, 1.7);
 }

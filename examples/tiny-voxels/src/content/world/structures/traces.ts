@@ -1,6 +1,7 @@
 import { TONE as T } from '../palette';
 import { hash2, hash3 } from '../noise';
-import { AIR, KEEP, beam, boards, bone, box, drift, hut, ice, painted, rep, rod, rubble, sandstone, shade, speck, stone, thatch, trait, type StructureDef, type Voxel } from './kit';
+import { CROPS } from './crops';
+import { AIR, KEEP, beam, boards, bone, box, drift, fire, hut, ice, painted, rep, rod, posy, rubble, sandstone, shade, speck, steps, stone, thatch, trait, type StructureDef, type Voxel } from './kit';
 
 // O que sobra de quem vive num lugar: lavouras, covas, tocos, escavacoes e os marcos na beira dos caminhos.
 // Quase tudo aqui e `yard`: acompanha o chao, em vez de pedir um chao plano.
@@ -25,12 +26,9 @@ function fieldAt(v: Voxel): number {
     if (Math.abs(z) < 0.14 && (Math.abs(sx) < 0.25 ? y > 0.8 && y < 1.5 : Math.abs(sx) < 0.8 && Math.abs(y - 1.35) < 0.11)) return T.clothBlue;
     return y > 1.95 && y < 2.4 && Math.hypot(sx, z) < (y < 2.08 ? 0.45 : 0.22) ? T.thatchDark : KEEP;
   }
-  const row = rep(z, 0.9), crop = Math.floor(trait(v, 7) * 3) + (x < -0.6 ? 1 : 0);
-  if (y < 0) return speck(v) < 0.5 ? T.soilDark : T.soilMid;
-  if (row > 0.4) return KEEP;
-  if (crop % 3 === 0) return y < 0.5 + 0.5 * hash2(v.wx, v.wz, v.salt) ? (y < 0.35 ? T.bladeDryLow : y < 0.6 ? T.bladeDryMid : T.bladeDryTip) : KEEP;
-  const p = Math.hypot(rep(x, 0.9) - 0.4, y - 0.18, row - 0.2);
-  return p < 0.27 ? (crop % 3 === 1 ? (p > 0.2 ? T.leafLime : T.leafLight) : speck(v) < 0.25 ? T.leafRed : T.leafOrange) : KEEP;
+  // Cada lavoura tem duas culturas, uma de cada lado.
+  const crop = CROPS[(Math.floor(trait(v, 7) * CROPS.length) + (x < -0.6 ? 1 : 0)) % CROPS.length];
+  return y < 0 ? (speck(v) < 0.5 ? T.soilDark : T.soilMid) : crop(v, steps(y));
 }
 
 function gravesAt(v: Voxel): number {
@@ -46,7 +44,7 @@ function gravesAt(v: Voxel): number {
     return Math.abs(dx) < 0.38 && y < high - dx * dx * 1.6 ? (speck(v) < 0.25 ? T.stoneMoss : T.stoneGrey) : KEEP;
   }
   // Terra revolvida, com flores em algumas.
-  if (dz > 0.13 && dz < 1.6 && Math.abs(dx) < 0.45) return y < 0.12 ? (speck(v) < 0.5 ? T.soilMid : T.soilWarm) : h > 0.5 && y < 0.35 && Math.abs(dz - 0.45) < 0.2 && speck(v) < 0.4 ? T.flowerLavender : KEEP;
+  if (dz > 0.13 && dz < 1.6 && Math.abs(dx) < 0.45) return y < 0.12 ? (speck(v) < 0.5 ? T.soilMid : T.soilWarm) : h > 0.35 && Math.abs(dz - 0.5) < 0.24 ? posy(v, y - 0.12, 2, h > 0.65 ? [T.flowerWhite, T.flowerPurple] : [T.flowerWhite, T.flowerRed]) : KEEP;
   return KEEP;
 }
 
@@ -84,7 +82,7 @@ function lavenderAt(v: Voxel): number {
   if (d > 5.3 + 0.4 * hash2(Math.floor(x / 1.1), 1, v.salt) || y < -0.2) return KEEP;
   if (y < 0) return speck(v) < 0.5 ? T.soilWarm : T.soilMid;
   const bush = 0.6 * Math.sqrt(Math.max(0, 1 - ((row - 0.55) / 0.4) ** 2)) + 0.15 * hash2(v.wx, v.wz, v.salt);
-  return Math.abs(row - 0.55) < 0.4 && y < bush ? (y < 0.2 ? T.stem : speck(v) < 0.5 ? T.flowerLavender : T.flowerViolet) : KEEP;
+  return Math.abs(row - 0.55) < 0.4 && y < bush ? (y < 0.17 ? T.stem : speck(v) < 0.5 ? T.flowerLavender : T.flowerViolet) : KEEP;
 }
 
 const yardOnly = { low: -1, high: 0.2, at: nothing };
@@ -120,7 +118,13 @@ export const brokenColumn = mark('column', (v) => {
   const d = Math.hypot(v.x, v.z), h = 0.7 + 1.9 * trait(v, 11) + 0.25 * hash2(v.wx >> 1, v.wz >> 1, v.salt);
   return v.y < 0.25 ? (v.y > -0.6 && d < 0.6 ? sandstone(v, v.x) : KEEP) : v.y < h && d < 0.4 ? (rep(v.y, 0.8) < 0.1 ? T.rockRust : T.sandDeep) : KEEP;
 });
-export const torch = mark('torch', (v) => (post(v, 1.5) ? beam(v) : v.y > 1.45 && v.y < 1.95 && Math.hypot(v.x, v.z) < 0.24 - Math.abs(v.y - 1.6) * 0.45 ? T.ember : KEEP));
+export const torch = mark('torch', (v) => {
+  const d = Math.hypot(v.x, v.z), y = v.y;
+  if (post(v, 1.4)) return beam(v);
+  // Cesto de ferro com a brasa dentro.
+  if (y > 1.3 && y < 1.6) return d < 0.13 + (y - 1.3) * 0.35 ? (y > 1.48 && d < 0.16 ? T.ember : T.slateDark) : KEEP;
+  return fire(v, d, y - 1.6, 0.21, 0.7);
+});
 export const runeStone = mark('rune', (v) => {
   const w = 0.42 - v.y * 0.08, ax = Math.abs(v.x);
   if (v.y < -0.4 || v.y > 1.7 - ax * 0.6 || ax > w || Math.abs(v.z) > 0.2) return v.y > -0.1 && v.y < 0.2 && Math.hypot(v.x, v.z) < 0.6 ? ice(v) : KEEP;

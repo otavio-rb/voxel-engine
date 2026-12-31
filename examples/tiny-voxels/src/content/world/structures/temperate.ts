@@ -1,7 +1,7 @@
 import { TinyBlockType } from '../../blocks';
 import { TONE as T } from '../palette';
 import { hash2, hash3 } from '../noise';
-import { AIR, KEEP, arch, bark, beam, boards, box, campfire, hang, house, lantern, leafy, logs, marble, moved, paving, rep, rod, rubble, slates, speck, spiral, stone, thatch, tiles, trait, turned, type StructureDef, type Voxel } from './kit';
+import { AIR, KEEP, arch, bark, beam, boards, box, campfire, hang, posy, house, lantern, leafy, logs, marble, moved, paving, rep, rod, rubble, slates, speck, spiral, stone, thatch, tiles, trait, turned, type StructureDef, type Voxel } from './kit';
 
 // ─── Jardim outonal ──────────────────────────────────────────────────────────
 
@@ -84,9 +84,12 @@ function teaHouseAt(v: Voxel): number {
   return hang(ax - 2.2, y - 1.95, az - 2.2, 1.2);
 }
 
+/** As flores das janelas: cada casa tem as suas duas cores. */
+const WINDOW = [[T.flowerRed, T.flowerWhite], [T.flowerPink, T.flowerPurple], [T.flowerYellow, T.flowerRed], [T.flowerBlue, T.flowerWhite]];
+const BEDS = [T.flowerRed, T.flowerYellow, T.flowerPink, T.flowerWhite, T.flowerBlue, T.flowerPurple];
 const ROOFS = [thatch, tiles, slates];
 const cottage = (v: Voxel) => house(v, {
-  hx: 3.4, hz: 2.6, wall: 2.5, rise: 2.4, chimney: true, roof: ROOFS[Math.floor(trait(v, 1) * 3)],
+  hx: 3.4, hz: 2.6, wall: 2.5, rise: 2.4, chimney: true, flowers: WINDOW[Math.floor(trait(v, 12) * WINDOW.length)], roof: ROOFS[Math.floor(trait(v, 1) * 3)],
   // Enxaimel: madeira escura cruzando a parede clara.
   walls: (q, u) => (q.y < 0.45 ? rubble(q) : q.y > 2.3 || Math.abs(q.y - 0.9 - rep(u, 1.7)) < 0.1 || rep(u, 1.7) < 0.15 ? beam(q) : T.clothWhite)
 });
@@ -94,7 +97,7 @@ const cottage = (v: Voxel) => house(v, {
 function cottageYard(v: Voxel): number {
   const { x, y, z } = v, ax = Math.abs(x);
   if (z > 3.6 && z < 5.2 && ax < 0.6) return y < 0 && y > -0.15 ? paving(v) : KEEP;
-  if (z > 2.7 && z < 3.4 && ax > 1 && ax < 3.2 && y > -0.2 && y < 0.6) return y < 0.2 ? (z > 3.25 || y > 0.1 ? T.plankDark : T.soilDark) : y < 0.3 + 0.2 * hash2(v.wx, v.wz, v.salt) ? T.leafGreen : speck(v) < 0.3 && y < 0.55 ? T.leafAmber : KEEP;
+  if (z > 2.7 && z < 3.4 && ax > 1 && ax < 3.2 && y > -0.2 && y < 0.7) return y < 0.17 ? (z > 3.3 || z < 2.8 || ax < 1.1 || ax > 3.1 ? T.plankDark : T.soilDark) : z > 3.3 || z < 2.8 || ax < 1.1 || ax > 3.1 ? KEEP : posy(v, y - 0.17, 4, BEDS);
   return KEEP;
 }
 
@@ -169,6 +172,7 @@ export function crooked(v: Voxel, up: number): number {
   if (y > 2) return KEEP;
   // Caldeirao borbulhando e prateleira de pocoes.
   const c = Math.hypot(x + 0.7, z + 0.6);
+  if (y > 0 && y < 0.42 && c >= 0.5 && c < 0.68) return y < 0.17 ? T.flameMid : T.flameTip;
   if (y < 0.8 && c < 0.5) return y < 0.15 ? T.ember : c > 0.36 || y < 0.3 ? T.stoneDark : y < 0.65 ? T.mossGlow : KEEP;
   if (x > 1.5 && Math.abs(y - 1) < 0.1) return T.plank;
   return x > 1.55 && y > 1 && y < 1.3 && rep(z, 0.5) < 0.2 ? [T.crystalGlow, T.mossGlow, T.clothRed][Math.floor(rep(z, 1.5) * 2)] : KEEP;

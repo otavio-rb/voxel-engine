@@ -81,6 +81,11 @@ export class RaymarchChunks implements ChunkRenderer {
     if (gain > 1) out.multiplyScalar(1 / (1 + 0.7 * Math.max(out.r, out.g, out.b)));
   }
 
+  /** Um ponto por aglomerado de chama a ate `reach` voxels: de onde soltar fumaca, faisca ou som. */
+  public flamesNear(at: { x: number; y: number; z: number }, reach: number, visit: (fire: { x: number; y: number; z: number; power: number }) => void): void {
+    this.lightField.flamesNear(at, reach, visit);
+  }
+
   /** Pinta cada pixel pelo numero de passos de DDA gastos: verde barato, vermelho caro. */
   public debugSteps = false;
 

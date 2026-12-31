@@ -34,8 +34,8 @@ test('todo bloco tem um material, e todo material soa ao quebrar, por e pisar', 
   const strange = Object.keys(TONE).filter((name) => materialOf(TONE[name]) === 'stone' && !/^(stone|cave|wall|mortar|rock|clay|slate|marble)/.test(name));
   assert.deepEqual(strange, []);
   // Um bloco que ninguem listou.
-  blockRegistry.register({ id: 250, name: 'novo', color: 0 });
-  assert.equal(materialOf(250), 'stone');
+  blockRegistry.register({ id: 254, name: 'novo', color: 0 });
+  assert.equal(materialOf(254), 'stone');
 });
 
 /** Um jogador de verdade, com o andar do Tiny Voxels, e o que o `Footwork` ouve dele. */

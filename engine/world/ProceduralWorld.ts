@@ -492,6 +492,11 @@ export default class ProceduralWorld extends Group {
     this.models.update(this.camera, this.isTimePaused ? 0 : frameDeltaMs);
   }
 
+  /** Os fogos (blocos com `flame`) a ate `reach` unidades de um ponto. So no raymarch: sem ele, nao visita nenhum. */
+  public flamesNear(at: { x: number; y: number; z: number }, reach: number, visit: (fire: { x: number; y: number; z: number; power: number }) => void): void {
+    this.raymarch?.flamesNear(at, reach, visit);
+  }
+
   /**
    * A luz que chega a um ponto: sol, ceu, luzes de bloco e agua por cima.
    *

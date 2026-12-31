@@ -33,7 +33,7 @@ export const TAG_NO_SOLID = 0x10000000;
  * a folha avanca.
  */
 export const TAG_SWAY = 0x08000000;
-/** Misto com planta que verga ou haste fina (`bend`, `stalk`): o raio da camera testa a caixa de cada voxel dela. */
+/** Misto com planta que verga, haste fina, voxel com desenho proprio ou chama (`isLoose`): o raio da camera testa a caixa de cada voxel dela. */
 export const TAG_LOOSE = 0x04000000;
 /** Ha um `TAG_LOOSE` encostado num dos lados, e a planta dele pode avancar para dentro deste. */
 export const TAG_LOOSE_EDGE = 0x02000000;
@@ -58,6 +58,8 @@ export interface ClusterLight {
   radius: number;
   /** Brilho no centro. */
   power: number;
+  /** Que parte dela vem de chama, de 0 a 1: e o quanto ela tremula. */
+  flame?: number;
 }
 
 /** Chunk ja classificado, pronto para copiar para as texturas. */
@@ -222,7 +224,7 @@ function emissions(): Uint8Array {
 /** Quanto a luz sai da parede para o lado aberto, em voxels: no centro do veio ela nasceria tapada. */
 const LIGHT_LIFT = 5;
 
-/** Acumuladores por brick, 11 por brick: peso, centroide, cor ponderada, pico e lado aberto. */
+/** Acumuladores por brick, 12 por brick: peso, centroide, cor ponderada, pico, lado aberto e o peso do que e chama. */
 type LightSums = Map<number, Float64Array>;
 
 /** Soma em `sums` os emissivos expostos da caixa `[x0, x1) x [y0, y1) x [z0, z1)` do chunk. */
@@ -262,7 +264,7 @@ function sumEmissive(
 
         const brick = (((z / BRICK) | 0) * cb + ((y / BRICK) | 0)) * cb + ((x / BRICK) | 0);
         let acc = sums.get(brick);
-        if (!acc) sums.set(brick, acc = new Float64Array(11));
+        if (!acc) sums.set(brick, acc = new Float64Array(12));
         const w = emission[id] / 15;
         color.setHex(blockRegistry.getColor(id));
         acc[0] += w;
@@ -276,6 +278,7 @@ function sumEmissive(
         acc[8] += (east ? 1 : 0) - (west ? 1 : 0);
         acc[9] += (over ? 1 : 0) - (under ? 1 : 0);
         acc[10] += (south ? 1 : 0) - (north ? 1 : 0);
+        if (blockRegistry.isFlame(id)) acc[11] += w;
       }
     }
   }
@@ -325,7 +328,8 @@ export function clusterLights(
       g: acc[5] / c,
       b: acc[6] / c,
       radius: maxRadius * peak * Math.min(1.3, 0.5 + bulk * 0.04),
-      power: peak * Math.min(1.3, 0.3 + bulk * 0.05)
+      power: peak * Math.min(1.3, 0.3 + bulk * 0.05),
+      flame: acc[11] / c
     });
   }
   return lights;

@@ -1,7 +1,7 @@
 import type { Column } from './shape';
 import { biomeOf, blend, BIOMES, type BiomeDef } from './biomes';
 import { COATS, Plan } from './plan';
-import { TONE as T } from './palette';
+import { MOVES, TONE as T } from './palette';
 import { Dice, hash2, value2 } from './noise';
 
 /** Objetos medios: arbustos, pedras, troncos caidos e tocos. */
@@ -135,6 +135,15 @@ const SPROUTS = {
     // Cada canteiro tem a sua cor, com uma ou outra intrusa.
     const beds = [T.flowerRed, T.flowerBlue, T.flowerYellow, T.flowerWhite, T.flowerPink, T.flowerPurple, T.flowerRed];
     const color = d.chance(0.12) ? d.pick(beds) : beds[Math.floor(hue * beds.length) % beds.length];
+    if (MOVES) {
+      // Cada flor cabe num voxel, com petalas de 1 cm: um punhado delas onde antes cabia uma.
+      for (let i = 0, n = 3 + Math.floor(d.next() * 5); i < n; i++) {
+        const a = i * 2.4 + d.next(), r = 0.1 * Math.sqrt(i) * s, h = vox(d.range(0.08, 0.32)), dx = Math.round(Math.cos(a) * r), dz = Math.round(Math.sin(a) * r);
+        for (let y = 0; y < h; y++) out.push([dx, y, dz, T.stem]);
+        out.push([dx, h, dz, d.chance(0.1) ? d.pick(beds) : color]);
+      }
+      return;
+    }
     const n = 1 + Math.floor(d.next() * 3);
     for (let i = 0; i < n; i++) {
       const dx = Math.round(d.range(-0.16, 0.16) * s), dz = Math.round(d.range(-0.16, 0.16) * s), h = vox(d.range(0.12, 0.36));
@@ -176,11 +185,12 @@ const SPROUTS = {
     }
   },
   tulips({ out, d, s, x, z, salt, vox }: Sprout) {
-    const colors = [T.flowerRed, T.flowerYellow, T.flowerPink, T.flowerWhite, T.litterOrange], color = colors[Math.floor(hash2(rowOf(x, z, salt).strip, 1, salt + 951) * colors.length)];
-    for (let i = 0; i < 5; i++) {
-      const a = i * 2.4 + d.next(), r = 0.11 * Math.sqrt(i) * s, dx = Math.round(Math.cos(a) * r), dz = Math.round(Math.sin(a) * r), h = vox(d.range(0.2, 0.32));
+    const colors = [T.tulipRed, T.tulipYellow, T.tulipPink, T.tulipWhite], color = colors[Math.floor(hash2(rowOf(x, z, salt).strip, 1, salt + 951) * colors.length)];
+    for (let i = 0; i < 8; i++) {
+      const a = i * 2.4 + d.next(), r = 0.09 * Math.sqrt(i) * s, dx = Math.round(Math.cos(a) * r), dz = Math.round(Math.sin(a) * r), h = vox(d.range(0.2, 0.32));
       for (let y = 0; y < h; y++) out.push([dx, y, dz, T.stem]);
-      out.push([dx + 1, 0, dz, T.fernLight], [dx, h, dz, color], [dx, h + 1, dz, color]);
+      out.push([dx, h, dz, color]);
+      if (!MOVES) out.push([dx, h + 1, dz, color]);
     }
   },
   /** Moita seca: gravetos que abrem do mesmo pe. */
@@ -247,6 +257,7 @@ export function growSprout(s: number, d: Dice, c: Column, x: number, z: number, 
 }
 
 function bloom(out: Speck[], x: number, y: number, z: number, petal: number, heart: number): void {
+  if (MOVES) { out.push([x, y, z, petal]); return; }
   out.push([x, y, z, heart], [x + 1, y, z, petal], [x - 1, y, z, petal], [x, y, z + 1, petal], [x, y, z - 1, petal], [x, y + 1, z, petal]);
 }
 
