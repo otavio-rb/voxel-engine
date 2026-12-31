@@ -115,8 +115,8 @@ test('a queda comeca mesmo que o chunk de baixo demore muito a carregar', async 
   assert.equal(a.sim.pooled, 0);
 });
 
-test('tampar o riacho apaga a queda, e abrir traz ela de volta', async (t) => {
-  const k = await waterfalls(t), { w, f, a } = awake(k, 31337, SMALL), top = Math.ceil(f.high * SMALL), saved = [];
+for (const seed of [7, 4242, 1001, 90210, 31337, 55, 77, 12]) test(`semente ${seed}: tampar o riacho apaga a queda, e abrir traz ela de volta`, async (t) => {
+  const k = await waterfalls(t), { w, f, a } = awake(k, seed, SMALL), top = Math.ceil(f.high * SMALL), saved = [];
   a.step(120);
   const flowing = a.sim.airborne, width = () => {
     let n = 0;

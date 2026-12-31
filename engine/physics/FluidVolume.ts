@@ -117,6 +117,8 @@ export class FluidVolume {
   /** Bricks que faltam, com quem parou neles; `requests` tem os que ainda nao foram pedidos. */
   private readonly asked = new Map<number, Set<Brick>>();
   private requests: number[] = [];
+  /** Bricks pedidos por causa de uma mudanca encostada neles: a corrente de la se confere ao chegar. */
+  private readonly stale = new Set<number>();
   private reactions: FluidReactionEvent[] = [];
   private readonly fluidsSeen = new Set<number>();
   private tick = 0;
@@ -174,6 +176,7 @@ export class FluidVolume {
     this.active.clear();
     this.changed.clear();
     this.asked.clear();
+    this.stale.clear();
     this.requests = [];
     this.reactions = [];
     this.airborne = this.pooled = 0;
@@ -242,6 +245,7 @@ export class FluidVolume {
     if (waiting) for (const other of waiting) if (this.bricks.get(other.key) === other) { other.check = true; this.wake(other); }
     if (wake || brick.springs.some(i => this.kinds[brick.ids[i]] === PLAIN)) this.wake(brick);
     if (wake) this.stir(brick);
+    if (this.stale.delete(key) && brick.steady) { brick.check = true; this.wake(brick); }
   }
 
   /** Esquece um brick. O fluido dele fica como esta no mundo. */
@@ -343,7 +347,14 @@ export class FluidVolume {
       },
       uprooted: (b, i) => this.uproot(b as Brick, i),
       plant: (id) => this.plant(id),
-      calmed: (b) => this.wake(b as Brick),
+      calmed: (b) => {
+        this.wake(b as Brick);
+        // A agua que parou aqui virou poca, e a corrente ao lado pode passar por cima dela.
+        for (const n of [13, 12, 14, 10, 16]) {
+          const near = b.near[n] as Brick | null;
+          if (near?.steady) { near.check = true; this.wake(near); }
+        }
+      },
       started: (b) => {
         this.wake(b as Brick);
         // O mundo leva alguns passos para responder: pede ja o que a agua vai atravessar.
@@ -730,9 +741,58 @@ export class FluidVolume {
     return this.kinds[id] === DROP || !(blockRegistry.isSolid(id) || blockRegistry.isFluid(id));
   }
 
+  /**
+   * Agua comum e parada que a corrente cobre como cobriria o chao seco, vindo no sentido `(dx, dz)`: uma poca
+   * rasa, ou o que ficou preso entre ela e um trecho do leito que parou. Um lago nao e nem uma coisa nem outra:
+   * as celulas dele sao cheias, ou tem mais agua embaixo, e do outro lado ha margem.
+   */
+  private puddle(brick: Brick, i: number, fluid: number, dx: number, dz: number): boolean {
+    if (brick.rush || brick.ids[i] !== fluid || this.kinds[fluid] !== PLAIN) return false;
+    const x = i & 7, y = i >> 6, z = (i >> 3) & 7;
+    if (brick.levels[i] < FULL && this.locate(brick, x, y - 1, z) && this.atBrick.ids[this.atIndex] !== fluid) return true;
+    for (let r = 1; r <= SHEET; r++) {
+      if (!this.locate(brick, x + dx * r, y, z + dz * r)) return false;
+      if (this.kindAt(this.atBrick, this.atIndex) === STILL) return true;
+      if (this.atBrick.ids[this.atIndex] !== fluid) return false;
+    }
+    return false;
+  }
+
+  /** Agua comum que esta caindo: ha ar, ou uma porcao que cai, logo abaixo dela. */
+  private falling(brick: Brick, i: number, fluid: number): boolean {
+    for (let d = 0; d <= SHEET; d++) {
+      if (!this.locate(brick, i & 7, (i >> 6) - d, (i >> 3) & 7)) return false;
+      const id = this.atBrick.ids[this.atIndex];
+      if (id !== fluid) return id < 0 || this.kinds[id] === DROP;
+    }
+    return false;
+  }
+
+  /**
+   * O nivel que a corrente de tras entrega a esta celula, ou 0 se nada chega. Ele nunca sobe ao longo do
+   * caminho, e fora do leito original cai em cada curva: celulas em roda nao se alimentam sozinhas depois de o
+   * rio secar.
+   */
+  private inflow(brick: Brick, x: number, y: number, z: number, heading: number, running: boolean): number {
+    const straight = (bend: number) => bend === 0 || (running && (bend === 1 || bend === 7));
+    let best = 0;
+    for (const turn of [4, 5, 3]) {
+      const n = (heading + turn) & 7;
+      if (!this.locate(brick, x + HEAD_X[n], y, z + HEAD_Z[n])) { if (running) return FULL; continue; }
+      const from = this.atBrick, j = this.atIndex, kind = this.kindAt(from, j);
+      if (kind === SOURCE) return FULL;
+      // Uma queda so alimenta o que esta embaixo dela: de lado, e a borda que depende da corrente.
+      if (kind !== RUN) continue;
+      const other = this.currents[from.ids[j]]!.heading!, bend = (other - heading) & 7, level = from.levels[j];
+      if (HEAD_X[other] * HEAD_X[n] + HEAD_Z[other] * HEAD_Z[n] > 0) continue;
+      best = Math.max(best, straight(bend) || (running && level === FULL) ? level : level - 1);
+    }
+    return best;
+  }
+
   /** A celula alimenta quem esta depois dela. */
-  private feeds(brick: Brick, x: number, y: number, z: number, side = false): boolean {
-    if (!this.locate(brick, x, y, z)) return true;
+  private feeds(brick: Brick, x: number, y: number, z: number, side = false, unknown = true): boolean {
+    if (!this.locate(brick, x, y, z)) return unknown;
     const kind = this.kindAt(this.atBrick, this.atIndex);
     return kind === RUN || kind === SOURCE || (kind === FALL && !side);
   }
@@ -774,12 +834,10 @@ export class FluidVolume {
     }
 
     if (kind !== SOURCE) {
-      const back = (current.heading! + 4) & 7;
-      const fed = this.feeds(brick, x, y + 1, z) || this.underFall(brick, x, y, z) ||
-        this.feeds(brick, x + HEAD_X[back], y, z + HEAD_Z[back]) ||
-        this.feeds(brick, x + HEAD_X[(back + 1) & 7], y, z + HEAD_Z[(back + 1) & 7]) ||
-        this.feeds(brick, x + HEAD_X[(back + 7) & 7], y, z + HEAD_Z[(back + 7) & 7]);
-      if (fed !== (kind === RUN)) { this.set(brick, i, current.twin ?? current.fluid, level); return; }
+      // De um vizinho que nao esta aqui nada se sabe: a que corre segue correndo, e a parada segue parada.
+      const above = this.feeds(brick, x, y + 1, z, false, kind === RUN) || this.underFall(brick, x, y, z);
+      const inflow = above ? FULL : this.inflow(brick, x, y, z, current.heading!, kind === RUN), fed = inflow >= (kind === RUN ? level : 1);
+      if (fed !== (kind === RUN)) { this.set(brick, i, current.twin ?? current.fluid, fed ? Math.min(level, inflow) : level); return; }
     }
 
     const hole = this.locate(brick, x, y - 1, z) && this.open(this.atBrick, this.atIndex);
@@ -787,10 +845,12 @@ export class FluidVolume {
     let spills = hole;
     for (let n = 0; n < 4; n++) {
       const [dx, dz] = DIRECTIONS[n];
-      if (!this.locate(brick, x + dx, y, z + dz) || !this.open(this.atBrick, this.atIndex)) continue;
+      if (!this.locate(brick, x + dx, y, z + dz)) continue;
+      const side = this.atBrick, j = this.atIndex, free = this.open(side, j);
+      if (!free && (kind === STILL || !this.puddle(side, j, current.fluid, dx, dz))) continue;
       spills = true;
       if (kind === STILL) break;
-      const side = this.atBrick, j = this.atIndex;
+      if (!free) this.pooled = Math.max(0, this.pooled - side.levels[j]);
       if (!this.locate(brick, x + dx, y - 1, z + dz)) continue;
       if (this.open(this.atBrick, this.atIndex)) this.create(side, j, current.ledge!, FULL);
       else if (level > CHANNEL_LOSS) this.create(side, j, current.runs![n * 2], level - CHANNEL_LOSS);
@@ -846,10 +906,16 @@ export class FluidVolume {
     for (let d = 1; d <= FALL_CELLS; d++) {
       if (!this.locate(brick, x, y - d, z)) break;
       if (this.kindAt(this.atBrick, this.atIndex) === FALL) { this.melt(this.atBrick, this.atIndex, drop); break; }
-      if (this.atBrick.ids[this.atIndex] >= 0) break;
+      const there = this.atBrick, at = this.atIndex;
+      if (there.ids[at] >= 0) {
+        // Um pedaco de agua comum caindo aqui engoliria tudo o que a borda solta: ele cai junto, em porcoes.
+        if (there.ids[at] !== this.base[drop] || !this.falling(there, at, there.ids[at])) break;
+        this.set(there, at, drop, there.levels[at]);
+        continue;
+      }
       if (edge && pattern(brick.bx * 8 + x, brick.bz * 8 + z, ((this.tick * FALL_CELLS - d) >> 3) + 9) < 0.18) continue;
       this.emitted += FULL;
-      this.set(this.atBrick, this.atIndex, drop, FULL);
+      this.set(there, at, drop, FULL);
     }
     for (const [dx, dz] of DIRECTIONS) {
       const strand = pattern(brick.bx * 8 + x + dx, brick.bz * 8 + z + dz, 0);
@@ -879,7 +945,10 @@ export class FluidVolume {
       if (other) {
         this.wake(other);
         if (check) other.check = true;
-      } else this.request(brick, dx, dy, dz);
+      } else {
+        this.request(brick, dx, dy, dz);
+        if (check) this.stale.add(brickKey(brick.bx + dx, brick.by + dy, brick.bz + dz));
+      }
     }
   }
 

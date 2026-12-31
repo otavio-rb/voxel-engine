@@ -29,8 +29,10 @@ export async function waterfalls(t) {
       return last;
     };
     const at = (x, y, z) => near(x >> 5, y >> 5, z >> 5)[((y & 31) * S + (z & 31)) * S + (x & 31)];
+    /** Niveis que o automato entregou, por brick: o mundo os guarda, e os devolve a quem volta. */
+    const levels = new Map();
     const put = (x, y, z, id) => { near(x >> 5, y >> 5, z >> 5)[((y & 31) * S + (z & 31)) * S + (x & 31)] = id; };
-    return { seed, s, shape, chunk, at, put };
+    return { seed, s, shape, chunk, at, put, levels };
   };
 
   /** O automato sobre o mundo `w`. Os bricks que ele pede chegam no passo seguinte; `limit` barra os de longe. */
@@ -44,7 +46,7 @@ export async function waterfalls(t) {
       held.add(key);
       const ids = new Int16Array(512);
       for (let i = 0; i < 512; i++) ids[i] = w.at(bx * 8 + (i & 7), by * 8 + (i >> 6), bz * 8 + ((i >> 3) & 7));
-      sim.load(bx, by, bz, ids, new Uint8Array(512), wake);
+      sim.load(bx, by, bz, ids, w.levels.get(key) ?? new Uint8Array(512), wake);
     };
     const step = (n = 1) => {
       for (; n > 0; n--) {
@@ -54,6 +56,7 @@ export async function waterfalls(t) {
         stats.steps++; stats.ms += ms; stats.worst = Math.max(stats.worst, ms);
         if (changes) {
           stats.sent += changes.at.length / 3;
+          for (let k = 0; k < changes.at.length / 3; k++) w.levels.set(changes.at.slice(k * 3, k * 3 + 3).join(), changes.levels.slice(k * 512, k * 512 + 512));
           for (let k = 0; k < changes.at.length / 3; k++) for (let i = 0; i < 512; i++) {
             const x = changes.at[k * 3] * 8 + (i & 7), y = changes.at[k * 3 + 1] * 8 + (i >> 6), z = changes.at[k * 3 + 2] * 8 + ((i >> 3) & 7);
             const id = changes.ids[k * 512 + i];
@@ -71,6 +74,8 @@ export async function waterfalls(t) {
     /** Edita como o mundo faz: a celula, e os bricks molhados em volta dela acordam. */
     const edit = (x, y, z, id) => {
       w.put(x, y, z, id);
+      const kept = w.levels.get(`${x >> 3},${y >> 3},${z >> 3}`);
+      if (kept) kept[((y & 7) * 8 + (z & 7)) * 8 + (x & 7)] = id >= 0 && blockRegistry.isFluid(id) ? 255 : 0;
       sim.edit(x, y, z, id, id >= 0 && blockRegistry.isFluid(id) ? 255 : 0);
       for (const [dx, dy, dz] of [[0, 0, 0], [1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) load((x + dx) >> 3, (y + dy) >> 3, (z + dz) >> 3, true);
     };
