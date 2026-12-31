@@ -2,6 +2,7 @@ import type { EnginePlugin } from '@voxel/engine/worker';
 import { dimensionsPlugin } from '../../shared/plugins/dimensions';
 import { effectsPlugin } from '../../shared/plugins/effects';
 import { weatherPlugin } from '../../shared/plugins/weather';
+import { biomesPlugin } from '../../shared/plugins/biomes';
 import { volcanoPlugin } from '../../shared/plugins/volcano';
 import { wildlifePlugin } from '../../shared/plugins/wildlife';
 import { blockParticlesPlugin } from '../../shared/plugins/blockParticles';
@@ -25,10 +26,11 @@ export const gamePlugins: EnginePlugin[] = [
   dimensionsPlugin,
   effectsPlugin,
   weatherPlugin,
+  biomesPlugin,
   volcanoPlugin,
   wildlifePlugin,
   blockParticlesPlugin,
-  physicsPlugin({ material: BlockType.Wood, isTrunk: isLog }),
+  physicsPlugin({ material: BlockType.Wood, isTrunk: isLog, hangs: (id) => id === BlockType.CaveVine }),
   networkPlugin,
   menuPlugin
 ];

@@ -72,6 +72,19 @@ test('volta do toro: o chunk novo ocupa o lugar do que saiu, uma janela adiante'
   assertChunk(read, fresh, span, -span, span);
 });
 
+test('volta do toro: remover o chunk velho depois de o novo chegar nao apaga o novo', async (t) => {
+  // Um salto longo: a fila de descarga anda por partes, e os workers respondem antes de ela acabar.
+  const { map, read } = await setup(t);
+  const span = map.nx * 8, before = map.slotsUsed, fresh = terrain(6);
+  map.uploadChunk('old', 0, 0, 0, terrain(5));
+  map.uploadChunk('new', span, 0, 0, fresh);
+  map.removeChunk('old', 0, 0, 0);
+  assertChunk(read, fresh, span, 0, 0);
+  map.removeChunk('new', span, 0, 0);
+  assertChunk(read, new Int8Array(S ** 3).fill(-1), span, 0, 0);
+  assert.equal(map.slotsUsed, before);
+});
+
 test('edicao: enviar so os bricks tocados da no mesmo que enviar o chunk inteiro', async (t) => {
   const { map, renderer, read } = await setup(t);
   const rnd = random(7);

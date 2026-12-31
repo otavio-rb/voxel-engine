@@ -5,6 +5,8 @@ import { WeatherParticles } from './WeatherParticles';
 import { Tornado } from './Tornado';
 import { WeatherPreset, WEATHER_PRESETS, WeatherType } from './WeatherTypes';
 import { chat } from '../plugins/chat';
+import { surfaceOf } from '../content/surface';
+import { localClimate, nextNaturalWeather, type LocalClimate } from './localClimate';
 
 export class WeatherManager {
   private currentWeather: WeatherType = 'clear';
@@ -18,6 +20,9 @@ export class WeatherManager {
   private curWindDir = new Vector2(1, 0);
   private curRainIntensity = 0.0;
   private curSandIntensity = 0.0;
+  /** Quanto da chuva e da areia chega aqui, de 0 a 1. */
+  private rainShare = 1;
+  private sandShare = 0;
 
   private weatherPass: WeatherPass;
   private particles: WeatherParticles;
@@ -66,29 +71,25 @@ export class WeatherManager {
     if (!WEATHER_PRESETS[type]) return;
 
     const pPos = this.player.camera.position;
-    const isDesert = this.checkIfDesert(pPos);
-    const isCold = this.checkIfCold(pPos);
+    const here = this.climateAt(pPos);
 
-    // Rule 1: Tempestades de areia só acontecem no deserto
-    if (type === 'sandstorm' && !isDesert) {
-      chat(this.ctx, '⚠️ Tempestades de areia só acontecem no bioma de deserto! Encontre um deserto para experienciá-la.');
+    // Rule 1: Tempestades de areia so acontecem onde ha areia solta
+    if (type === 'sandstorm' && !here.sandstorm) {
+      chat(this.ctx, '⚠️ Tempestades de areia só acontecem em desertos e cânions! Encontre um para vê-la.');
       return;
     }
 
-    // Rule 2: Chuvas não devem aparecer no deserto
-    if ((type === 'rain' || type === 'storm') && isDesert) {
-      chat(this.ctx, '☀️ O ar seco do deserto impede a chuva. Não chove no deserto!');
-      // Desert storm becomes a dry sandstorm if severe, or clear
-      if (type === 'storm') {
-        type = 'sandstorm';
-      } else {
-        return;
-      }
+    // Rule 2: Onde o ar e seco nao chove
+    if ((type === 'rain' || type === 'storm') && here.arid) {
+      chat(this.ctx, `☀️ O ar seco impede a chuva. Não chove neste lugar (${here.name})!`);
+      // A storm there becomes a dry sandstorm; plain rain does not happen
+      if (type === 'rain' || !here.sandstorm) return;
+      type = 'sandstorm';
     }
 
-    // Rule 3: Em biomas de gelo, chuva vira neve
-    if ((type === 'rain' || type === 'storm') && isCold) {
-      chat(this.ctx, '❄️ Em biomas de gelo, a chuva precipita como neve!');
+    // Rule 3: No frio, chuva vira neve
+    if ((type === 'rain' || type === 'storm') && here.cold) {
+      chat(this.ctx, `❄️ Faz frio neste lugar (${here.name}): a chuva cai como neve!`);
     }
 
     this.targetWeather = type;
@@ -113,14 +114,21 @@ export class WeatherManager {
 
   public update(dtSeconds: number): void {
     const pPos = this.player.camera.position;
-    const isDesert = this.checkIfDesert(pPos);
-    const isCold = this.checkIfCold(pPos);
+    const here = this.climateAt(pPos);
 
-    // If player leaves desert while a sandstorm is active, clear it naturally
-    if (this.targetWeather === 'sandstorm' && !isDesert) {
-      chat(this.ctx, '💨 A tempestade de areia cessou ao sair do deserto.');
+    // O tempo que nao existe no bioma fica para tras quando o jogador entra nele
+    if (this.targetWeather === 'sandstorm' && !here.sandstorm) {
+      chat(this.ctx, '💨 A tempestade de areia ficou para trás.');
+      this.setWeather('clear');
+    } else if ((this.targetWeather === 'rain' || this.targetWeather === 'storm') && here.arid) {
+      chat(this.ctx, '🌤️ A chuva ficou para trás: o ar aqui é seco.');
       this.setWeather('clear');
     }
+
+    // Na divisa, a chuva e a areia somem e voltam aos poucos
+    const ease = Math.min(1, dtSeconds / 2.5);
+    this.rainShare += ((here.arid ? 0 : 1) - this.rainShare) * ease;
+    this.sandShare += ((here.sandstorm ? 1 : 0) - this.sandShare) * ease;
 
     // ── 1. Smooth Weather Blending ──
     const fromPreset = WEATHER_PRESETS[this.currentWeather];
@@ -143,26 +151,16 @@ export class WeatherManager {
       this.cycleTimer += dtSeconds;
       if (this.cycleTimer >= this.cycleInterval) {
         this.cycleTimer = 0;
-        this.advanceNaturalWeather(isDesert, isCold);
+        this.setWeather(nextNaturalWeather(here, Math.random(), Math.random()));
       }
     }
 
     // ── 3. Biome Restrictions ──
-    let effectiveRain = this.curRainIntensity;
-    let effectiveSand = this.curSandIntensity;
-
-    // Chuvas NUNCA aparecem no deserto
-    if (isDesert) {
-      effectiveRain = 0.0;
-    }
-
-    // Tempestades de areia NUNCA acontecem fora do deserto
-    if (!isDesert) {
-      effectiveSand = 0.0;
-    }
+    const effectiveRain = this.curRainIntensity * this.rainShare;
+    const effectiveSand = this.curSandIntensity * this.sandShare;
 
     // Em biomas de gelo, nevoeiro e nuvens adaptam para clima gélido
-    if (isCold && effectiveRain > 0) {
+    if (here.cold && effectiveRain > 0) {
       const env = this.environment;
       env.fogColor?.lerp(new Color(0xd5e2f0), 0.7);
       env.cloudColor?.lerp(new Color(0xc5d4e4), 0.6);
@@ -181,7 +179,7 @@ export class WeatherManager {
       effectiveSand,
       this.curWindDir,
       this.curWindSpeed,
-      isCold // When in ice biome, rain precipitates as snow!
+      here.cold // When in ice biome, rain precipitates as snow!
     );
 
     // ── 6. Lightning Strikes ──
@@ -258,22 +256,15 @@ export class WeatherManager {
     chat(this.ctx, '🌪️ Tornados dissipados.');
   }
 
-  private advanceNaturalWeather(isDesert: boolean, isCold: boolean): void {
-    if (isDesert) {
-      // In desert, cycle between clear and sandstorm
-      const desertCycle: WeatherType[] = ['clear', 'sandstorm', 'clear'];
-      const next = desertCycle[Math.floor(Math.random() * desertCycle.length)];
-      this.setWeather(next);
-      return;
-    }
-
-    // Outside desert: clear, rain (which becomes snow in cold biomes), or storm
-    const normalCycle: WeatherType[] = ['clear', 'rain', 'clear', 'storm', 'clear'];
-    const next = normalCycle[Math.floor(Math.random() * normalCycle.length)];
-    this.setWeather(next);
+  /** O tempo que o lugar permite: pelo bioma no mundo padrao, e pelos blocos em volta nos outros. */
+  private climateAt(pos: Vector3): LocalClimate {
+    const shape = surfaceOf(this.world);
+    if (shape) return localClimate(shape.at(Math.floor(pos.x), Math.floor(pos.z)));
+    const arid = this.checkIfDesert(pos);
+    return { name: this.world.getActiveDimensionName(), arid, sandstorm: arid, cold: this.checkIfCold(pos), wetness: 0.4 };
   }
 
-  public checkIfDesert(pos: Vector3): boolean {
+  private checkIfDesert(pos: Vector3): boolean {
     if (this.world.activeDimension?.id === 'mercury') return true;
     const px = Math.floor(pos.x);
     const pz = Math.floor(pos.z);
@@ -299,7 +290,7 @@ export class WeatherManager {
     return sandCount >= 2;
   }
 
-  public checkIfCold(pos: Vector3): boolean {
+  private checkIfCold(pos: Vector3): boolean {
     if (this.world.activeDimension?.id === 'lunar') return true;
     const px = Math.floor(pos.x);
     const pz = Math.floor(pos.z);

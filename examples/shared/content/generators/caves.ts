@@ -8,7 +8,7 @@ import {
   type CaveProfile
 } from '@voxel/engine/chunk-worker';
 import { BlockType } from '../blocks';
-import { SEA_LEVEL, surfaceHeightAt, getVolcanoInCell } from './overworldShape';
+import { SEA_LEVEL, type OverworldShape } from './overworldShape';
 
 /**
  * Biomas cavernosos deste jogo, do mais raso ao mais fundo — a mesma estratigrafia e a
@@ -244,24 +244,18 @@ const CAVE_BIOMES: CaveBiomeConfig[] = [
   { id: 'magma', profile: MAGMA_PROFILE, test: () => true }
 ];
 
-function buildOptions(ctx: ChunkContext): CaveCarverOptions {
+function buildOptions(shape: OverworldShape): CaveCarverOptions {
   return {
     biomes: CAVE_BIOMES,
     seaLevel: SEA_LEVEL,
     waterBlockId: BlockType.Water,
     lavaBlockId: BlockType.Lava,
     rockBlockIds: [BlockType.Stone, BlockType.Deepslate, BlockType.Tuff],
-    sampleSurfaceHeight: surfaceHeightAt,
+    sampleSurfaceHeight: (_ctx, x, z) => shape.at(x, z).ground,
+    // Uma boca de caverna esvaziaria a cratera, e a lagoa do oasis.
     isUnderSurfaceFeature: (x, z) => {
-      const cellX = Math.floor(x / 640);
-      const cellZ = Math.floor(z / 640);
-      for (let dx = -1; dx <= 1; dx++) {
-        for (let dz = -1; dz <= 1; dz++) {
-          const v = getVolcanoInCell(cellX + dx, cellZ + dz);
-          if (v.exists && Math.hypot(x - v.x, z - v.z) < v.radius) return true;
-        }
-      }
-      return false;
+      if (shape.volcanoNear(x, z, 0)) return true;
+      return shape.at(x, z).biome === 'oasis';
     },
     lavaSeaY: (_ctx, _x, _z, climate) => Math.max(ABYSS_Y, magmaOnsetY(climate.temp)),
     geodes: {
@@ -288,8 +282,8 @@ function buildOptions(ctx: ChunkContext): CaveCarverOptions {
 export class CaveCarver {
   private readonly inner: EngineCaveCarver;
 
-  constructor(ctx: ChunkContext) {
-    this.inner = new EngineCaveCarver(ctx, buildOptions(ctx));
+  constructor(ctx: ChunkContext, shape: OverworldShape) {
+    this.inner = new EngineCaveCarver(ctx, buildOptions(shape));
   }
 
   public apply(): void {
@@ -298,5 +292,10 @@ export class CaveCarver {
 
   public biomeAt(x: number, y: number, z: number): CaveBiome {
     return this.inner.biomeAt(x, y, z) as CaveBiome;
+  }
+
+  /** Se a caverna levou este ponto: nao se planta nada em cima dele. */
+  public isOpen(x: number, y: number, z: number): boolean {
+    return this.inner.isOpen(x, y, z);
   }
 }

@@ -1,15 +1,20 @@
 import { registerDimensions as registerOtherDimensions } from '../../shared/content/dimensions';
+import { findSpawn } from '../../shared/content/generators/overworldSearch';
+import { surfaceOfSeed } from '../../shared/content/surface';
 import { gameDimensions } from '../../shared/gameDimensions';
 
-export function registerDimensions(): void {
+export function registerDimensions(seed: number): void {
+  const spawn = findSpawn(surfaceOfSeed(seed));
+
   // ── Overworld (Standard surface dimension) ──────────────────────────
   gameDimensions.register({
     id: 'overworld',
     name: 'Overworld (Superfície)',
-    description: 'Mundo primordial com montanhas, florestas, oceanos e ciclo dia/noite.',
+    description: 'Mundo primordial com 17 biomas, montanhas, vulcões, oceanos e ciclo dia/noite.',
     generatorId: 'standard',
     coordinateScale: 1.0,
     defaultSpawnY: 42,
+    spawnPoint: { x: spawn.x, y: spawn.y + 3, z: spawn.z, yaw: spawn.yaw, pitch: 0 },
     accentColor: 0x4488ff,
     physics: {
       gravity: 0.008,

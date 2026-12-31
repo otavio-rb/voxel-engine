@@ -5,10 +5,11 @@ import { loadEngine } from './helpers.mjs';
 export const AIR = -1, ROCK = 1, WOOD = 2, LEAF = 3, WATER = 4, GRASS = 5, CORK = 6;
 export const TICK = 1000 / 60;
 
-export async function setupPhysics(t) {
-  const [{ ChunkStore }, { WorldEditor }, { EventEmitter }, { blockRegistry }, { PhysicsWorld }, piece, { KinematicBody }] = await loadEngine(t,
+/** `extra`: outros modulos do mesmo carregamento, devolvidos em `mods`. */
+export async function setupPhysics(t, extra = []) {
+  const [{ ChunkStore }, { WorldEditor }, { EventEmitter }, { blockRegistry }, { PhysicsWorld }, piece, { KinematicBody }, ...mods] = await loadEngine(t,
     '/engine/world/ChunkStore.ts', '/engine/world/WorldEditor.ts', '/engine/core/EventEmitter.ts', '/engine/blocks/BlockRegistry.ts',
-    '/engine/physics/PhysicsWorld.ts', '/engine/physics/VoxelPiece.ts', '/engine/physics/AABBPhysics.ts');
+    '/engine/physics/PhysicsWorld.ts', '/engine/physics/VoxelPiece.ts', '/engine/physics/AABBPhysics.ts', ...extra);
   for (const block of [
     { id: ROCK, name: 'rocha', color: 0, density: 2500 }, { id: WOOD, name: 'madeira', color: 0, density: 600 },
     { id: LEAF, name: 'folha', color: 0, density: 100, sway: 'leaves' }, { id: WATER, name: 'agua', color: 0, solid: false, fluid: true },
@@ -41,5 +42,5 @@ export async function setupPhysics(t) {
     const settle = (limit) => run(limit, () => physics.bodies.size === 0 || [...physics.bodies].some((b) => !b.sleeping));
     return { store, world, editor, physics, run, settle, count, countAll };
   };
-  return { make, piece, KinematicBody, blockRegistry };
+  return { make, piece, KinematicBody, blockRegistry, mods };
 }

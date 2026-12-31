@@ -90,6 +90,8 @@ export class GlobalBrickMap {
 
   /** Slots que cada chunk detem, para devolve-los no unload. -1 = brick sem slot. */
   private readonly chunkSlots = new Map<string, Int32Array>();
+  /** Quem publicou por ultimo em cada lugar do toro, pelo indice do primeiro brick do chunk. */
+  private readonly owners = new Map<number, string>();
 
   /** Buffers de staging reusados: zero alocacao por chunk no caminho quente. */
   private editTexels = new Uint8Array(0);
@@ -175,6 +177,7 @@ export class GlobalBrickMap {
     this.regionBits.fill(0);
     this.dirtyRegions.clear();
     this.chunkSlots.clear();
+    this.owners.clear();
     this.freeCount = this.freeSlots.length;
     for (let i = 0; i < this.freeCount; i++) this.freeSlots[i] = this.freeCount - 1 - i;
     this.attach(renderer);
@@ -360,6 +363,7 @@ export class GlobalBrickMap {
       slots = new Int32Array(cb ** 3).fill(-1);
       this.chunkSlots.set(key, slots);
     }
+    this.owners.set(this.gridIndex(b0x, b0y, b0z), key);
 
     const indir = this.chunkIndirStaging;
     if (packed.texels.length > 0) this.atlas.bindForWrites();
@@ -481,6 +485,12 @@ export class GlobalBrickMap {
     const b0y = Math.floor(startY / BRICK);
     const b0z = Math.floor(startZ / BRICK);
 
+    // Num salto longo o chunk novo pode chegar antes de o velho sair, e no mesmo lugar do toro. O
+    // velho so devolve os slots: apagar o lugar abriria um buraco no terreno novo.
+    const place = this.gridIndex(b0x, b0y, b0z);
+    if (this.owners.get(place) !== key) return;
+    this.owners.delete(place);
+
     this.chunkIndirStaging.fill(TAG_EMPTY);
     for (let lbz = 0; lbz < cb; lbz++) {
       for (let lby = 0; lby < cb; lby++) {
@@ -600,5 +610,6 @@ export class GlobalBrickMap {
     this.masks.dispose();
     this.regions.dispose();
     this.chunkSlots.clear();
+    this.owners.clear();
   }
 }

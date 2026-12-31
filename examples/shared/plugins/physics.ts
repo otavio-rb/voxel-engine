@@ -6,6 +6,8 @@ const NAMES = ['/physics', '/fisica', '/física'];
 const USAGE = '[bloco [nome ou id] | pilha [quantos] | limpar | on | off]';
 const HELP = `Uso: ${NAMES[1]} ${USAGE}`;
 const MAX_STACK = 40;
+/** Quanto abaixo do corpo ainda se procura o que pendia dele, em voxels. */
+const HANG_REACH = 12;
 
 export interface PhysicsCommandOptions {
   /** Material de `bloco` e `pilha` quando nada e pedido. */
@@ -14,16 +16,21 @@ export interface PhysicsCommandOptions {
   size?: number;
   /** Se um bloco e tronco: uma arvore cortada tomba para longe de quem a cortou. */
   isTrunk(id: number): boolean;
+  /** Se um bloco sem colisao pende do que esta acima, como cipo: some quando perde onde se prender. */
+  hangs?(id: number): boolean;
 }
 
 /** `/fisica`: solta blocos e pilhas para testar, limpa os corpos e liga ou desliga a queda do que perde apoio. */
-export function physicsPlugin({ material, size = 1, isTrunk }: PhysicsCommandOptions): EnginePlugin {
+export function physicsPlugin({ material, size = 1, isTrunk, hangs }: PhysicsCommandOptions): EnginePlugin {
   return {
     name: 'physics',
     setup(ctx) {
       const { physics } = ctx;
       if (!physics) return;
-      physics.events.on<LooseBody>('body:detached', (body) => topple(ctx, physics, body, isTrunk));
+      physics.events.on<LooseBody>('body:detached', (body) => {
+        topple(ctx, physics, body, isTrunk);
+        if (hangs) dropHanging(ctx, body, hangs);
+      });
 
       const side = Math.max(1, Math.round(size * ctx.voxelsPerBlock));
       ctx.commands.register(NAMES, ([action, value]) => {
@@ -86,8 +93,22 @@ function findBlock(text: string): number | null {
 /** Um tronco cortado reto ficaria equilibrado no toco: um toque no alto decide o lado, para longe de quem olha. */
 function topple(ctx: EngineContext, physics: PhysicsWorld, body: LooseBody, isTrunk: (id: number) => boolean): void {
   const s = ctx.voxelsPerBlock, [sx, sy, sz] = body.piece.size;
-  if (sy < 3 * s || sy < 0.7 * Math.max(sx, sz) || !body.piece.ids.some(isTrunk)) return;
+  if (sy < 3 * s || sy < 0.4 * Math.max(sx, sz) || !body.piece.ids.some(isTrunk)) return;
   const away = new Vector3().subVectors(body.position, ctx.camera.position).setY(0);
   if (away.lengthSq() < 1e-4) away.set(1, 0, 0);
   physics.nudge(body, away.normalize().multiplyScalar(0.9 * s), new Vector3(body.position.x, body.bounds.maxY, body.position.z));
+}
+
+/** Tira o que pendia do corpo que se soltou e nao tem mais nada solido em volta da ponta de cima. */
+function dropHanging({ world }: EngineContext, { bounds }: LooseBody, hangs: (id: number) => boolean): void {
+  const gone: number[] = [], solid = (x: number, y: number, z: number) => world.isBlockSolid(x, y, z);
+  const top = Math.ceil(bounds.maxY);
+  for (let z = Math.floor(bounds.minZ) - 1; z <= bounds.maxZ + 1; z++) for (let x = Math.floor(bounds.minX) - 1; x <= bounds.maxX + 1; x++) {
+    for (let y = top; y >= bounds.minY - HANG_REACH; y--) {
+      if (!hangs(world.getBlock(x, y, z)) || hangs(world.getBlock(x, y + 1, z))) continue;
+      if (solid(x, y + 1, z) || solid(x + 1, y, z) || solid(x - 1, y, z) || solid(x, y, z + 1) || solid(x, y, z - 1)) continue;
+      for (let v = y; hangs(world.getBlock(x, v, z)); v--) gone.push(x, v, z);
+    }
+  }
+  if (gone.length > 0) world.clearVoxels(gone);
 }
