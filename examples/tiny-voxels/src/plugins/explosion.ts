@@ -14,6 +14,7 @@ export class ExplosionPlugin implements EnginePlugin {
     const { player, world, voxelsPerBlock: s } = ctx;
     if (!player) return;
     const explosions = new ExplosionManager(ctx.scene, ctx.physics);
+    explosions.onExplosion = ({ position, radius }) => ctx.sound.play('explosion', position, { gain: 0.6 + 0.4 * radius / (MAX * s), rate: 1.2 - 0.3 * radius / (MAX * s) });
     ctx.on<FixedUpdateEvent>('fixedUpdate', ({ deltaMs }) => explosions.update(deltaMs));
 
     ctx.commands.register(['/explode', '/boom'], ([arg]) => {

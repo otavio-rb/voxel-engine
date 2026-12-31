@@ -45,6 +45,8 @@ const LIMIT_DB = -9, LIMIT_RATIO = 8, LIMIT_TRIM = 10 ** ((LIMIT_DB * (1 - 1 / L
 /** Tempo, em segundos, em que um parametro alcanca o valor novo. */
 const GLIDE = 0.08, FADE = 0.5;
 const POSE_MS = 30;
+/** Folga da pagina, em ms, que ainda cabe gerar mais um som curto. */
+const IDLE_SPARE_MS = 12;
 const GESTURES = ['pointerup', 'touchend', 'click', 'keydown'] as const;
 
 /** Volume pela distancia, em blocos: inteiro ate `near`, e zero em `far`. */
@@ -52,6 +54,13 @@ export function attenuation(distance: number, near: number, far: number): number
   if (distance <= near) return 1;
   const left = Math.max(0, Math.min(1, (far - distance) / (far * 0.35)));
   return (near / distance) * left * left * (3 - 2 * left);
+}
+
+/** Uma variante ao acaso entre `count`, diferente da ultima. `random` de 0 a 1. */
+export function pickVariant(count: number, last: number | undefined, random: number): number {
+  if (last === undefined || last >= count || count < 2) return Math.floor(random * count);
+  const pick = Math.floor(random * (count - 1));
+  return pick < last ? pick : pick + 1;
 }
 
 /** Corte de agudos, em Hz: o ar come os agudos com a distancia, e a parede come quase tudo. */
@@ -74,12 +83,13 @@ export function direction(ear: Listener, source: Vec3Like, near: number): [numbe
  * O som do jogo, na pagina: ouve o `SoundStage` do engine worker e toca em volta do jogador.
  *
  * O navegador so libera audio depois de um toque, clique ou tecla; ate la nada soa, e o que devia
- * estar tocando comeca nessa hora. Os sons sao gerados nas folgas da pagina, um por vez.
+ * estar tocando comeca nessa hora. Os sons sao gerados nas folgas da pagina.
  */
 export class SpatialAudio {
   private readonly rate: number;
   private readonly scale: number;
   private readonly buffers = new Map<string, AudioBuffer[]>();
+  private readonly lastVariant = new Map<string, number>();
   private readonly voices = new Map<string, Voice>();
   private readonly shots = new Set<Voice>();
   private readonly beds = new Map<string, Bed>();
@@ -146,8 +156,8 @@ export class SpatialAudio {
   private prepare(): void {
     const jobs = Object.entries(this.options.sounds).flatMap(([name, { variants = 1 }]) =>
       Array.from({ length: variants }, (_, variant) => ({ name, variant, variants })));
-    const idle = (run: () => void) => ('requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 16));
-    const next = () => {
+    const idle = (run: (deadline?: IdleDeadline) => void) => ('requestIdleCallback' in window ? requestIdleCallback(run, { timeout: 500 }) : setTimeout(run, 16));
+    const make = () => {
       const job = jobs.shift();
       if (!job) return;
       const samples = this.options.sounds[job.name].make(this.rate, job.variant);
@@ -156,7 +166,11 @@ export class SpatialAudio {
       const ready = this.buffers.get(job.name) ?? [];
       ready.push(buffer);
       this.buffers.set(job.name, ready);
-      idle(next);
+    };
+    const next = (deadline?: IdleDeadline) => {
+      // Os curtos saem varios por folga; sem folga, um por vez.
+      do make(); while (jobs.length > 0 && deadline && deadline.timeRemaining() > IDLE_SPARE_MS);
+      if (jobs.length > 0) idle(next);
     };
     idle(next);
   }
@@ -270,7 +284,9 @@ export class SpatialAudio {
   private voice(sound: string, at: Vec3Like, loop: boolean, variant?: number): Voice | null {
     const design = this.options.sounds[sound], ready = this.buffers.get(sound);
     if (!design || !ready) return null;
-    const ctx = this.context!, buffer = ready[(variant ?? Math.floor(Math.random() * ready.length)) % ready.length];
+    const pick = (variant ?? pickVariant(ready.length, this.lastVariant.get(sound), Math.random())) % ready.length;
+    this.lastVariant.set(sound, pick);
+    const ctx = this.context!, buffer = ready[pick];
     const source = new AudioBufferSourceNode(ctx, { buffer, loop });
     const filter = new BiquadFilterNode(ctx, { type: 'lowpass', frequency: 20000, Q: 0.3 });
     const gain = new GainNode(ctx, { gain: 0 });

@@ -19,7 +19,7 @@ export interface PlayOptions {
   gain?: number;
   /** Velocidade: 2 toca uma oitava acima. */
   rate?: number;
-  /** Qual variante; sem isto, uma ao acaso. */
+  /** Qual variante; sem isto, uma ao acaso, nunca a mesma duas vezes seguidas. */
   variant?: number;
 }
 

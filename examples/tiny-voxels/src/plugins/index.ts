@@ -7,6 +7,7 @@ import { FluidPlugin } from './fluid';
 import { DevicePlugin } from './device';
 import { NaturePlugin, songOfBird, songPerch } from './nature';
 import { AmbiencePlugin } from './ambience';
+import { FoleyPlugin } from './foley';
 import { ExplosionPlugin } from './explosion';
 import { physicsPlugin } from '../../../shared/plugins/physics';
 import { biomesPlugin } from './biomes';
@@ -28,7 +29,8 @@ export const tinyPlugins = [
   structuresPlugin,
   new NaturePlugin(),
   new DevicePlugin(),
-  new AmbiencePlugin({ perch: songPerch, songOf: songOfBird })
+  new AmbiencePlugin({ perch: songPerch, songOf: songOfBird }),
+  new FoleyPlugin()
 ];
 
 export * from './sculptor';
@@ -38,3 +40,4 @@ export * from './explosion';
 export * from './device';
 export * from './nature';
 export * from './ambience';
+export * from './foley';

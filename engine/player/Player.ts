@@ -289,6 +289,11 @@ export default class Player {
     return this.gait;
   }
 
+  /** Passos dados andando com um `Gait`, no ritmo do balanco da camera: um pe toca o chao a cada inteiro. */
+  public get strides(): number {
+    return this.distanceWalked;
+  }
+
   /** Current motion in world units per tick (20 per second; 60 with a `Gait`). */
   public get velocity(): Vector3 {
     return this.body.velocity;

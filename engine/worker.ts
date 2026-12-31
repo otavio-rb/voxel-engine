@@ -90,7 +90,7 @@ export {
 } from './physics/AABBPhysics';
 export { bodiesWithin, type BodyInReach } from './physics/bodies';
 export { voxelPhysics, type PhysicsFactory, type PhysicsHost } from './physics/voxelPhysics';
-export type { PhysicsWorld, PhysicsOptions, SpawnOptions } from './physics/PhysicsWorld';
+export type { PhysicsWorld, PhysicsOptions, SpawnOptions, BodyImpact } from './physics/PhysicsWorld';
 export type { LooseBody } from './physics/LooseBody';
 export { solidPiece, type VoxelPiece } from './physics/VoxelPiece';
 export type { PhysicsSolver, SolverBody, SolverFactory, SolverOptions } from './physics/PhysicsSolver';
