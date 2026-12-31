@@ -1,5 +1,5 @@
 import type { EnginePlugin } from '@voxel/engine/worker';
-import { getVolcanoInCell } from '../content/generators/StandardWorldGenerator';
+import { getVolcanoInCell } from '../content/generators/overworldShape';
 import { chat } from './chat';
 
 /** `/volcano`: teleports to the nearest supervolcano of the standard generator. */
