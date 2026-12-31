@@ -1,20 +1,14 @@
 import { synth, type SoundDesign } from '@voxel/engine';
+import { between, dice, type Random } from './dice';
+import { FOLEY } from './foley';
 import { SPECIES, songOf, type Species } from './species';
 
 /**
  * Os sons do mundo, todos gerados por codigo: nenhum arquivo para baixar nem licenca para cuidar.
- * Quem decide quando e onde cada um toca e `plugins/ambience.ts`.
+ * Aqui ficam os que duram e os cantos, tocados por `plugins/ambience.ts`; os do que se faz e do que cai
+ * vem de `foley.ts`.
  */
 const { addTone, filter, level, mix, noise, swell } = synth;
-
-type Random = () => number;
-/** Aleatorio que se repete: o mesmo som em toda visita. */
-const dice = (seed: number): Random => {
-  const values = noise(4096, seed);
-  let i = 0;
-  return () => values[i++ % values.length] * 0.5 + 0.5;
-};
-const between = (r: Random, a: number, b: number) => a + (b - a) * r();
 
 /** Bolhas estourando: cada uma e um pio curto que sobe. E o que faz agua soar como agua. */
 function bubbles(out: Float32Array, rate: number, perSecond: number, low: number, high: number, gain: number, seed: number): void {
@@ -116,5 +110,6 @@ export const SOUNDS: Record<string, SoundDesign> = {
   brook: { make: brook, near: 1.6, far: 13, gain: 0.27 },
   wind: { make: wind, gain: 0.25 },
   leaves: { make: leaves, gain: 0.2 },
-  ...Object.fromEntries(SPECIES.map((species, i) => [songOf(species), song(species, i)]))
+  ...Object.fromEntries(SPECIES.map((species, i) => [songOf(species), song(species, i)])),
+  ...FOLEY
 };

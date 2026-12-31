@@ -75,6 +75,25 @@ test('fisica', async (t) => {
     w.physics.dispose();
   });
 
+  await t.test('bater no chao avisa uma vez, com a velocidade da queda; empurrar e descansar nao', async () => {
+    const w = make((x, y) => y < 0 ? ROCK : AIR), hits = [];
+    await w.physics.ready;
+    w.physics.events.on('body:impact', (hit) => hits.push(hit));
+    const body = w.physics.spawn(P.solidPiece(ROCK, 1), new Vector3(0.5, 5.5, 0.5));
+    w.settle(10);
+    // Cinco blocos de queda: raiz de 2gh, perto de 9,9 blocos por segundo.
+    near(hits[0].speed, 9.9, 0.8, 'velocidade');
+    assert.equal(hits[0].body, body);
+    near(hits[0].at.y, 0, 0.3, 'embaixo do corpo');
+    assert.ok(hits.length <= 2, `${hits.length} avisos`);
+    hits.length = 0;
+    w.run(1);
+    w.physics.nudge(body, new Vector3(0, 3, 0));
+    w.run(0.1);
+    assert.equal(hits.length, 0, 'empurrao nao e batida');
+    w.physics.dispose();
+  });
+
   await t.test('cortar a base solta so a parte de cima, sem perder nem repetir voxel', async () => {
     // Uma torre de madeira ao lado de um muro que nao encosta nela, com capim no topo.
     const tower = (x, y, z) => y < 0 ? ROCK : x >= 0 && x < 2 && z >= 0 && z < 2 ? (y < 12 ? WOOD : y === 12 ? GRASS : AIR) : x === 5 && y < 8 ? ROCK : AIR;

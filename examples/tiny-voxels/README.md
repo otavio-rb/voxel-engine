@@ -140,8 +140,8 @@ ambiente muda em dezenas de metros, o chao em degraus de poucos centimetros.
 
 ## Som
 
-Vento, folhas, agua e passaros, gerados por codigo em `src/sounds.ts`: nao ha arquivo de audio nem
-licenca envolvida. O recurso e da engine (`engine/audio/`) e serve para qualquer jogo:
+Vento, folhas, agua e passaros (`src/sounds.ts`), e quebrar, por, andar, pular, nadar e cair
+(`src/foley.ts`), gerados por codigo: nao ha arquivo de audio nem licenca envolvida. O recurso e da engine (`engine/audio/`) e serve para qualquer jogo:
 
 | parte | onde roda | o que faz |
 | --- | --- | --- |
@@ -154,6 +154,13 @@ licenca envolvida. O recurso e da engine (`engine/audio/`) e serve para qualquer
 cantam das copas de dia. O plugin aceita outro vento (`wind`) e outros poleiros (`perch`), e um
 passaro de verdade pode cantar com `ctx.sound.play(songOf('thrush'), posicao)`. O volume fica na
 pausa. O navegador so libera som depois do primeiro toque, clique ou tecla.
+
+`src/plugins/foley.ts` toca o que o jogador faz e o que desaba. Cada bloco tem um material
+(`src/content/materials.ts`), e cada material, uma receita usada para quebrar, por e pisar. Um tom novo
+da paleta cai num material pelo nome; sem nenhum que case, e pedra. Os passos seguem `player.strides`, no
+ritmo do balanco da camera, e as batidas vem de `body:impact`, da fisica. O que acontece quase junto e
+agrupado (`SoundGroup`): derrubar uma casa sao dois sons por vez, e nao centenas. `tests/foley.test.mjs`
+mede os volumes: passo abaixo de por, por abaixo de quebrar, quebrar abaixo da cachoeira.
 
 ## Rodando
 
@@ -189,8 +196,9 @@ e `/spring` derramam fluido na mira, `/scale 0.9` muda a escala do personagem.
 ```
 src/
   content/      blocos, dimensao e o gerador de mundo (`world/`)
-  plugins/      escultor (pincel de cavar e construir), jogador, fluidos e som ambiente
-  sounds.ts     os sons, gerados por codigo
+  plugins/      escultor (pincel de cavar e construir), jogador, fluidos e sons
+  sounds.ts     os sons do ambiente, gerados por codigo
+  foley.ts      os sons do que se faz e do que cai
   main.ts       menu, atalhos e a interface comum dos exemplos (`examples/shared/ui/UI.ts` e o CSS dela)
   workers/      entradas do engine worker, do chunk worker e do worker de fluido
 ```

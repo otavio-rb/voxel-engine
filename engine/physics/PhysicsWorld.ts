@@ -83,6 +83,15 @@ export interface SpawnOptions {
   restitution?: number;
 }
 
+/** `body:impact`: um corpo bateu em alguma coisa. */
+export interface BodyImpact {
+  body: LooseBody;
+  /** Velocidade que a batida tirou dele num passo, em blocos por segundo. */
+  speed: number;
+  /** Embaixo do corpo, em voxels. */
+  at: Vector3;
+}
+
 /** Um empurrao recente, que tambem vale para o que ele mesmo soltou e ainda vai virar corpo. */
 interface Blow { center: Vector3; radius: number; speed: number; maxImpulse: number; until: number }
 
@@ -91,6 +100,8 @@ const CRUMB_SECONDS = 8;
 /** Preso por falta de chunk por mais que isto, o corpo sai do mundo. */
 const HELD_SECONDS = 20;
 const MAX_STEPS = 2;
+/** Abaixo disto, em blocos por segundo, e so um corpo se ajeitando. */
+const IMPACT_SPEED = 0.8;
 
 /**
  * Corpos rigidos feitos de voxels: caem, tombam, empilham e param.
@@ -98,6 +109,7 @@ const MAX_STEPS = 2;
  * Roda em passo fixo, no tick; o desenho interpola entre os dois ultimos passos. O terreno so vira
  * colisor em volta de corpos, e segue as edicoes do mundo. Depois de uma edicao, o que perdeu o apoio sai
  * da grade e vira corpo (`body:detached` em `events`), num trabalho dividido entre os ticks.
+ * Uma batida emite `body:impact` ({ body, speed, at }).
  *
  * Articulacao, veiculo e boneco entrariam em `PhysicsSolver`, ligando corpos por `id`. Boiar seria uma forca
  * por corpo em `simulate`, com a agua lida pelo `blockAt` dele. Em rede, quem manda enviaria as pecas ao criar
@@ -218,7 +230,8 @@ export class PhysicsWorld {
       this.solver!.applyImpulse(body.id, this.b.copy(change).multiplyScalar(body.mass.mass), at);
       body.sleeping = false;
       body.restedFor = 0;
-    } else body.velocity.add(change);
+    }
+    body.velocity.add(change);
   }
 
   /** O primeiro corpo que um raio encontra, e a que distancia; `direction` tem comprimento 1. */
@@ -393,13 +406,20 @@ export class PhysicsWorld {
 
     solver.step(dt);
 
+    const hits: BodyImpact[] = [];
     for (const body of this.live) {
       body.keepPose();
       if (body.held || body.sleeping) continue;
       solver.read(body.id, body.position, body.rotation);
+      // O que o passo mudou alem da gravidade veio de um contato.
+      this.a.copy(body.velocity).setY(body.velocity.y - this.options.gravity * this.unit * dt);
       solver.velocity(body.id, body.velocity);
       body.poseChanged();
+      const speed = this.a.distanceTo(body.velocity) / this.unit;
+      if (speed > IMPACT_SPEED) hits.push({ body, speed, at: new Vector3(body.position.x, body.bounds.minY, body.position.z) });
     }
+    // Fora do laco: quem ouve pode por ou tirar corpos.
+    for (const hit of hits) if (this.live.has(hit.body)) this.events.emit('body:impact', hit);
     if (this.stepCount % 30 === 0) {
       this.sweep();
       terrain.forget(this.stepCount);
