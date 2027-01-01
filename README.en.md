@@ -92,7 +92,6 @@ import { registerContent } from './content';
 runEngineWorker({
   setup: registerContent,
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-  hotbar: [1, 2, 3],
   spawnPoint: { x: 0, y: 60, z: 0 }
 });
 ```
@@ -109,7 +108,7 @@ runChunkWorker({ setup: registerContent });
 **content.ts**: blocks and generator, used by both workers
 
 ```ts
-import { blockRegistry, worldGeneratorRegistry, type ChunkContext } from '@voxel/engine/chunk-worker';
+import { blockRegistry, createWorld, worldGeneratorRegistry } from '@voxel/engine/chunk-worker';
 
 export function registerContent(): void {
   blockRegistry.register({ id: 1, name: 'stone', color: 0x8a8d93 });
@@ -119,21 +118,12 @@ export function registerContent(): void {
     solid: false, opaque: false, transparent: true, fluid: true, flows: true, swimmable: true
   });
 
-  worldGeneratorRegistry.register({
+  worldGeneratorRegistry.register(createWorld({
     id: 'default',
-    generate(ctx: ChunkContext) {
-      for (let x = ctx.startX; x < ctx.endX; x++) {
-        for (let z = ctx.startZ; z < ctx.endZ; z++) {
-          const height = Math.floor(24 + ctx.octaveBaseNoise(x, z, 1, 4) * 14);
-          for (let y = ctx.startY; y < ctx.endY; y++) {
-            if (y < height) ctx.setBlock(x, y, z, 1);
-            else if (y === height) ctx.setBlock(x, y, z, 2);
-            else if (y <= 20) ctx.setBlock(x, y, z, 3);
-          }
-        }
-      }
-    }
-  });
+    layers: { top: { blockId: 2, depth: 1 }, stoneBlockId: 1 },
+    water: { blockId: 3, level: 40 },
+    caves: true
+  }));
 }
 ```
 
@@ -156,14 +146,14 @@ engine/
   chunk-worker.ts   chunk worker and fluid worker entry: @voxel/engine/chunk-worker
   blocks/ chunk/ world/ dimension/     blocks, volumes, generation, streaming and dimensions
   render/ effects/ camera/             mesh, raymarching, effects and orbit camera
-  physics/ player/ entities/           collision, fluids, player and entities
+  physics/ player/ entities/           collision, rigid bodies, fluids, player and entities
   runtime/ core/ utils/                workers, commands, events and fixed loop
 examples/           applications that use the engine through its API
 docs/               documentation, in Portuguese and English
 tests/              tests, run with node --test
 ```
 
-`engine/` never imports from `examples/`. The `npm run check` command verifies it.
+`engine/` never imports from `examples/` nor speaks of game rules: modes, the block bar and chat live in `examples/shared/` and in each example. The `npm run check` command verifies it.
 
 ## Documentation
 

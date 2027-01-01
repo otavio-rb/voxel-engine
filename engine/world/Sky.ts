@@ -1,5 +1,6 @@
 import { DirectionalLight, AmbientLight, Group, Mesh, PlaneGeometry, ShaderMaterial, Vector3, Color, PerspectiveCamera, DoubleSide, SphereGeometry, BackSide, AdditiveBlending, BufferGeometry, BufferAttribute, PointsMaterial, Points } from 'three';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
+import { clearEnvironment, type Environment } from './Environment';
 
 /**
  * Cor do domo numa direcao, sem estrelas. Compartilhada com o raymarch, cuja nevoa precisa
@@ -195,11 +196,8 @@ export default class Sky extends Group {
     this.add(this.sunMesh, this.moonMesh);
   }
 
-  public weatherDaylightFactor = 1.0;
-  public weatherCloudDensity = 0.0;
-  public weatherCloudColor: Color | null = null;
-  public weatherSkyColor: Color | null = null;
-  public weatherLightningFlash = 0.0;
+  /** Troque por `ProceduralWorld.setEnvironment`. */
+  public environment: Environment = clearEnvironment();
 
   private initClouds(): void {
     // Full atmospheric sphere proxy centered on camera
@@ -272,7 +270,7 @@ export default class Sky extends Group {
           vec2 pXZ = (p.xz + wind.xz * 0.25) * 0.0016;
           float macro = noise3D(vec3(pXZ, 0.0)) * 0.70 + noise3D(vec3(pXZ * 2.3, 0.8)) * 0.30;
 
-          // Clear day: ~40% coverage leaving open blue sky; stormy weather fills in smoothly
+          // Clear day: ~40% coverage leaving open blue sky; a covered sky fills in smoothly
           float coverage = mix(0.40, 0.14, clamp(uDensity, 0.0, 1.0));
           float cloudBase = smoothstep(coverage, coverage + 0.24, macro);
           if (cloudBase <= 0.001) return 0.0;
@@ -445,7 +443,7 @@ export default class Sky extends Group {
       const t = Math.min(1, Math.max(0, (sunHeight + 0.25) / 0.5));
       light = 0.2 + 0.8 * t * t * (3 - 2 * t);
     }
-    return light * Math.max(0.05, Math.min(1.0, this.weatherDaylightFactor));
+    return light * Math.max(0.05, Math.min(1.0, this.environment.daylight));
   }
 
   tick(camera: PerspectiveCamera, delta: number = 16.6667): void {
@@ -473,7 +471,7 @@ export default class Sky extends Group {
     const isDay = sunHeight > 0;
     
     this.directional.position.copy(this.sunMesh.position);
-    this.directional.intensity = atm.hasSun ? Math.max(0, sunHeight * 1.5 * this.weatherDaylightFactor) : 0;
+    this.directional.intensity = atm.hasSun ? Math.max(0, sunHeight * 1.5 * this.environment.daylight) : 0;
     
     const daySkyColor = new Color(atm.daySkyColor);
     const nightSkyColor = new Color(atm.nightSkyColor);
@@ -481,7 +479,7 @@ export default class Sky extends Group {
     const ambientDay = new Color(atm.ambientDayColor);
     const ambientNight = new Color(atm.ambientNightColor);
     const minAmbient = atm.ambientIntensity ?? 0.6;
-    const cloudVisible = (atm.hasClouds || this.weatherCloudDensity > 0.05) ? 0.6 + this.weatherCloudDensity * 0.4 : 0.0;
+    const cloudVisible = (atm.hasClouds || this.environment.cloudCover > 0.05) ? 0.6 + this.environment.cloudCover * 0.4 : 0.0;
     const starsVisible = atm.starsVisible !== undefined ? atm.starsVisible : Math.max(0, -sunHeight);
 
     // ── Cor da luz direta ao longo do dia ──────────────────────────────────
@@ -501,28 +499,28 @@ export default class Sky extends Group {
     }
 
     this.ambient.color.lerpColors(ambientNight, ambientDay, Math.max(0, sunHeight));
-    if (this.weatherSkyColor) {
-      this.ambient.color.lerp(this.weatherSkyColor, 0.7);
-      daySkyColor.lerp(this.weatherSkyColor, 0.75);
-      horizonColor.lerp(this.weatherSkyColor, 0.65);
+    if (this.environment.skyColor) {
+      this.ambient.color.lerp(this.environment.skyColor, 0.7);
+      daySkyColor.lerp(this.environment.skyColor, 0.75);
+      horizonColor.lerp(this.environment.skyColor, 0.65);
     }
-    if (this.weatherLightningFlash > 0.01) {
+    if (this.environment.flash > 0.01) {
       const flashCol = new Color(0.9, 0.95, 1.0);
-      this.ambient.color.lerp(flashCol, Math.min(1.0, this.weatherLightningFlash * 0.8));
+      this.ambient.color.lerp(flashCol, Math.min(1.0, this.environment.flash * 0.8));
     }
 
-    this.ambient.intensity = (isDay ? (atm.ambientIntensity ?? 0.7) : minAmbient) * (0.3 + 0.7 * this.weatherDaylightFactor);
-    this.sunMesh.visible = atm.hasSun && this.weatherCloudDensity < 0.85;
-    this.moonMesh.visible = atm.hasMoon && this.weatherCloudDensity < 0.85;
+    this.ambient.intensity = (isDay ? (atm.ambientIntensity ?? 0.7) : minAmbient) * (0.3 + 0.7 * this.environment.daylight);
+    this.sunMesh.visible = atm.hasSun && this.environment.cloudCover < 0.85;
+    this.moonMesh.visible = atm.hasMoon && this.environment.cloudCover < 0.85;
 
     this.sunMaterial.uniforms.uTime.value += 0.016 * dtScale;
     this.moonMaterial.uniforms.uTime.value += 0.016 * dtScale;
     this.cloudsMaterial.uniforms.uTime.value += 0.016 * dtScale;
-    this.cloudsMaterial.uniforms.uDensity.value = this.weatherCloudDensity;
-    this.cloudsMaterial.uniforms.uFlash.value = this.weatherLightningFlash;
+    this.cloudsMaterial.uniforms.uDensity.value = this.environment.cloudCover;
+    this.cloudsMaterial.uniforms.uFlash.value = this.environment.flash;
     
     this.skyMaterial.uniforms.uTime.value += 0.01 * dtScale;
-    this.skyMaterial.uniforms.uIsSpace.value = this.weatherCloudDensity > 0.5 ? 0.0 : starsVisible;
+    this.skyMaterial.uniforms.uIsSpace.value = this.environment.cloudCover > 0.5 ? 0.0 : starsVisible;
 
     this.skyMaterial.uniforms.uSunHeight.value = atm.hasDayNightCycle ? sunHeight : 1.0;
     this.skyMaterial.uniforms.uDayColor.value.copy(daySkyColor);
@@ -533,8 +531,8 @@ export default class Sky extends Group {
     this.moonMesh.lookAt(camera.position);
 
     const cloudColor = new Color(atm.cloudColor ?? 0xffffff);
-    if (this.weatherCloudColor) {
-      cloudColor.lerp(this.weatherCloudColor, 0.85);
+    if (this.environment.cloudColor) {
+      cloudColor.lerp(this.environment.cloudColor, 0.85);
     }
     this.cloudsMaterial.uniforms.uCloudBaseColor.value.copy(cloudColor);
     this.cloudsMaterial.uniforms.uSunDirection.value.copy(this.directional.position).normalize();

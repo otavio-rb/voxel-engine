@@ -72,6 +72,19 @@ test('volta do toro: o chunk novo ocupa o lugar do que saiu, uma janela adiante'
   assertChunk(read, fresh, span, -span, span);
 });
 
+test('volta do toro: remover o chunk velho depois de o novo chegar nao apaga o novo', async (t) => {
+  // Um salto longo: a fila de descarga anda por partes, e os workers respondem antes de ela acabar.
+  const { map, read } = await setup(t);
+  const span = map.nx * 8, before = map.slotsUsed, fresh = terrain(6);
+  map.uploadChunk('old', 0, 0, 0, terrain(5));
+  map.uploadChunk('new', span, 0, 0, fresh);
+  map.removeChunk('old', 0, 0, 0);
+  assertChunk(read, fresh, span, 0, 0);
+  map.removeChunk('new', span, 0, 0);
+  assertChunk(read, new Int8Array(S ** 3).fill(-1), span, 0, 0);
+  assert.equal(map.slotsUsed, before);
+});
+
 test('edicao: enviar so os bricks tocados da no mesmo que enviar o chunk inteiro', async (t) => {
   const { map, renderer, read } = await setup(t);
   const rnd = random(7);
@@ -157,6 +170,17 @@ test('agua: fica no atlas e fora da mascara, com a marca no brick; lava conta co
   blocks[index(28, 25, 3)] = 60;
   for (const x of [20, 28]) map.uploadBrick('c', 0, 0, 0, blocks, (0 * 4 + 3) * 4 + (x >> 3));
   assertChunk(read, blocks, 0, 0, 0);
+
+  // Agua andando no meio do ar: um lote de bricks so dela, sem dizer que ha solido novo.
+  for (let step = 0; step < 6; step++) {
+    for (let y = 24; y < 32; y++) for (let z = 0; z < S; z++) for (let x = 16; x < S; x++) blocks[index(x, y, z)] = (x + y + z + step) % 5 < 2 ? 60 : -1;
+    const locals = [];
+    for (let z = 0; z < 4; z++) for (const x of [2, 3]) locals.push((z * 4 + 3) * 4 + x);
+    renderer.gl.writes.length = 0;
+    map.uploadBricks('c', 0, 0, 0, blocks, locals);
+    assertChunk(read, blocks, 0, 0, 0);
+    if (step > 0) assert.equal(renderer.gl.writes.length, locals.length, 'so o atlas, uma vez por brick');
+  }
 });
 
 test('luzes: refazer os bricks editados da no mesmo que varrer o chunk', async (t) => {

@@ -9,6 +9,11 @@ export interface ChunkRenderer {
   chunkArrived(chunk: LoadedChunk, presumedSky: boolean): void;
   /** Um voxel foi gravado, e os dados do chunk ja estao atualizados. */
   voxelChanged(chunk: LoadedChunk, index: number, lx: number, ly: number, lz: number): void;
+  /**
+   * No brick deste voxel so mudou fluido transparente e sem luz: nem sombra nem luz mudam com ele.
+   * Uma chamada por brick basta. Quem nao tem atalho para isso recebe `voxelChanged` por voxel.
+   */
+  fluidChanged?(chunk: LoadedChunk, lx: number, ly: number, lz: number): void;
   /** O chunk foi reescrito por dentro, e nao se sabe onde. */
   chunkRewritten(chunk: LoadedChunk): void;
   /** Fim de um lote de `voxelChanged` que precisa aparecer junto. */

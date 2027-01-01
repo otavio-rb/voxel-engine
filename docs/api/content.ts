@@ -229,8 +229,7 @@ export function registerDocsContent(): void {
     ...DEFAULT_DIMENSION,
     id: 'docs-overworld',
     name: 'Docs Overworld',
-    generatorId: 'docs-terreno',
-    accentColor: 0x4488ff
+    generatorId: 'docs-terreno'
   });
 
   dimensionRegistry.register({
@@ -238,7 +237,6 @@ export function registerDocsContent(): void {
     id: 'docs-abismo',
     name: 'Abismo',
     generatorId: 'docs-arcos',
-    accentColor: 0x7c3aed,
     physics: { ...DEFAULT_DIMENSION.physics, gravity: DEFAULT_DIMENSION.physics.gravity * 0.5 },
     atmosphere: {
       ...DEFAULT_DIMENSION.atmosphere,

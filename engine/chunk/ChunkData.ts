@@ -101,12 +101,7 @@ export default class ChunkData implements ChunkContext {
   }
 
   private generate(): void {
-    // Unknown generator IDs fall back to the first registered one; with none, the chunk stays empty.
-    const generator = worldGeneratorRegistry.get(this.worldParams.worldType || '') ?? worldGeneratorRegistry.getAll()[0];
-
-    if (generator) {
-      generator.generate(this);
-    }
+    worldGeneratorRegistry.resolve(this.worldParams.worldType)?.generate(this);
   }
 
   public getData(): ChunkDataResult {

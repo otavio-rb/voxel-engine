@@ -1,15 +1,15 @@
-import {
-  BufferAttribute, BufferGeometry, Mesh, type Group, type PerspectiveCamera, type ShaderMaterial
-} from 'three';
-import { blockRegistry } from '../blocks/BlockRegistry';
+import type { Group, Mesh, PerspectiveCamera, ShaderMaterial } from 'three';
+import { blocksSight } from '../chunk/sightThrough';
 import type { FrameProfiler } from '../core/FrameProfiler';
 import { SHADOW_LAYER } from '../render/ShadowMap';
 import type {
-  ChunkBorders, ChunkDataResult, ChunkWaterBorders, GeometryData, WorkerResponse, WorldParams
+  ChunkBorders, ChunkDataResult, ChunkWaterBorders, PackedGeometry, WorkerResponse, WorldParams
 } from '../types';
+import { ChunkSight } from './ChunkSight';
 import type { ChunkRenderer } from './ChunkRenderer';
 import type { ChunkStore, LoadedChunk } from './ChunkStore';
 import { LightEngine } from './LightEngine';
+import { terrainMesh } from './terrainMesh';
 import type WorkerPool from './WorkerPool';
 
 export interface MeshChunksOptions {
@@ -21,9 +21,15 @@ export interface MeshChunksOptions {
   greedyMeshing: boolean;
   /** Limites de distancia (em chunks) de cada anel de LOD; vazio = sempre resolucao cheia. */
   lodRings: number[];
+  /** Cada chunk sobe do chao no primeiro segundo dele. */
+  riseAnimation: boolean;
   opaque: ShaderMaterial;
   water: ShaderMaterial;
 }
+
+/** A subida de um chunk novo: de quantos voxels abaixo ele vem, e em quantos segundos. */
+const RISE_HEIGHT = 25;
+const RISE_SECONDS = 1;
 
 export interface MeshHost {
   /** Chunk da camera, em coordenadas de chunk; infinito antes do primeiro carregamento. */
@@ -51,9 +57,15 @@ export class MeshChunks implements ChunkRenderer {
   /** Sobe a cada troca de mundo; malha pedida antes disso e ignorada quando chega. */
   private epoch = 0;
 
-  private isDebugMode     = true;  // player starts in debug, no occlusion culling
-  private occlusionTick   = 0;
-  private occlusionDirty  = false; // set to true whenever mode or chunks change
+  /** Chunks que ainda estao subindo. */
+  private readonly rising = new Set<LoadedChunk>();
+
+  private readonly sight = new ChunkSight();
+  /** Algum chunk entrou, saiu ou abriu passagem desde a ultima busca. */
+  private sightDirty = false;
+  /** De onde foi a ultima busca. Vazio: tudo aparece. */
+  private sightFrom = '';
+  private sightAge = 0;
 
   constructor(
     private readonly store: ChunkStore,
@@ -82,6 +94,8 @@ export class MeshChunks implements ChunkRenderer {
 
   public remove(chunk: LoadedChunk): void {
     this.destroyMeshes(chunk);
+    this.rising.delete(chunk);
+    this.sightDirty = true;
     this.light.unlink(chunk);
     this.staleRebuildChunks.delete(chunk.key);
   }
@@ -89,6 +103,8 @@ export class MeshChunks implements ChunkRenderer {
   public clear(): void {
     for (const chunk of this.store.loaded.values()) this.destroyMeshes(chunk);
     this.epoch++;
+    this.rising.clear();
+    this.sightDirty = true;
     this.stitchQueue.length = 0;
     this.rebuildMeshQueue.length = 0;
     this.rebuildQueue.length = 0;
@@ -121,27 +137,14 @@ export class MeshChunks implements ChunkRenderer {
       const nextRebuild = this.rebuildMeshQueue.shift();
       if (nextRebuild && this.store.loaded.has(nextRebuild.chunkKey)) {
         const chunk = this.store.loaded.get(nextRebuild.chunkKey)!;
-        let creationTime: number;
-
         if (!chunk.hasAnimated) {
-          // First time this chunk is receiving a mesh: start the rise animation!
           chunk.hasAnimated = true;
           chunk.animationStartTime = now;
-          creationTime = now;
-        } else if (
-          chunk.animationStartTime !== undefined &&
-          (now - chunk.animationStartTime) < 1.0
-        ) {
-          // Still rising (e.g. neighbour border rebuild shortly after spawn):
-          // keep original start time so the chunk continues smoothly without popping
-          creationTime = chunk.animationStartTime;
-        } else {
-          // Chunk is already in place and animated; render immediately without rise
-          creationTime = now - 10.0;
+          if (this.options.riseAnimation) this.rising.add(chunk);
         }
 
         const applyStart = performance.now();
-        this.applyChunkData(nextRebuild, creationTime);
+        this.applyChunkData(nextRebuild);
         profiler?.add('malha:aplicar', performance.now() - applyStart);
       }
     }
@@ -168,13 +171,8 @@ export class MeshChunks implements ChunkRenderer {
       itemsProcessed++;
     }
 
-    // 4. Neighbor-solidity occlusion culling (throttled — runs every 15 frames ~250ms @ 60fps)
-    this.occlusionTick++;
-    if (this.occlusionTick >= 15 || this.occlusionDirty) {
-      this.occlusionTick = 0;
-      this.occlusionDirty = false;
-      this.updateOcclusion();
-    }
+    this.tickRise(now);
+    this.updateSight();
   }
 
   /** Chunks que cruzaram a fronteira de um anel precisam de uma malha nova no novo passo. */
@@ -229,7 +227,7 @@ export class MeshChunks implements ChunkRenderer {
     }
   }
 
-  private applyChunkData(response: WorkerResponse, uTime: number): void {
+  private applyChunkData(response: WorkerResponse): void {
     const chunk = this.store.loaded.get(response.chunkKey);
     if (!chunk) return;
 
@@ -237,14 +235,14 @@ export class MeshChunks implements ChunkRenderer {
     // snapshot from dispatch time and would undo edits made while the job was in flight.
     this.destroyMeshes(chunk);
 
-    if (response.opaque && response.opaque.positions.length > 3) {
-        chunk.opaqueMesh = this.buildSingleMesh(response.opaque, uTime, this.options.opaque);
-        this.group.add(chunk.opaqueMesh);
+    if (response.sight?.some((exits, face) => exits !== chunk.sight?.[face])) {
+      chunk.sight = response.sight;
+      this.sightDirty = true;
     }
-    if (response.water && response.water.positions.length > 3) {
-        chunk.waterMesh = this.buildSingleMesh(response.water, uTime, this.options.water);
-        this.group.add(chunk.waterMesh);
-    }
+    // A malha nova herda se o chunk esta a vista; a busca so roda se algo mudou.
+    if (response.opaque?.indices.length) chunk.opaqueMesh = this.buildMesh(chunk, response.opaque, this.options.opaque);
+    if (response.water?.indices.length) chunk.waterMesh = this.buildMesh(chunk, response.water, this.options.water);
+    this.place(chunk, 0);
     chunk.hasAnimated = true;
 
     if (!chunk.readyNotified) {
@@ -253,37 +251,36 @@ export class MeshChunks implements ChunkRenderer {
     }
   }
 
-  private buildSingleMesh(data: GeometryData, creationTime: number, material: ShaderMaterial): Mesh {
-    const geometry = new BufferGeometry();
-    geometry.setAttribute('position',     new BufferAttribute(data.positions, 3));
-    geometry.setAttribute('normal',       new BufferAttribute(data.normals,   3));
-    geometry.setAttribute('color',        new BufferAttribute(data.colors,    3));
-    geometry.setAttribute('ao',           new BufferAttribute(data.ao,        1));
-    geometry.setAttribute('light',        new BufferAttribute(data.light,     2));
-    geometry.setAttribute('uv',           new BufferAttribute(data.uvs,       2));
-
-    data.creationTime.fill(creationTime);
-    geometry.setAttribute('creationTime', new BufferAttribute(data.creationTime, 1));
-
-    geometry.setIndex(new BufferAttribute(data.vertices, 1));
-
-    // Compute bounding sphere immediately so Three.js frustum culling
-    // works without lazy per-frame computation on the main thread.
-    geometry.computeBoundingSphere();
-    if (geometry.boundingSphere) {
-      // Expand bounding sphere so frustum culling does not clip the chunk while it rises from below
-      geometry.boundingSphere.radius += 30.0 * this.options.voxelsPerBlock;
-    }
-
-    const mesh = new Mesh(geometry, material);
-    mesh.frustumCulled = true;
-    // O vertice ja esta em coordenada de mundo e a malha nunca se move: recompor a matriz de
-    // cada uma, duas vezes por quadro (sombra e cena), era trabalho para nada.
+  private buildMesh(chunk: LoadedChunk, data: PackedGeometry, material: ShaderMaterial): Mesh {
+    const mesh = terrainMesh(data, material);
+    // `place` escreve a matriz direto: recompor a de cada malha, duas vezes por quadro (sombra e
+    // cena), era trabalho para nada.
     mesh.matrixAutoUpdate = false;
     mesh.matrixWorldAutoUpdate = false;
-    // So o terreno opaco projeta sombra. A agua e transparente e o ceu cobriria tudo.
-    if (material === this.options.opaque) mesh.layers.enable(SHADOW_LAYER);
+    if (chunk.hidden) mesh.layers.disable(0);
+    // So o terreno opaco projeta sombra, e so onde bate sol: caverna fechada nao entra no mapa.
+    if (material === this.options.opaque && data.skyLit) mesh.layers.enable(SHADOW_LAYER);
+    this.group.add(mesh);
     return mesh;
+  }
+
+  /** Poe as malhas do chunk no lugar, `sink` voxels abaixo dele. */
+  private place(chunk: LoadedChunk, sink: number): void {
+    const { startX, startY, startZ } = chunk.data;
+    for (const mesh of [chunk.opaqueMesh, chunk.waterMesh]) {
+      if (!mesh) continue;
+      mesh.position.set(startX, startY - sink, startZ);
+      mesh.updateMatrix();
+      mesh.matrixWorld.copy(mesh.matrix);
+    }
+  }
+
+  private tickRise(now: number): void {
+    for (const chunk of this.rising) {
+      const left = Math.max(0, 1 - (now - (chunk.animationStartTime ?? now)) / RISE_SECONDS);
+      this.place(chunk, left * left * RISE_HEIGHT);
+      if (left === 0) this.rising.delete(chunk);
+    }
   }
 
   private destroyMeshes(chunk: LoadedChunk): void {
@@ -431,94 +428,36 @@ export class MeshChunks implements ChunkRenderer {
     };
   }
 
-  /** Called by Player when switching between debug/survival modes. */
-  public setDebugMode(debug: boolean): void {
-    this.isDebugMode = debug;
-    if (debug) {
-      // Immediately reveal all chunks when entering debug mode
-      for (const chunk of this.store.loaded.values()) {
-        if (chunk.opaqueMesh) chunk.opaqueMesh.visible = true;
-        if (chunk.waterMesh)  chunk.waterMesh.visible  = true;
+  /** Esconde da camera, mas nao da sombra, os chunks que ela nao tem como enxergar. */
+  private updateSight(): void {
+    this.sightAge++;
+    const { position } = this.options.camera;
+    const eye = [position.x, position.y, position.z];
+    // Dentro da pedra (voando, ou com a cabeca enfiada num bloco) enxerga-se por dentro das faces.
+    const buried = blocksSight(this.store.getBlock(Math.floor(eye[0]), Math.floor(eye[1]), Math.floor(eye[2])));
+
+    // O balanco do passo e o quadro entre dois ticks movem o olho um pouco alem daqui.
+    const margin = this.options.voxelsPerBlock;
+    const min = eye.map(v => Math.floor((v - margin) / this.chunkSize));
+    const max = eye.map(v => Math.floor((v + margin) / this.chunkSize));
+    const from = buried ? '' : `${min}|${max}`;
+    // Carregando, chega chunk em todo tick: seis buscas por segundo bastam para eles.
+    if (from === this.sightFrom && !(this.sightDirty && this.sightAge >= 10)) return;
+    this.sightFrom = from;
+    this.sightDirty = false;
+    this.sightAge = 0;
+
+    const chunks = [...this.store.loaded.values()];
+    const visible = buried ? null : this.sight.find(chunks.map(({ data, sight }) => ({
+      cx: data.startX / this.chunkSize, cy: data.startY / this.chunkSize, cz: data.startZ / this.chunkSize, sight
+    })), { min, max });
+    chunks.forEach((chunk, i) => {
+      const hidden = visible !== null && visible[i] === 0;
+      if (chunk.hidden === hidden) return;
+      chunk.hidden = hidden;
+      for (const mesh of [chunk.opaqueMesh, chunk.waterMesh]) {
+        if (hidden) mesh?.layers.disable(0); else mesh?.layers.enable(0);
       }
-    } else {
-      // Force immediate occlusion pass when switching to survival
-      this.occlusionDirty = true;
-    }
-  }
-
-  /** Returns true if every block in a border slice is opaque solid. */
-  private isBorderSolid(border: Int16Array | undefined): boolean {
-    if (!border) return false; // neighbour not loaded = unknown, treat as open
-    for (let i = 0; i < border.length; i++) {
-      if (!blockRegistry.isOpaque(border[i])) return false;
-    }
-    return true;
-  }
-
-  /**
-   * A chunk is "enclosed" when ALL 6 neighbouring chunks have a fully solid
-   * face pressed against it — meaning no light (or player view) can enter.
-   *
-   * The key fix: we must look at the NEIGHBOUR's border slice that faces THIS
-   * chunk, not this chunk's own borders.
-   *   - negX neighbour's posX face seals our left side
-   *   - posX neighbour's negX face seals our right side
-   *   - etc.
-   */
-  private isChunkEnclosed(chunk: LoadedChunk): boolean {
-    const { startX, startY, startZ } = chunk.data;
-    const s = this.chunkSize;
-
-    const nxChunk = this.store.loaded.get(this.store.chunkKey(startX - s, startY, startZ));
-    const pxChunk = this.store.loaded.get(this.store.chunkKey(startX + s, startY, startZ));
-    const nyChunk = this.store.loaded.get(this.store.chunkKey(startX, startY - s, startZ));
-    const pyChunk = this.store.loaded.get(this.store.chunkKey(startX, startY + s, startZ));
-    const nzChunk = this.store.loaded.get(this.store.chunkKey(startX, startY, startZ - s));
-    const pzChunk = this.store.loaded.get(this.store.chunkKey(startX, startY, startZ + s));
-
-    // Each neighbour's face that touches this chunk must be fully solid.
-    // If a neighbour is not loaded we cannot confirm the seal → not enclosed.
-    return (
-      this.isBorderSolid(nxChunk?.borders.posX) &&
-      this.isBorderSolid(pxChunk?.borders.negX) &&
-      this.isBorderSolid(nyChunk?.borders.posY) &&
-      this.isBorderSolid(pyChunk?.borders.negY) &&
-      this.isBorderSolid(nzChunk?.borders.posZ) &&
-      this.isBorderSolid(pzChunk?.borders.negZ)
-    );
-  }
-
-  /**
-   * Hides meshes of fully-enclosed chunks.
-   * Skipped entirely in debug mode (player can fly through solid walls).
-   * The chunk the camera is currently inside is always kept visible.
-   */
-  private updateOcclusion(): void {
-    if (this.isDebugMode) return;
-
-    const camX = this.options.camera.position.x;
-    const camY = this.options.camera.position.y;
-    const camZ = this.options.camera.position.z;
-
-    for (const chunk of this.store.loaded.values()) {
-      if (!chunk.opaqueMesh && !chunk.waterMesh) continue;
-
-      let visible = true;
-
-      if (this.isChunkEnclosed(chunk)) {
-        const { startX, endX, startY, endY, startZ, endZ } = chunk.data;
-        const s = this.chunkSize;
-        // Keep visible if camera is inside OR directly adjacent (within 1 chunk margin)
-        // so looking down holes or caves never causes chunks underneath to be invisible
-        const cameraNear =
-          camX >= (startX - s) && camX < (endX + s) &&
-          camY >= (startY - s) && camY < (endY + s) &&
-          camZ >= (startZ - s) && camZ < (endZ + s);
-        visible = cameraNear;
-      }
-
-      if (chunk.opaqueMesh) chunk.opaqueMesh.visible = visible;
-      if (chunk.waterMesh)  chunk.waterMesh.visible  = visible;
-    }
+    });
   }
 }

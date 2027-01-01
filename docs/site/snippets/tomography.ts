@@ -1,18 +1,9 @@
-import { customGenerator } from '@voxel/engine/chunk-worker';
+import { AIR, generatorData, volumeGenerator, type DenseVolume } from '@voxel/engine/chunk-worker';
 
-export interface Scan {
-  size: [number, number, number];
-  data: Int16Array;
-}
+const SOFT = 1, BONE = 2;
 
-export const scanGenerator = (scan: Scan) => customGenerator({
+export const scanGenerator = volumeGenerator({
   id: 'scan',
-  materials: { soft: 1, bone: 2 },
-  sample({ x, y, z }) {
-    const [width, height, depth] = scan.size;
-    if (x < 0 || y < 0 || z < 0 || x >= width || y >= height || z >= depth) return null;
-    const value = scan.data[(y * depth + z) * width + x];
-    if (value < -200) return null;
-    return { density: 1, material: value > 300 ? 'bone' : 'soft' };
-  }
+  volume: () => generatorData<DenseVolume>('scan'),
+  block: (value) => value < -200 ? AIR : value > 300 ? BONE : SOFT
 });

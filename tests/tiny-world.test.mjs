@@ -124,3 +124,27 @@ test('da para entrar em toda caverna andando, da boca ate perto da camara', asyn
     }
   }
 });
+
+for (const s of [25, 12]) test(`${s} voxels por metro: todo voxel de capim esta preso ao chao`, async (t) => {
+  const { open, shape } = await world(t, 7, s), { at } = open();
+  const [{ TONE }] = await loadEngine(t, `${D}palette.ts`);
+  const blades = new Set(Object.entries(TONE).filter(([name]) => name.startsWith('blade')).map(([, id]) => id));
+  let seen = 0, tall = 0;
+  for (let cx = -4; cx < 4; cx++) for (let cz = -4; cz < 4; cz++) {
+    // Chunks espalhados pelo mundo: assim o teste passa por jardim, bosque e campo.
+    const x0 = cx * 9 * S, z0 = cz * 9 * S, ground = Math.floor(shape.column((x0 + 16) / s, (z0 + 16) / s).ground * s);
+    for (let z = 0; z < S; z++) for (let x = 0; x < S; x++) for (let y = ground - 12, run = 0; y < ground + 30; y++) {
+      if (!blades.has(at(x0 + x, y, z0 + z))) { run = 0; continue; }
+      seen++; tall = Math.max(tall, ++run);
+      const held = at(x0 + x, y - 1, z0 + z) >= 0 || [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) =>
+        blades.has(at(x0 + x + dx, y, z0 + z + dz)) && at(x0 + x + dx, y - 1, z0 + z + dz) >= 0);
+      assert.ok(held, `voxel de capim solto em ${x0 + x},${y},${z0 + z}`);
+    }
+  }
+  assert.ok(seen > 1000 && tall >= 3, `capim de menos: ${seen} voxels, o mais alto com ${tall}`);
+});
+
+test('os ids dos tons nao invadem os da agua corrente', async (t) => {
+  const [{ TONE }, { isWater }] = await loadEngine(t, `${D}palette.ts`, '/examples/tiny-voxels/src/content/currents.ts');
+  for (const [name, id] of Object.entries(TONE)) assert.ok(id < 255 && !isWater(id), `${name} usa o id ${id}, da agua`);
+});

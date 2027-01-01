@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/" aria-current="page"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -201,7 +205,6 @@
     spawnPoint<span class="tok-pun">:</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">60</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> yaw<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> pitch<span class="tok-pun">:</span> <span class="tok-pun">-</span><span class="tok-num">0.3</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
     physics<span class="tok-pun">:</span> <span class="tok-pun">{</span> gravity<span class="tok-pun">:</span> <span class="tok-num">0.0013</span><span class="tok-pun">,</span> jumpForce<span class="tok-pun">:</span> <span class="tok-num">0.16</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
     atmosphere<span class="tok-pun">:</span> <span class="tok-pun">{</span>
-      skyType<span class="tok-pun">:</span> <span class="tok-str">'space'</span><span class="tok-pun">,</span>
       daySkyColor<span class="tok-pun">:</span> <span class="tok-num">0x05060a</span><span class="tok-pun">,</span> nightSkyColor<span class="tok-pun">:</span> <span class="tok-num">0x05060a</span><span class="tok-pun">,</span> horizonColor<span class="tok-pun">:</span> <span class="tok-num">0x0b0d14</span><span class="tok-pun">,</span>
       ambientDayColor<span class="tok-pun">:</span> <span class="tok-num">0xffffff</span><span class="tok-pun">,</span> ambientNightColor<span class="tok-pun">:</span> <span class="tok-num">0x404a60</span><span class="tok-pun">,</span>
       hasDayNightCycle<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> hasClouds<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> hasSun<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> hasMoon<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span>
@@ -225,10 +228,7 @@
   <span class="tok-fn">setup</span><span class="tok-pun">(</span>ctx<span class="tok-pun">)</span> <span class="tok-pun">{</span>
     ctx<span class="tok-pun">.</span>commands<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-str">'/moon'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
       <span class="tok-kw">const</span> moon <span class="tok-pun">=</span> dimensionRegistry<span class="tok-pun">.</span><span class="tok-kw">get</span><span class="tok-pun">(</span><span class="tok-str">'moon'</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-      <span class="tok-kw">if</span> <span class="tok-pun">(</span><span class="tok-pun">!</span>moon<span class="tok-pun">)</span> <span class="tok-kw">return</span><span class="tok-pun">;</span>
-      ctx<span class="tok-pun">.</span>world<span class="tok-pun">.</span><span class="tok-fn">switchDimension</span><span class="tok-pun">(</span>moon<span class="tok-pun">,</span> <span class="tok-kw">new</span> <span class="tok-fn">Vector3</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> <span class="tok-num">60</span><span class="tok-pun">,</span> <span class="tok-num">0</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-      ctx<span class="tok-pun">.</span>player<span class="tok-pun">?</span><span class="tok-pun">.</span><span class="tok-fn">setGravity</span><span class="tok-pun">(</span>moon<span class="tok-pun">.</span>physics<span class="tok-pun">.</span>gravity<span class="tok-pun">)</span><span class="tok-pun">;</span>
-      ctx<span class="tok-pun">.</span><span class="tok-fn">teleportToSpawn</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      <span class="tok-kw">if</span> <span class="tok-pun">(</span>moon<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">switchDimension</span><span class="tok-pun">(</span>moon<span class="tok-pun">,</span> <span class="tok-kw">new</span> <span class="tok-fn">Vector3</span><span class="tok-pun">(</span><span class="tok-num">0</span><span class="tok-pun">,</span> <span class="tok-num">60</span><span class="tok-pun">,</span> <span class="tok-num">0</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
     <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
   <span class="tok-pun">}</span>
 <span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre>
@@ -278,10 +278,6 @@
           <h3><code>spawnPoint</code><span class="type">{ x, y, z, yaw?, pitch? }</span></h3>
           <div><p data-lang="pt">Onde o jogador começa.</p><p data-lang="en" lang="en" hidden>Where the player starts.</p></div>
         </div>
-        <div class="entry">
-          <h3><code>description, accentColor, coordinateScale</code></h3>
-          <div><p data-lang="pt">Dados para a sua interface. A engine só os guarda.</p><p data-lang="en" lang="en" hidden>Data for your interface. The engine only stores them.</p></div>
-        </div>
       </section>
       <section>
         <h2 id="campos-da-atmosfera"><span data-lang="pt">Campos da atmosfera</span><span data-lang="en" lang="en" hidden>Atmosphere fields</span></h2>
@@ -325,7 +321,7 @@
       <section>
         <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
         <ul class="list">
-          <li><span data-lang="pt"><strong>A gravidade da dimensão não chega sozinha ao jogador.</strong> Chame <code>ctx.player.setGravity(...)</code> depois da troca, como no exemplo.</span><span data-lang="en" lang="en" hidden><strong>The gravity of the dimension does not reach the player by itself.</strong> Call <code>ctx.player.setGravity(...)</code> after switching, as in the example.</span></li>
+          <li><span data-lang="pt"><strong><code>world.switchDimension</code> troca só o mundo.</strong> Use <code>ctx.switchDimension</code>, como no exemplo, para levar também o jogador e a gravidade. <code>friction</code> e <code>jumpForce</code> ficam guardados para a sua aplicação ler.</span><span data-lang="en" lang="en" hidden><strong><code>world.switchDimension</code> switches only the world.</strong> Use <code>ctx.switchDimension</code>, as in the example, to take the player and the gravity along. <code>friction</code> and <code>jumpForce</code> are stored for your application to read.</span></li>
           <li><span data-lang="pt"><strong>Para mostrar dados, use luz neutra:</strong> sem ciclo de dia e com luz ambiente branca. A cor de um voxel não deve mudar com a hora.</span><span data-lang="en" lang="en" hidden><strong>To show data, use neutral light:</strong> no day cycle and white ambient light. The colour of a voxel should not change with the hour.</span></li>
         </ul>
       </section>

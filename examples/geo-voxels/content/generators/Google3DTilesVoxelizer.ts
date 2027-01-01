@@ -278,27 +278,6 @@ export class Google3DTilesVoxelizer {
     return p;
   }
 
-  public getVoxel(presetId: string, worldX: number, worldY: number, worldZ: number): number {
-    const id = GEO_PRESETS[presetId] ? presetId : 'paulista_masp';
-    const vol = this.volumes.get(id);
-    if (!vol) {
-      return worldY <= SURFACE_VOXEL_Y ? rgbToGeoBlockId(45, 45, 48) : AIR;
-    }
-    const gx = worldX + GEO_GRID_HALF_XZ;
-    const gz = worldZ + GEO_GRID_HALF_XZ;
-    if (gx < 0 || gx >= GEO_GRID_SIZE_XZ || gz < 0 || gz >= GEO_GRID_SIZE_XZ) {
-      if (worldY < 0) return AIR;
-      if (worldY < SURFACE_VOXEL_Y) return rgbToGeoBlockId(58, 60, 64);
-      if (worldY === SURFACE_VOXEL_Y) return rgbToGeoBlockId(45, 45, 48);
-      return AIR;
-    }
-    if (worldY < 0) return AIR;
-    if (worldY >= GEO_GRID_SIZE_Y) return AIR;
-
-    const idx = (worldY * GEO_GRID_SIZE_XZ + gz) * GEO_GRID_SIZE_XZ + gx;
-    return vol[idx];
-  }
-
   /**
    * Decodifica a textura JPEG/PNG em um OffscreenCanvas ISOLADO por chamada,
    * eliminando qualquer condição de corrida entre tiles carregados em paralelo.

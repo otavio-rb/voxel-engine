@@ -99,20 +99,9 @@ export class ShadowMap {
     this.angleStep = (options.angleStepDegrees ?? 0) * Math.PI / 180;
     this.snapToTexel = options.snapToTexel ?? false;
 
-    // Replica a animacao de subida do chunk do material opaco. Se o mapa ignorasse o
-    // deslocamento, a sombra ficaria no lugar final enquanto o bloco ainda sobe.
     this.depthMaterial = new ShaderMaterial({
-      uniforms: { uTime: { value: 0 } },
       vertexShader: /* glsl */ `
-        attribute float creationTime;
-        uniform float uTime;
-        void main() {
-          vec3 pos = position;
-          float age = uTime - creationTime;
-          float riseOffset = clamp(1.0 - (age / 1.0), 0.0, 1.0);
-          pos.y -= pow(riseOffset, 2.0) * 25.0;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
-        }
+        void main() { gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }
       `,
       fragmentShader: /* glsl */ `
         void main() { gl_FragColor = vec4(1.0); }
@@ -193,8 +182,7 @@ export class ShadowMap {
     renderer: WebGLRenderer,
     scene: Scene,
     viewer: PerspectiveCamera,
-    lightDirection: Vector3,
-    time: number
+    lightDirection: Vector3
   ): void {
     const target = this.ensureTarget();
     if (!Number.isFinite(lightDirection.x) || lightDirection.lengthSq() < 1e-4) {
@@ -279,8 +267,6 @@ export class ShadowMap {
     );
     this.matrix.multiply(this.camera.projectionMatrix);
     this.matrix.multiply(this.camera.matrixWorldInverse);
-
-    this.depthMaterial.uniforms.uTime.value = time;
 
     const previousTarget = renderer.getRenderTarget();
     const previousOverride = scene.overrideMaterial;

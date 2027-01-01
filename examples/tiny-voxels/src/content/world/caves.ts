@@ -1,6 +1,7 @@
 import type { CavePoint, CaveSystem, Nearby, WorldShape } from './shape';
 import type { Canvas } from './plan';
-import { POND_SEAL, SITE_SEAL, STREAM_SEAL } from './shape';
+import { inFall } from './falls';
+import { FALL_SEAL, POND_SEAL, SITE_SEAL, STREAM_SEAL } from './shape';
 import { COATS, Plan } from './plan';
 import { TONE as T } from './palette';
 import { Dice, hash3, value3 } from './noise';
@@ -209,6 +210,7 @@ export function sealOf(near: Nearby, shore: number, x: number, z: number): numbe
   let seal = Infinity;
   if (shore < 1.6) for (const p of near.ponds) if (Math.hypot(p.x - x, p.z - z) < p.r * 2) seal = Math.min(seal, p.level - POND_SEAL);
   for (const g of near.streams) if (Math.hypot(g.ax - x, g.az - z) < 2.6) seal = Math.min(seal, g.level - STREAM_SEAL);
-  for (const s of near.sites) if (Math.hypot(s.x - x, s.z - z) < s.r + 1) seal = Math.min(seal, s.level - SITE_SEAL);
+  for (const f of near.falls) if (inFall(f, x, z, 1)) seal = Math.min(seal, f.end - FALL_SEAL);
+  for (const s of near.sites) if (Math.hypot(s.x - x, s.z - z) < s.r + 1) seal = Math.min(seal, Math.min(s.level, s.low) - SITE_SEAL);
   return seal;
 }

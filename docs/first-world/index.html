@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -229,7 +233,6 @@ engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class
 <span class="tok-fn">runEngineWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
   setup<span class="tok-pun">:</span> registerContent<span class="tok-pun">,</span>
   createChunkWorker<span class="tok-pun">:</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./chunk.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">,</span>
-  hotbar<span class="tok-pun">:</span> <span class="tok-pun">[</span><span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">]</span><span class="tok-pun">,</span>
   spawnPoint<span class="tok-pun">:</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">60</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span>
 <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre>
       </section>
@@ -244,7 +247,7 @@ engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class
       <section>
         <h2 id="5-o-conteudo"><span data-lang="pt">5. O conteúdo</span><span data-lang="en" lang="en" hidden>5. The content</span></h2>
         <p data-lang="pt">Os blocos e o gerador. Os dois workers importam este arquivo.</p><p data-lang="en" lang="en" hidden>The blocks and the generator. Both workers import this file.</p>
-        <p class="file"><code>content.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry<span class="tok-pun">,</span> worldGeneratorRegistry<span class="tok-pun">,</span> type <span class="tok-cls">ChunkContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+        <p class="file"><code>content.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry<span class="tok-pun">,</span> createWorld<span class="tok-pun">,</span> worldGeneratorRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
 
 <span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">registerContent</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
   blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">1</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'stone'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x8a8d93</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
@@ -254,21 +257,12 @@ engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class
     solid<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> opaque<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> transparent<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> fluid<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> flows<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> swimmable<span class="tok-pun">:</span> <span class="tok-kw">true</span>
   <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
-  worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+  worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-fn">createWorld</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
     id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
-    <span class="tok-fn">generate</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">ChunkContext</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
-      <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startX<span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endX<span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
-        <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startZ<span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endZ<span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
-          <span class="tok-kw">const</span> height <span class="tok-pun">=</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">floor</span><span class="tok-pun">(</span><span class="tok-num">24</span> <span class="tok-pun">+</span> ctx<span class="tok-pun">.</span><span class="tok-fn">octaveBaseNoise</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">4</span><span class="tok-pun">)</span> <span class="tok-pun">*</span> <span class="tok-num">14</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-          <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> y <span class="tok-pun">=</span> ctx<span class="tok-pun">.</span>startY<span class="tok-pun">;</span> y <span class="tok-pun">&lt;</span> ctx<span class="tok-pun">.</span>endY<span class="tok-pun">;</span> y<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
-            <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span> height<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-            <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">=</span><span class="tok-pun">=</span><span class="tok-pun">=</span> height<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-            <span class="tok-kw">else</span> <span class="tok-kw">if</span> <span class="tok-pun">(</span>y <span class="tok-pun">&lt;</span><span class="tok-pun">=</span> <span class="tok-num">20</span><span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">setBlock</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> y<span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
-          <span class="tok-pun">}</span>
-        <span class="tok-pun">}</span>
-      <span class="tok-pun">}</span>
-    <span class="tok-pun">}</span>
-  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+    layers<span class="tok-pun">:</span> <span class="tok-pun">{</span> top<span class="tok-pun">:</span> <span class="tok-pun">{</span> blockId<span class="tok-pun">:</span> <span class="tok-num">2</span><span class="tok-pun">,</span> depth<span class="tok-pun">:</span> <span class="tok-num">1</span> <span class="tok-pun">}</span><span class="tok-pun">,</span> stoneBlockId<span class="tok-pun">:</span> <span class="tok-num">1</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
+    water<span class="tok-pun">:</span> <span class="tok-pun">{</span> blockId<span class="tok-pun">:</span> <span class="tok-num">3</span><span class="tok-pun">,</span> level<span class="tok-pun">:</span> <span class="tok-num">40</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
+    caves<span class="tok-pun">:</span> <span class="tok-kw">true</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 <span class="tok-pun">}</span></code></pre>
         <p class="note" data-lang="pt">O gerador se chama <code>default</code> porque é o nome que a dimensão padrão procura. Para usar outro nome, registre uma <a href="/docs/dimension-registry/">dimensão</a>.</p><p class="note" data-lang="en" lang="en" hidden>The generator is called <code>default</code> because that is the name the default dimension looks for. To use another name, register a <a href="/docs/dimension-registry/">dimension</a>.</p>
       </section>
@@ -280,16 +274,15 @@ engine<span class="tok-pun">.</span><span class="tok-fn">start</span><span class
             <tr><td><span>W, A, S, D</span></td><td><span data-lang="pt">Andar ou voar</span><span data-lang="en" lang="en" hidden>Walk or fly</span></td></tr>
             <tr><td><span data-lang="pt">Espaço</span><span data-lang="en" lang="en" hidden>Space</span></td><td><span data-lang="pt">Pular, ou subir em voo</span><span data-lang="en" lang="en" hidden>Jump, or rise in flight</span></td></tr>
             <tr><td><span>Shift</span></td><td><span data-lang="pt">Agachar, ou descer em voo</span><span data-lang="en" lang="en" hidden>Sneak, or sink in flight</span></td></tr>
-            <tr><td><span data-lang="pt">Ctrl, ou W duas vezes</span><span data-lang="en" lang="en" hidden>Ctrl, or W twice</span></td><td><span data-lang="pt">Correr</span><span data-lang="en" lang="en" hidden>Run</span></td></tr>
-            <tr><td><span data-lang="pt">Botão esquerdo e direito</span><span data-lang="en" lang="en" hidden>Left and right button</span></td><td><span data-lang="pt">Quebrar e colocar bloco</span><span data-lang="en" lang="en" hidden>Break and place a block</span></td></tr>
-            <tr><td><span data-lang="pt">1 a 9, ou roda do mouse</span><span data-lang="en" lang="en" hidden>1 to 9, or the mouse wheel</span></td><td><span data-lang="pt">Escolher o bloco da <code>hotbar</code></span><span data-lang="en" lang="en" hidden>Choose the block in the <code>hotbar</code></span></td></tr></tbody>
+            <tr><td><span data-lang="pt">Ctrl, ou W duas vezes</span><span data-lang="en" lang="en" hidden>Ctrl, or W twice</span></td><td><span data-lang="pt">Correr</span><span data-lang="en" lang="en" hidden>Run</span></td></tr></tbody>
         </table></div>
       </section>
       <section>
         <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
         <ul class="list">
           <li><span data-lang="pt"><strong>Registre o conteúdo nos dois workers.</strong> Se o engine worker não conhecer os blocos, o mundo aparece, mas colisão, mira e fluidos não funcionam.</span><span data-lang="en" lang="en" hidden><strong>Register the content in both workers.</strong> If the engine worker does not know the blocks, the world shows up, but collision, aiming and fluids do not work.</span></li>
-          <li><span data-lang="pt"><strong>A engine não traz interface.</strong> Menu, chat e inventário são da sua página.</span><span data-lang="en" lang="en" hidden><strong>The engine brings no interface.</strong> Menu, chat and inventory belong to your page.</span></li>
+          <li><span data-lang="pt"><strong>O clique ainda não faz nada.</strong> A engine o entrega a um plugin, e você decide. Para quebrar e colocar blocos, use a <a href="/docs/voxel-tool/">VoxelTool</a>.</span><span data-lang="en" lang="en" hidden><strong>A click does nothing yet.</strong> The engine hands it to a plugin, and you decide. To break and place blocks, use <a href="/docs/voxel-tool/">VoxelTool</a>.</span></li>
+          <li><span data-lang="pt"><strong>A engine não traz interface.</strong> Menu, chat, inventário e barra de blocos são da sua página.</span><span data-lang="en" lang="en" hidden><strong>The engine brings no interface.</strong> Menu, chat, inventory and block bar belong to your page.</span></li>
         </ul>
       </section>
       <section>

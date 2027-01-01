@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -205,7 +209,7 @@
         </div>
         <div class="entry">
           <h3><code>switchDimension(dimension, position?)</code><span class="type">void</span></h3>
-          <div><p data-lang="pt">Troca gerador, céu e neblina, e recarrega. Ver <a href="/docs/dimension-registry/">dimensionRegistry</a>.</p><p data-lang="en" lang="en" hidden>Swaps generator, sky and fog, and reloads. See <a href="/docs/dimension-registry/">dimensionRegistry</a>.</p></div>
+          <div><p data-lang="pt">Troca gerador, céu e neblina, e recarrega. Não mexe no jogador: em um plugin, use <code>ctx.switchDimension</code>. Ver <a href="/docs/dimension-registry/">dimensionRegistry</a>.</p><p data-lang="en" lang="en" hidden>Swaps generator, sky and fog, and reloads. It does not touch the player: in a plugin, use <code>ctx.switchDimension</code>. See <a href="/docs/dimension-registry/">dimensionRegistry</a>.</p></div>
         </div>
         <div class="entry">
           <h3><code>isColumnLoaded(x, y, z)</code><span class="type">boolean</span></h3>
@@ -245,7 +249,15 @@
         </div>
         <div class="entry">
           <h3><code>drySurfaceAt(x, z, topY, bottomY)</code><span class="type">number | null</span></h3>
-          <div><p data-lang="pt">A altura do chão seco naquela coluna. Devolve <code>null</code> se ainda não carregou ou se está debaixo d’água.</p><p data-lang="en" lang="en" hidden>The height of dry ground in that column. Returns <code>null</code> if it has not loaded yet or is under water.</p></div>
+          <div><p data-lang="pt">A altura do chão seco naquela coluna. Se <code>topY</code> está dentro da rocha, procura para cima. Devolve <code>null</code> se ainda não carregou ou se está debaixo d’água.</p><p data-lang="en" lang="en" hidden>The height of dry ground in that column. If <code>topY</code> is inside rock, it searches upwards. Returns <code>null</code> if it has not loaded yet or is under water.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>findGround(x, z, topY, bottomY, clearance?)</code><span class="type">number | null | undefined</span></h3>
+          <div><p data-lang="pt">O mesmo, exigindo <code>clearance</code> voxels de ar em cima do chão. Devolve <code>undefined</code> enquanto o chunk de que depende não chega.</p><p data-lang="en" lang="en" hidden>The same, requiring <code>clearance</code> voxels of air above the ground. Returns <code>undefined</code> while the chunk it depends on has not arrived.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>isPending(x, y, z)</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">Se o chunk daquele voxel está no alcance e ainda vai chegar.</p><p data-lang="en" lang="en" hidden>Whether the chunk holding that voxel is in range and still to arrive.</p></div>
         </div>
       </section>
       <section>
@@ -259,8 +271,8 @@
           <div><p data-lang="pt">O céu em uso. Ver <a href="/docs/sky/">Sky</a>.</p><p data-lang="en" lang="en" hidden>The sky in use. See <a href="/docs/sky/">Sky</a>.</p></div>
         </div>
         <div class="entry">
-          <h3><code>setWeatherFog(near, far, color)</code><span class="type">void</span></h3>
-          <div><p data-lang="pt">Começo e fim da neblina, em blocos, e a cor. Com <code>null</code> na cor, vale a do céu.</p><p data-lang="en" lang="en" hidden>Start and end of the fog, in blocks, and its colour. With <code>null</code> as the colour, the sky colour is used.</p></div>
+          <h3><code>setEnvironment(environment)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Nuvens, luz, neblina e agitação da água por cima da dimensão. <code>null</code> desfaz. Ver <a href="/docs/environment/">Environment</a>.</p><p data-lang="en" lang="en" hidden>Clouds, light, fog and water agitation on top of the dimension. <code>null</code> undoes it. See <a href="/docs/environment/">Environment</a>.</p></div>
         </div>
         <div class="entry">
           <h3><code>setWetness(amount)</code><span class="type">void</span></h3>
@@ -269,6 +281,13 @@
         <div class="entry">
           <h3><code>setShadows(enabled, options?)</code><span class="type">void</span></h3>
           <div><p data-lang="pt">Liga a sombra do sol. Ver <a href="/docs/shadow-map/">ShadowMap</a>.</p><p data-lang="en" lang="en" hidden>Turns on sun shadows. See <a href="/docs/shadow-map/">ShadowMap</a>.</p></div>
+        </div>
+      </section>
+      <section>
+        <h2 id="dados-para-os-geradores"><span data-lang="pt">Dados para os geradores</span><span data-lang="en" lang="en" hidden>Data for the generators</span></h2>
+        <div class="entry">
+          <h3><code>setGeneratorData(name, data)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Entrega uma cópia a cada chunk worker, onde o gerador a lê com <code>generatorData(name)</code>. Chame <code>reset()</code> para refazer os chunks prontos.</p><p data-lang="en" lang="en" hidden>Delivers a copy to each chunk worker, where the generator reads it with <code>generatorData(name)</code>. Call <code>reset()</code> to rebuild the ready chunks.</p></div>
         </div>
       </section>
       <section>
@@ -291,6 +310,10 @@
         <div class="entry">
           <h3><code>events.on('chunk:ready', callback)</code></h3>
           <div><p data-lang="pt">Um chunk chegou e pode ser lido. O evento traz <code>key</code>, <code>data</code> e <code>chunkSize</code>. É a hora de reaplicar edições guardadas.</p><p data-lang="en" lang="en" hidden>A chunk has arrived and can be read. The event carries <code>key</code>, <code>data</code> and <code>chunkSize</code>. This is the time to reapply saved edits.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>events.on('chunk:error', callback)</code></h3>
+          <div><p data-lang="pt">O gerador falhou em um chunk, que fica vazio. O evento traz o canto dele, em <code>x</code>, <code>y</code> e <code>z</code>, e <code>message</code>. Também chega à página.</p><p data-lang="en" lang="en" hidden>The generator failed on a chunk, which stays empty. The event carries its corner, in <code>x</code>, <code>y</code> and <code>z</code>, and <code>message</code>. It also reaches the page.</p></div>
         </div>
       </section>
       <section>

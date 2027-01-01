@@ -4,7 +4,7 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width, initial-scale=1"/>
   <title>createWorld · voxel</title>
-  <meta name="description" content="Junta relevo, biomas, camadas de solo, minérios e cavernas em um gerador pronto. Você só descreve."/>
+  <meta name="description" content="Junta relevo, água, biomas, camadas de solo, minérios e cavernas em um gerador pronto. Você só descreve."/>
   <link rel="icon" type="image/svg+xml" href="/docs/src/favicon.svg"/>
   <link rel="preconnect" href="https://fonts.googleapis.com"/>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap"/>
@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -152,7 +156,7 @@
       <svg viewBox="-20 -20 40 40" aria-hidden="true" stroke-width=".3" stroke-linejoin="round"><path fill="#c98f5c" stroke="#c98f5c" d="M0 -10L8.66 -5L0 0L-8.66 -5z"/><path fill="#a06c40" stroke="#a06c40" d="M-8.66 5L-8.66 -5L0 0L0 10z"/><path fill="#70482b" stroke="#70482b" d="M8.66 5L8.66 -5L0 0L0 10z"/><path fill="#c98f5c" stroke="#c98f5c" d="M8.66 -5L17.32 0L8.66 5L0 0z"/><path fill="#a06c40" stroke="#a06c40" d="M0 10L0 0L8.66 5L8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M17.32 10L17.32 0L8.66 5L8.66 15z"/><path fill="#c98f5c" stroke="#c98f5c" d="M-8.66 -5L0 0L-8.66 5L-17.32 0z"/><path fill="#a06c40" stroke="#a06c40" d="M-17.32 10L-17.32 0L-8.66 5L-8.66 15z"/><path fill="#70482b" stroke="#70482b" d="M0 10L0 0L-8.66 5L-8.66 15z"/><path fill="#7be38a" stroke="#7be38a" d="M0 -20L8.66 -15L0 -10L-8.66 -15z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 -5L-8.66 -15L0 -10L0 0z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 -5L8.66 -15L0 -10L0 0z"/><path fill="#7be38a" stroke="#7be38a" d="M0 0L8.66 5L0 10L-8.66 5z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-8.66 15L-8.66 5L0 10L0 20z"/><path fill="#7e5232" stroke="#7e5232" d="M8.66 15L8.66 5L0 10L0 20z"/><path fill="#7be38a" stroke="#7be38a" d="M8.66 -15L17.32 -10L8.66 -5L0 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M0 0L0 -10L8.66 -5L8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M17.32 0L17.32 -10L8.66 -5L8.66 5z"/><path fill="#7be38a" stroke="#7be38a" d="M-8.66 -15L0 -10L-8.66 -5L-17.32 -10z"/><path fill="#b07a4a" stroke="#b07a4a" d="M-17.32 0L-17.32 -10L-8.66 -5L-8.66 5z"/><path fill="#7e5232" stroke="#7e5232" d="M0 0L0 -10L-8.66 -5L-8.66 5z"/></svg>
       <div>
         <h1><span>create<wbr/>World</span></h1>
-        <p data-lang="pt">Junta relevo, biomas, camadas de solo, minérios e cavernas em um gerador pronto. Você só descreve.</p><p data-lang="en" lang="en" hidden>Combines terrain, biomes, soil layers, ores and caves into a ready generator. You only describe it.</p>
+        <p data-lang="pt">Junta relevo, água, biomas, camadas de solo, minérios e cavernas em um gerador pronto. Você só descreve.</p><p data-lang="en" lang="en" hidden>Combines terrain, water, biomes, soil layers, ores and caves into a ready generator. You only describe it.</p>
       </div>
     </header>
 
@@ -190,6 +194,27 @@
         <pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> createWorld<span class="tok-pun">,</span> baseTerrain<span class="tok-pun">,</span> mountains<span class="tok-pun">,</span> hills<span class="tok-pun">,</span> worldGeneratorRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span></code></pre>
       </section>
       <section>
+        <h2 id="o-minimo"><span data-lang="pt">O mínimo</span><span data-lang="en" lang="en" hidden>The minimum</span></h2>
+        <p data-lang="pt">Só <code>id</code> e <code>layers</code> são obrigatórios. Este é o mundo do <a href="/docs/first-world/">guia inicial</a>, com relevo, água e cavernas.</p><p data-lang="en" lang="en" hidden>Only <code>id</code> and <code>layers</code> are required. This is the world of the <a href="/docs/first-world/">starting guide</a>, with terrain, water and caves.</p>
+        <p class="file"><code>content.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> blockRegistry<span class="tok-pun">,</span> createWorld<span class="tok-pun">,</span> worldGeneratorRegistry <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/chunk-worker'</span><span class="tok-pun">;</span>
+
+<span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">registerContent</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">1</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'stone'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x8a8d93</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span> id<span class="tok-pun">:</span> <span class="tok-num">2</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'grass'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x6aa84f</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  blockRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    id<span class="tok-pun">:</span> <span class="tok-num">3</span><span class="tok-pun">,</span> name<span class="tok-pun">:</span> <span class="tok-str">'water'</span><span class="tok-pun">,</span> color<span class="tok-pun">:</span> <span class="tok-num">0x2f86d8</span><span class="tok-pun">,</span>
+    solid<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> opaque<span class="tok-pun">:</span> <span class="tok-kw">false</span><span class="tok-pun">,</span> transparent<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> fluid<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> flows<span class="tok-pun">:</span> <span class="tok-kw">true</span><span class="tok-pun">,</span> swimmable<span class="tok-pun">:</span> <span class="tok-kw">true</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+
+  worldGeneratorRegistry<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-fn">createWorld</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
+    id<span class="tok-pun">:</span> <span class="tok-str">'default'</span><span class="tok-pun">,</span>
+    layers<span class="tok-pun">:</span> <span class="tok-pun">{</span> top<span class="tok-pun">:</span> <span class="tok-pun">{</span> blockId<span class="tok-pun">:</span> <span class="tok-num">2</span><span class="tok-pun">,</span> depth<span class="tok-pun">:</span> <span class="tok-num">1</span> <span class="tok-pun">}</span><span class="tok-pun">,</span> stoneBlockId<span class="tok-pun">:</span> <span class="tok-num">1</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
+    water<span class="tok-pun">:</span> <span class="tok-pun">{</span> blockId<span class="tok-pun">:</span> <span class="tok-num">3</span><span class="tok-pun">,</span> level<span class="tok-pun">:</span> <span class="tok-num">40</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
+    caves<span class="tok-pun">:</span> <span class="tok-kw">true</span>
+  <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+<span class="tok-pun">}</span></code></pre>
+      </section>
+      <section>
         <h2 id="opcoes"><span data-lang="pt">Opções</span><span data-lang="en" lang="en" hidden>Options</span></h2>
         <div class="entry">
           <h3><code>id</code><span class="type">string</span></h3>
@@ -197,7 +222,7 @@
         </div>
         <div class="entry">
           <h3><code>terrain</code><span class="type">TerrainLayer[]</span></h3>
-          <div><p data-lang="pt">O relevo, em <a href="/docs/terrain-layers/">camadas</a> aplicadas na ordem.</p><p data-lang="en" lang="en" hidden>The terrain, in <a href="/docs/terrain-layers/">layers</a> applied in order.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+          <div><p data-lang="pt">O relevo, em <a href="/docs/terrain-layers/">camadas</a> aplicadas na ordem. Sem ele, há planícies, morros e montanhas em torno de y = 40.</p><p data-lang="en" lang="en" hidden>The terrain, in <a href="/docs/terrain-layers/">layers</a> applied in order. Without it, there are plains, hills and mountains around y = 40.</p></div>
         </div>
         <div class="entry">
           <h3><code>overrides</code><span class="type">TerrainOverride[]</span></h3>
@@ -205,11 +230,15 @@
         </div>
         <div class="entry">
           <h3><code>biomes</code><span class="type">{ rules, temperature?, moisture? }</span></h3>
-          <div><p data-lang="pt">As regras dos <a href="/docs/biomes/">biomas</a>.</p><p data-lang="en" lang="en" hidden>The <a href="/docs/biomes/">biome</a> rules.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+          <div><p data-lang="pt">As regras dos <a href="/docs/biomes/">biomas</a>. Obrigatório quando <code>layers</code> é por bioma.</p><p data-lang="en" lang="en" hidden>The <a href="/docs/biomes/">biome</a> rules. Required when <code>layers</code> is per biome.</p></div>
         </div>
         <div class="entry">
-          <h3><code>layers</code><span class="type">Record&lt;string, SurfaceLayerConfig&gt;</span></h3>
-          <div><p data-lang="pt">Os blocos da <a href="/docs/surface-and-ores/">superfície</a> de cada bioma. A chave é o <code>id</code> do bioma.</p><p data-lang="en" lang="en" hidden>The <a href="/docs/surface-and-ores/">surface</a> blocks of each biome. The key is the biome <code>id</code>.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+          <h3><code>layers</code><span class="type">SurfaceLayerConfig | Record&lt;string, SurfaceLayerConfig&gt;</span></h3>
+          <div><p data-lang="pt">Os blocos da <a href="/docs/surface-and-ores/">superfície</a>: um conjunto para o mundo todo, ou um por bioma, com o <code>id</code> do bioma como chave.</p><p data-lang="en" lang="en" hidden>The <a href="/docs/surface-and-ores/">surface</a> blocks: one set for the whole world, or one per biome, with the biome <code>id</code> as the key.</p><p class="meta"><span data-lang="pt">Obrigatório</span><span data-lang="en" lang="en" hidden>Required</span></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>water</code><span class="type">{ blockId, level }</span></h3>
+          <div><p data-lang="pt">Enche de água as colunas mais baixas que <code>level</code>, até essa altura.</p><p data-lang="en" lang="en" hidden>Fills the columns lower than <code>level</code> with water, up to that height.</p></div>
         </div>
         <div class="entry">
           <h3><code>ores</code><span class="type">OreRule[]</span></h3>
@@ -220,15 +249,14 @@
           <div><p data-lang="pt">A partir de quantos voxels abaixo do chão eles aparecem.</p><p data-lang="en" lang="en" hidden>How many voxels below the ground they start.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>8</code></p></div>
         </div>
         <div class="entry">
-          <h3><code>caves</code><span class="type">CaveCarverOptions</span></h3>
-          <div><p data-lang="pt">As opções do <a href="/docs/cave-carver/">CaveCarver</a>. Aqui <code>sampleSurfaceHeight</code> é opcional, porque a altura já é conhecida.</p><p data-lang="en" lang="en" hidden>The <a href="/docs/cave-carver/">CaveCarver</a> options. Here <code>sampleSurfaceHeight</code> is optional, because the height is already known.</p></div>
+          <h3><code>caves</code><span class="type">true | Partial&lt;CaveCarverOptions&gt;</span></h3>
+          <div><p data-lang="pt"><code>true</code> escava túneis, salões e entradas na rocha nua. Com um objeto, o que faltar nas opções do <a href="/docs/cave-carver/">CaveCarver</a> vem de <code>water</code>, <code>layers</code> e do relevo.</p><p data-lang="en" lang="en" hidden><code>true</code> digs tunnels, chambers and entrances in bare rock. With an object, whatever is missing from the <a href="/docs/cave-carver/">CaveCarver</a> options comes from <code>water</code>, <code>layers</code> and the terrain.</p></div>
         </div>
       </section>
       <section>
         <h2 id="cuidados"><span data-lang="pt">Cuidados</span><span data-lang="en" lang="en" hidden>Watch out for</span></h2>
         <ul class="list">
           <li><span data-lang="pt"><strong>Um bioma sem entrada em <code>layers</code> fica vazio.</strong> Não há rocha padrão, e o mundo ganha um buraco ali.</span><span data-lang="en" lang="en" hidden><strong>A biome with no entry in <code>layers</code> stays empty.</strong> There is no default rock, and the world gets a hole there.</span></li>
-          <li><span data-lang="pt"><strong>Não há mar.</strong> <code>createWorld</code> só coloca terra. Para alagar, embrulhe o gerador e preencha de água o que estiver vazio abaixo do nível desejado.</span><span data-lang="en" lang="en" hidden><strong>There is no sea.</strong> <code>createWorld</code> only places land. To flood it, wrap the generator and fill with water whatever is empty below the level you want.</span></li>
           <li><span data-lang="pt"><strong>As medidas são em voxels.</strong> Com <code>voxelsPerBlock</code> maior que 1, multiplique as alturas e as escalas.</span><span data-lang="en" lang="en" hidden><strong>Measures are in voxels.</strong> With <code>voxelsPerBlock</code> above 1, multiply heights and scales.</span></li>
         </ul>
       </section>

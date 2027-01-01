@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -177,7 +181,7 @@
         </div></div>
       </div>
     </section>
-    <script id="demo-data" type="application/json">{"id":"run-engine-worker","code":{"pt":"// As mesmas opções que runEngineWorker recebe no worker.\nconst { engine } = engineSandbox({\n  world: {\n    chunkSize: 16,\n    renderDistance: 3   // em chunks; experimente 1 ou 6\n  },\n  hotbar: [BLOCKS.grass, BLOCKS.stone],\n  playerScale: 1,       // 0.3 deixa o jogador pequeno\n  targetTps: 60\n});\n\nengine.on('stats', (s) => {\n  hud(s.loadedChunks + ' chunks · olhos a ' + (s.y - 1).toFixed(2) + ' m do chão');\n});\n\nbuttons({\n  'Voar para cima': () => engine.teleport(0, 22, 30),\n  'Voltar ao chão': () => engine.sendCommand('/spawn')\n});","en":"// The same options runEngineWorker takes in the worker.\nconst { engine } = engineSandbox({\n  world: {\n    chunkSize: 16,\n    renderDistance: 3   // in chunks; try 1 or 6\n  },\n  hotbar: [BLOCKS.grass, BLOCKS.stone],\n  playerScale: 1,       // 0.3 makes the player small\n  targetTps: 60\n});\n\nengine.on('stats', (s) => {\n  hud(s.loadedChunks + ' chunks · eyes at ' + (s.y - 1).toFixed(2) + ' m above the floor');\n});\n\nbuttons({\n  'Fly up': () => engine.teleport(0, 22, 30),\n  'Back to the floor': () => engine.sendCommand('/spawn')\n});"}}</script>
+    <script id="demo-data" type="application/json">{"id":"run-engine-worker","code":{"pt":"// As mesmas opções que runEngineWorker recebe no worker.\nconst { engine } = engineSandbox({\n  world: {\n    chunkSize: 16,\n    renderDistance: 3   // em chunks; experimente 1 ou 6\n  },\n  materials: [BLOCKS.grass, BLOCKS.stone],  // só desta página: as teclas 1 e 2\n  playerScale: 1,       // 0.3 deixa o jogador pequeno\n  targetTps: 60\n});\n\nengine.on('stats', (s) => {\n  hud(s.loadedChunks + ' chunks · olhos a ' + (s.y - 1).toFixed(2) + ' m do chão');\n});\n\nbuttons({\n  'Voar para cima': () => engine.teleport(0, 22, 30),\n  'Voltar ao chão': () => engine.sendCommand('/spawn')\n});","en":"// The same options runEngineWorker takes in the worker.\nconst { engine } = engineSandbox({\n  world: {\n    chunkSize: 16,\n    renderDistance: 3   // in chunks; try 1 or 6\n  },\n  materials: [BLOCKS.grass, BLOCKS.stone],  // only on this page: keys 1 and 2\n  playerScale: 1,       // 0.3 makes the player small\n  targetTps: 60\n});\n\nengine.on('stats', (s) => {\n  hud(s.loadedChunks + ' chunks · eyes at ' + (s.y - 1).toFixed(2) + ' m above the floor');\n});\n\nbuttons({\n  'Fly up': () => engine.teleport(0, 22, 30),\n  'Back to the floor': () => engine.sendCommand('/spawn')\n});"}}</script>
 
     <article>
       <section>
@@ -197,7 +201,6 @@
 <span class="tok-fn">runEngineWorker</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
   setup<span class="tok-pun">:</span> registerContent<span class="tok-pun">,</span>
   createChunkWorker<span class="tok-pun">:</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-kw">new</span> <span class="tok-fn">Worker</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">URL</span><span class="tok-pun">(</span><span class="tok-str">'./chunk.worker.ts'</span><span class="tok-pun">,</span> <span class="tok-kw">import</span><span class="tok-pun">.</span>meta<span class="tok-pun">.</span>url<span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> type<span class="tok-pun">:</span> <span class="tok-str">'module'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">,</span>
-  hotbar<span class="tok-pun">:</span> <span class="tok-pun">[</span><span class="tok-num">1</span><span class="tok-pun">,</span> <span class="tok-num">2</span><span class="tok-pun">,</span> <span class="tok-num">3</span><span class="tok-pun">]</span><span class="tok-pun">,</span>
   spawnPoint<span class="tok-pun">:</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> <span class="tok-num">0</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> <span class="tok-num">60</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> <span class="tok-num">0</span> <span class="tok-pun">}</span>
 <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span></code></pre>
       </section>
@@ -225,11 +228,7 @@
         </div>
         <div class="entry">
           <h3><code>spawnPoint</code><span class="type">{ x, y, z }</span></h3>
-          <div><p data-lang="pt">Onde o jogador nasce. A engine procura o chão seco mais próximo e o põe em cima. Com <code>exact: true</code> no ponto, ela espera aquela coluna carregar e só procura em volta se não houver chão.</p><p data-lang="en" lang="en" hidden>Where the player starts. The engine looks for the nearest dry ground and places the player on it. With <code>exact: true</code> in the point, it waits for that column to load and only looks around if there is no ground.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>{ x: 0, y: 40, z: 0 }</code></p></div>
-        </div>
-        <div class="entry">
-          <h3><code>hotbar</code><span class="type">number[]</span></h3>
-          <div><p data-lang="pt">Os blocos das teclas 1 a 9.</p><p data-lang="en" lang="en" hidden>The blocks of keys 1 to 9.</p></div>
+          <div><p data-lang="pt">Onde o jogador nasce. A engine procura o chão seco mais próximo em que o corpo inteiro cabe, e o põe em cima. Ela espera o terreno em volta carregar por até 8 segundos. Com <code>exact: true</code> no ponto, espera aquela coluna sem prazo e só procura em volta se não houver lugar nela.</p><p data-lang="en" lang="en" hidden>Where the player starts. The engine looks for the nearest dry ground where the whole body fits and places the player on it. It waits up to 8 seconds for the surrounding terrain to load. With <code>exact: true</code> in the point, it waits for that column with no limit and only looks around if there is no room in it.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>{ x: 0, y: 40, z: 0 }</code></p></div>
         </div>
         <div class="entry">
           <h3><code>initialPlayerMode</code><span class="type">'debug' | 'normal'</span></h3>
@@ -246,6 +245,14 @@
         <div class="entry">
           <h3><code>targetTps</code><span class="type">number</span></h3>
           <div><p data-lang="pt">Passos de simulação por segundo.</p><p data-lang="en" lang="en" hidden>Simulation steps per second.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>60</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>maxFps</code><span class="type">number | null</span></h3>
+          <div><p data-lang="pt">Máximo de quadros por segundo: a taxa da tela dividida por um inteiro que não passe dele. Muda durante o uso por <code>ctx.maxFps</code>.</p><p data-lang="en" lang="en" hidden>Maximum frames per second: the screen rate divided by an integer that does not exceed it. Change it while running through <code>ctx.maxFps</code>.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>null</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>physics</code><span class="type">PhysicsFactory</span></h3>
+          <div><p data-lang="pt">Corpos rígidos feitos de voxels: <code>physics: voxelPhysics({ gravity: 9.81 })</code>. O que perde o apoio depois de uma edição cai, e <code>ctx.physics.spawn</code> solta uma peça. Sem a opção, nada da física é baixado.</p><p data-lang="en" lang="en" hidden>Rigid bodies made of voxels: <code>physics: voxelPhysics({ gravity: 9.81 })</code>. Whatever loses its support after an edit falls, and <code>ctx.physics.spawn</code> drops a piece. Without the option, none of the physics is downloaded.</p></div>
         </div>
         <div class="entry">
           <h3><code>dynamicResolution</code><span class="type">boolean | object</span></h3>

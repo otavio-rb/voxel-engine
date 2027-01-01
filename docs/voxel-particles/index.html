@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/" aria-current="page"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -191,7 +195,7 @@
       </section>
       <section>
         <h2 id="exemplo"><span data-lang="pt">Exemplo</span><span data-lang="en" lang="en" hidden>Example</span></h2>
-        <p class="file"><code>plugin.ts</code></p><pre class="import" tabindex="0"><code>ctx<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">BlockInteractionEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'block:break'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> pos <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
+        <p class="file"><code>plugin.ts</code></p><pre class="import" tabindex="0"><code>ctx<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">VoxelEditEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'voxel:edit'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> position<span class="tok-pun">:</span> pos <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
   <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> i <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> i <span class="tok-pun">&lt;</span> <span class="tok-num">12</span><span class="tok-pun">;</span> i<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-pun">{</span>
     ctx<span class="tok-pun">.</span>particles<span class="tok-pun">.</span><span class="tok-fn">emit</span><span class="tok-pun">(</span><span class="tok-pun">{</span>
       position<span class="tok-pun">:</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> pos<span class="tok-pun">.</span>x <span class="tok-pun">+</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">random</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> y<span class="tok-pun">:</span> pos<span class="tok-pun">.</span>y <span class="tok-pun">+</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">random</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">,</span> z<span class="tok-pun">:</span> pos<span class="tok-pun">.</span>z <span class="tok-pun">+</span> <span class="tok-cls">Math</span><span class="tok-pun">.</span><span class="tok-fn">random</span><span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">}</span><span class="tok-pun">,</span>
@@ -279,7 +283,7 @@
         <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/effects/VoxelParticles.ts" target="_blank" rel="noreferrer">engine/effects/VoxelParticles.ts</a></p>
       </section>
       <nav class="pager">
-        <a rel="prev" href="/docs/entities/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a>
+        <a rel="prev" href="/docs/bodies-within/"><small><span data-lang="pt">Anterior</span><span data-lang="en" lang="en" hidden>Previous</span></small><span>bodiesWithin</span></a>
         <a rel="next" href="/docs/choose-fluid/"><small><span data-lang="pt">Próxima</span><span data-lang="en" lang="en" hidden>Next</span></small><span data-lang="pt">Escolher o simulador</span><span data-lang="en" lang="en" hidden>Choosing a simulator</span></a>
       </nav>
     </article>

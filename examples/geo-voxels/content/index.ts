@@ -1,6 +1,6 @@
-import { registerTerrainContent } from './terrain';
+import { registerEntities } from '../../shared/content/entities';
 import { registerDimensions } from './dimensions';
-import { registerEntities } from './entities';
+import { registerTerrainContent } from './terrain';
 
 export { registerTerrainContent };
 

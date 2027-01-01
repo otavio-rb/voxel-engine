@@ -151,14 +151,13 @@ buttons({
         [t('W, A, S, D'), t('Andar ou voar', 'Walk or fly')],
         [t('Espaço', 'Space'), t('Pular, ou subir em voo', 'Jump, or rise in flight')],
         [t('Shift'), t('Agachar, ou descer em voo', 'Sneak, or sink in flight')],
-        [t('Ctrl, ou W duas vezes', 'Ctrl, or W twice'), t('Correr', 'Run')],
-        [t('Botão esquerdo e direito', 'Left and right button'), t('Quebrar e colocar bloco', 'Break and place a block')],
-        [t('1 a 9, ou roda do mouse', '1 to 9, or the mouse wheel'), t('Escolher o bloco da `hotbar`', 'Choose the block in the `hotbar`')]
+        [t('Ctrl, ou W duas vezes', 'Ctrl, or W twice'), t('Correr', 'Run')]
       ])
     ],
     cautions: [
       t('**Registre o conteúdo nos dois workers.** Se o engine worker não conhecer os blocos, o mundo aparece, mas colisão, mira e fluidos não funcionam.', '**Register the content in both workers.** If the engine worker does not know the blocks, the world shows up, but collision, aiming and fluids do not work.'),
-      t('**A engine não traz interface.** Menu, chat e inventário são da sua página.', '**The engine brings no interface.** Menu, chat and inventory belong to your page.')
+      t('**O clique ainda não faz nada.** A engine o entrega a um plugin, e você decide. Para quebrar e colocar blocos, use a [VoxelTool](voxel-tool).', '**A click does nothing yet.** The engine hands it to a plugin, and you decide. To break and place blocks, use [VoxelTool](voxel-tool).'),
+      t('**A engine não traz interface.** Menu, chat, inventário e barra de blocos são da sua página.', '**The engine brings no interface.** Menu, chat, inventory and block bar belong to your page.')
     ],
     related: ['how-it-works', 'voxel-engine', 'run-engine-worker', 'block-registry', 'world-generator'],
     source: 'engine/index.ts'

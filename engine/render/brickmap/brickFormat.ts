@@ -1,5 +1,5 @@
 import { Color } from 'three';
-import { blockRegistry } from '../../blocks/BlockRegistry';
+import { SWAY_LEAVES, blockRegistry } from '../../blocks/BlockRegistry';
 
 /**
  * Formato dos bricks e as varreduras por voxel de um chunk, sem nada de GPU.
@@ -27,8 +27,18 @@ export const TAG_MIXED = 0x40000000;
 export const TAG_WET = 0x20000000;
 /** Com `TAG_WET`: so ha agua e ar. Para sombra, AO e luz e um brick vazio. */
 export const TAG_NO_SOLID = 0x10000000;
-/** Bits baixos de um texel misto. */
-export const SLOT_MASK = 0x0fffffff;
+/**
+ * O brick so tem folha (`sway: 'leaves'`), e o vento o desloca inteiro ao desenhar. Sozinha, sem
+ * `TAG_MIXED` nem `TAG_UNIFORM`, marca o brick de ar vizinho de um desses: e para dentro dele que
+ * a folha avanca.
+ */
+export const TAG_SWAY = 0x08000000;
+/** Misto com planta que verga, haste fina, voxel com desenho proprio ou chama (`isLoose`): o raio da camera testa a caixa de cada voxel dela. */
+export const TAG_LOOSE = 0x04000000;
+/** Ha um `TAG_LOOSE` encostado num dos lados, e a planta dele pode avancar para dentro deste. */
+export const TAG_LOOSE_EDGE = 0x02000000;
+/** Bits baixos de um texel misto: 8 de x, 8 de y e 7 de z. */
+export const SLOT_MASK = 0x007fffff;
 
 /** Lado de uma regiao, em bricks: 4^3 bricks, 32 voxels de lado, um bit por brick. */
 export const REGION = 4;
@@ -48,6 +58,8 @@ export interface ClusterLight {
   radius: number;
   /** Brilho no centro. */
   power: number;
+  /** Que parte dela vem de chama, de 0 a 1: e o quanto ela tremula. */
+  flame?: number;
 }
 
 /** Chunk ja classificado, pronto para copiar para as texturas. */
@@ -72,7 +84,7 @@ export interface PackedBricks {
  * shader espera: quatro texels RGBA32UI, `(cy, cz)` escolhe o texel e `cx` o par de canais.
  */
 export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array, o: number): void {
-  const wet = wetTable();
+  const kinds = kindTable();
   out.fill(0, o, o + MASK_WORDS);
   let i = at;
   for (let z = 0; z < BRICK; z++) {
@@ -81,7 +93,7 @@ export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array,
       const row = ((z & 1) * 16) + (y & 3) * 4;
       for (let x = 0; x < BRICK; x++) {
         const id = texels[i++];
-        if (id !== AIR_TEXEL && wet[id] === 0) out[cell + (x >> 2) * 2] |= 1 << (row + (x & 3));
+        if (kinds[id] >= KIND_LEAF) out[cell + (x >> 2) * 2] |= 1 << (row + (x & 3));
       }
     }
   }
@@ -90,7 +102,8 @@ export function writeBrickMask(texels: Uint8Array, at: number, out: Uint32Array,
 /**
  * Copia o brick `(lbx, lby, lbz)` do chunk para `out` a partir de `at`, na ordem do atlas.
  * Devolve o texel dele: vazio, uniforme, ou `TAG_MIXED` sem slot; com `TAG_WET` se tiver agua,
- * e `TAG_NO_SOLID` se alem dela so houver ar.
+ * `TAG_NO_SOLID` se nao houver nada que o raio acerte, `TAG_SWAY` se tudo que ha for folha, e
+ * `TAG_LOOSE` se houver planta que verga.
  */
 export function readBrick(
   blocks: ArrayLike<number>, size: number,
@@ -98,11 +111,11 @@ export function readBrick(
   out: Uint8Array, at: number
 ): number {
   const base = (lby * BRICK * size + lbz * BRICK) * size + lbx * BRICK;
-  const wet = wetTable();
+  const kinds = kindTable();
   const first = blocks[base];
   let mixed = false;
-  let anyWet = 0;
-  let anySolid = false;
+  let seen = 0;
+  let loose = false;
   let w = at;
   for (let vz = 0; vz < BRICK; vz++) {
     for (let vy = 0; vy < BRICK; vy++) {
@@ -113,31 +126,47 @@ export function readBrick(
         const b = blocks[row + vx];
         if (b !== first) mixed = true;
         const id = b < 0 ? AIR_TEXEL : b > MAX_ATLAS_ID ? MAX_ATLAS_ID : b;
-        if (wet[id] !== 0) anyWet = 1;
-        else if (id !== AIR_TEXEL) anySolid = true;
+        const kind = kinds[id];
+        seen |= 1 << (kind & 3);
+        if (kind === KIND_LOOSE) loose = true;
         out[w++] = id;
       }
     }
   }
-  if (mixed) return anyWet === 0 ? TAG_MIXED : anySolid ? TAG_MIXED | TAG_WET : TAG_MIXED | TAG_WET | TAG_NO_SOLID;
+  if (mixed) {
+    const leaf = (seen & (1 << KIND_LEAF)) !== 0, solid = (seen & (1 << KIND_SOLID)) !== 0;
+    return TAG_MIXED | ((seen & (1 << KIND_WET)) !== 0 ? TAG_WET : 0) | (solid ? 0 : leaf ? TAG_SWAY : TAG_NO_SOLID) |
+      (loose ? TAG_LOOSE : 0);
+  }
   return first < 0 ? TAG_EMPTY : uniformTag(Math.min(first, MAX_ATLAS_ID));
 }
 
 /** Texel de um brick inteiro do mesmo bloco. */
 export function uniformTag(id: number): number {
-  return (TAG_UNIFORM | (wetTable()[id] ? TAG_WET | TAG_NO_SOLID : 0) | id) >>> 0;
+  const kind = kindTable()[id];
+  return (TAG_UNIFORM | (kind === KIND_WET ? TAG_WET | TAG_NO_SOLID : kind === KIND_LEAF ? TAG_SWAY : 0) | id) >>> 0;
 }
 
-let wetIds: Uint8Array | null = null;
-/** 1 nos ids de fluido que deixa a luz passar. Lava e fluido, mas opaca: continua solida ao raio. */
-function wetTable(): Uint8Array {
-  if (!wetIds) {
-    wetIds = new Uint8Array(256);
+/* O que um id e para o raio. De KIND_LEAF em diante ele bate. */
+const KIND_NONE = 0;
+const KIND_WET = 1;
+const KIND_LEAF = 2;
+const KIND_SOLID = 3;
+/** Solido, e com `bend` ou `stalk`. Os dois bits baixos sao os de KIND_SOLID. */
+const KIND_LOOSE = 7;
+
+let kindIds: Uint8Array | null = null;
+/** Agua e o fluido que deixa a luz passar. Lava e fluido, mas opaca: continua solida ao raio. */
+function kindTable(): Uint8Array {
+  if (!kindIds) {
+    kindIds = new Uint8Array(256);
     for (let id = 0; id <= MAX_ATLAS_ID; id++) {
-      wetIds[id] = blockRegistry.isFluid(id) && !blockRegistry.isOpaque(id) ? 1 : 0;
+      const sway = blockRegistry.getSway(id);
+      kindIds[id] = sway === SWAY_LEAVES ? KIND_LEAF : blockRegistry.isLoose(id) ? KIND_LOOSE
+        : blockRegistry.isFluid(id) && !blockRegistry.isOpaque(id) ? KIND_WET : KIND_SOLID;
     }
   }
-  return wetIds;
+  return kindIds;
 }
 
 const packScratch = new Map<number, Uint8Array>();
@@ -195,7 +224,7 @@ function emissions(): Uint8Array {
 /** Quanto a luz sai da parede para o lado aberto, em voxels: no centro do veio ela nasceria tapada. */
 const LIGHT_LIFT = 5;
 
-/** Acumuladores por brick, 11 por brick: peso, centroide, cor ponderada, pico e lado aberto. */
+/** Acumuladores por brick, 12 por brick: peso, centroide, cor ponderada, pico, lado aberto e o peso do que e chama. */
 type LightSums = Map<number, Float64Array>;
 
 /** Soma em `sums` os emissivos expostos da caixa `[x0, x1) x [y0, y1) x [z0, z1)` do chunk. */
@@ -235,7 +264,7 @@ function sumEmissive(
 
         const brick = (((z / BRICK) | 0) * cb + ((y / BRICK) | 0)) * cb + ((x / BRICK) | 0);
         let acc = sums.get(brick);
-        if (!acc) sums.set(brick, acc = new Float64Array(11));
+        if (!acc) sums.set(brick, acc = new Float64Array(12));
         const w = emission[id] / 15;
         color.setHex(blockRegistry.getColor(id));
         acc[0] += w;
@@ -249,6 +278,7 @@ function sumEmissive(
         acc[8] += (east ? 1 : 0) - (west ? 1 : 0);
         acc[9] += (over ? 1 : 0) - (under ? 1 : 0);
         acc[10] += (south ? 1 : 0) - (north ? 1 : 0);
+        if (blockRegistry.isFlame(id)) acc[11] += w;
       }
     }
   }
@@ -298,17 +328,20 @@ export function clusterLights(
       g: acc[5] / c,
       b: acc[6] / c,
       radius: maxRadius * peak * Math.min(1.3, 0.5 + bulk * 0.04),
-      power: peak * Math.min(1.3, 0.3 + bulk * 0.05)
+      power: peak * Math.min(1.3, 0.3 + bulk * 0.05),
+      flame: acc[11] / c
     });
   }
   return lights;
 }
 
-/** Indices locais das nascentes do chunk, ou `null`. */
+let emitterIds: Uint8Array | null = null;
+/** Indices locais das nascentes e das bordas que soltam agua no chunk, ou `null`. */
 export function findSprings(blocks: ArrayLike<number>): number[] | null {
   let found: number[] | null = null;
+  emitterIds ??= Uint8Array.from({ length: 1024 }, (_, id) => id > 0 && blockRegistry.isFluidEmitter(id) ? 1 : 0);
   for (let i = 0; i < blocks.length; i++) {
-    if (blocks[i] > 0 && blockRegistry.isSpring(blocks[i])) (found ??= []).push(i);
+    if (blocks[i] > 0 && emitterIds[blocks[i]]) (found ??= []).push(i);
   }
   return found;
 }

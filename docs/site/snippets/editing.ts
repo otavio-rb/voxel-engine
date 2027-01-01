@@ -1,5 +1,4 @@
-import { AIR, raycastVoxel, type EngineContext } from '@voxel/engine/worker';
-import { Vector3 } from 'three';
+import { AIR, raycastFromCamera, type EngineContext } from '@voxel/engine/worker';
 
 export function editExamples(ctx: EngineContext): void {
   const { world, camera } = ctx;
@@ -15,6 +14,6 @@ export function editExamples(ctx: EngineContext): void {
   for (let x = 0; x < 64; x++) for (let z = 0; z < 64; z++) world.setBlockFast(x, 50, z, 1, dirty, borders);
   world.flushDirtyChunks(dirty, borders);
 
-  const hit = raycastVoxel(world, camera.position, camera.getWorldDirection(new Vector3()), 200);
+  const hit = raycastFromCamera(world, camera, 200);
   if (hit) ctx.emitToMain('picked', { x: hit.blockPos.x, y: hit.blockPos.y, z: hit.blockPos.z, id: hit.blockType });
 }

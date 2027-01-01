@@ -17,7 +17,7 @@ import { worldGeneratorRegistry } from '../../engine/world/WorldGeneratorRegistr
 import { dimensionRegistry } from '../../engine/dimension/DimensionRegistry';
 import { DEFAULT_DIMENSION } from '../../engine/dimension/Dimension';
 import { KinematicBody } from '../../engine/physics/AABBPhysics';
-import { raycastVoxel } from '../../engine/physics/VoxelRaycaster';
+import { pointAhead, raycastFromCamera, raycastVoxel } from '../../engine/physics/VoxelRaycaster';
 import FluidCellularAutomata, { packCoord, unpackCoord } from '../../engine/physics/FluidCellularAutomata';
 import { FluidVolume } from '../../engine/physics/FluidVolume';
 import WaterSimulator from '../../engine/physics/WaterSimulator';
@@ -29,12 +29,16 @@ import { createWorld } from '../../engine/world/generation/terrain';
 import { baseTerrain, composeTerrain, flatTerrain, hills, mountains } from '../../engine/world/generation/terrainLayers';
 import { region } from '../../engine/world/generation/overrides';
 import { customGenerator } from '../../engine/world/generation/customGenerator';
+import { volumeGenerator } from '../../engine/world/generation/volume';
 import { sampleHeight } from '../../engine/world/generation/heightmap';
 import { classifyBiome } from '../../engine/world/generation/biomes';
 import { applySurfaceLayers, scatterOres } from '../../engine/world/generation/surfaceLayers';
 import { cellHash2, cellHash3, ridgeNoise2D } from '../../engine/world/generation/noise';
 import Player, { MOVEMENT, scaleMovement } from '../../engine/player/Player';
-import PlayerInteraction from '../../engine/player/PlayerInteraction';
+import { VoxelTool } from '../../engine/world/VoxelTool';
+import { blendEnvironment, clearEnvironment } from '../../engine/world/Environment';
+import { SceneObject, SceneObjects } from '../../engine/entities/SceneObject';
+import { bodiesWithin } from '../../engine/physics/bodies';
 import Sky from '../../engine/world/Sky';
 import RNG from '../../engine/utils/rng';
 import { PostProcessor, FULLSCREEN_VERTEX, bindSceneUniforms } from '../../engine/render/PostProcessor';
@@ -417,6 +421,8 @@ export class Playground {
       DEFAULT_DIMENSION,
       KinematicBody,
       raycastVoxel,
+      raycastFromCamera,
+      pointAhead,
       FluidCellularAutomata,
       packCoord,
       unpackCoord,
@@ -448,6 +454,7 @@ export class Playground {
       mountains,
       region,
       customGenerator,
+      volumeGenerator,
       sampleHeight,
       classifyBiome,
       applySurfaceLayers,
@@ -456,7 +463,12 @@ export class Playground {
       cellHash3,
       ridgeNoise2D,
       Player,
-      PlayerInteraction,
+      VoxelTool,
+      blendEnvironment,
+      clearEnvironment,
+      SceneObject,
+      SceneObjects,
+      bodiesWithin,
       Sky,
       Entity,
       EntityManager,

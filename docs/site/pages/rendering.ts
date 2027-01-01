@@ -668,7 +668,76 @@ cena.onFrame((ms) => {
       t('**No worker não existe `document`.** Carregadores que criam uma tag de imagem falham. Use `ImageBitmapLoader`, ou carregue os bytes com `fetch`.', '**There is no `document` in a worker.** Loaders that create an image tag fail. Use `ImageBitmapLoader`, or load the bytes with `fetch`.'),
       t('**Libere o que você tirar da cena**, com `geometry.dispose()` e `material.dispose()`.', '**Free what you remove from the scene**, with `geometry.dispose()` and `material.dispose()`.')
     ],
-    related: ['entities', 'engine-context', 'shadow-map', 'raycast-voxel'],
+    related: ['scene-object', 'entities', 'engine-context', 'shadow-map'],
     source: 'engine/runtime/EngineRuntime.ts'
+  },
+  {
+    id: 'scene-object',
+    lead: t('Um objeto Three.js com começo e fim: ele se atualiza, some quando acaba e libera a memória sozinho.', 'A Three.js object with a beginning and an end: it updates itself, disappears when done and frees its memory.'),
+    demo: {
+      hint: t('Cada pulso cresce por dois segundos e some.', 'Each pulse grows for two seconds and disappears.'),
+      code: code(`
+const cena = voxelScene({
+  size: 32, sky: false, target: [16, 3, 16], distance: 36,
+  fill(ctx) {
+    for (let x = 0; x < 32; x++) for (let z = 0; z < 32; z++) {
+      const altura = 2 + (ctx.octaveBaseNoise(x, z, 0.7, 3) + 1) * 3;
+      for (let y = 0; y < altura; y++) ctx.setBlock(x, y, z, BLOCKS.grass);
+    }
+  }
+});
+
+class «Pulso|Pulse» extends SceneObject {
+  «idade|age» = 0;
+
+  constructor() {
+    super();
+    this.add(new THREE.Mesh(
+      new THREE.SphereGeometry(1, 24, 16),
+      new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random(), 0.8, 0.6), wireframe: true })
+    ));
+    this.position.set(6 + Math.random() * 20, 5, 6 + Math.random() * 20);
+  }
+
+  update(«segundos|seconds») {
+    this.«idade|age» += «segundos|seconds»;
+    this.scale.setScalar(1 + this.«idade|age» * 4);
+    if (this.«idade|age» > 2) this.dispose();
+  }
+}
+
+const «pulsos|pulses» = new SceneObjects(cena.scene);
+const novo = () => «pulsos|pulses».add(new «Pulso|Pulse»());
+novo();
+buttons({ '«Mais um|One more»': novo });
+
+cena.onFrame((ms) => {
+  «pulsos|pulses».update(ms / 1000);
+  hud('size: ' + «pulsos|pulses».size);
+});`)
+    },
+    when: t('Para o que tem forma própria e tempo de vida, como marcadores, feixes e astros. Se ele cai e colide, use uma [entidade](entities).', 'For what has its own shape and a lifetime, such as markers, beams and celestial bodies. If it falls and collides, use an [entity](entities).'),
+    runsIn: t('Engine worker. Funciona com a malha e com o raymarch.', 'Engine worker. It works with the mesh and with raymarch.'),
+    entry: "import { SceneObject, SceneObjects } from '@voxel/engine/worker';",
+    sections: [
+      { title: t('Exemplo de plugin', 'Plugin example'), intro: t('O pulso também empurra as entidades em volta, com [bodiesWithin](bodies-within).', 'The pulse also pushes the entities around it, with [bodiesWithin](bodies-within).'), code: [{ label: 'pulse.plugin.ts', file: 'scene.object.ts' }] },
+      api('SceneObject', 'SceneObject', [
+        e('update(dtSeconds)', 'void', '!', 'A sua animação. O tempo é em segundos.', 'Your animation. The time is in seconds.'),
+        e('dispose()', 'void', '', 'Sai da cena e libera a geometria e os materiais que estão dentro dele.', 'Leaves the scene and frees the geometry and materials inside it.'),
+        e('isDisposed', 'boolean', '', 'Se ele já acabou.', 'Whether it has ended.'),
+        e('release()', 'void', '', 'Reescreva para liberar o que ficou fora dele, como um material guardado.', 'Override it to free what is kept outside, such as a stored material.')
+      ]),
+      api('SceneObjects', 'SceneObjects', [
+        e('add(object)', 'object', '', 'Põe na cena e devolve o objeto.', 'Adds it to the scene and returns the object.'),
+        e('update(dtSeconds)', 'void', '', 'Atualiza todos e esquece os que acabaram.', 'Updates all of them and forgets the ones that ended.'),
+        e('clear()', 'void', '', 'Encerra todos.', 'Ends all of them.'),
+        e('size', 'number', '', 'Quantos estão vivos. Um `for...of` percorre todos.', 'How many are alive. A `for...of` goes through them.')
+      ])
+    ],
+    cautions: [
+      t('**A luz, a sombra e a neblina dos voxels não chegam nele.** Elas dependem do material que você escolher.', '**The light, shadow and fog of the voxels do not reach it.** They depend on the material you choose.')
+    ],
+    related: ['three-objects', 'entities', 'bodies-within', 'engine-context'],
+    source: 'engine/entities/SceneObject.ts'
   }
 ];

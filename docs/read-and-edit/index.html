@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -191,8 +195,7 @@
       </section>
       <section>
         <h2 id="exemplo-de-plugin"><span data-lang="pt">Exemplo de plugin</span><span data-lang="en" lang="en" hidden>Plugin example</span></h2>
-        <p class="file"><code>editing.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> raycastVoxel<span class="tok-pun">,</span> type <span class="tok-cls">EngineContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
-<span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">Vector3</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'three'</span><span class="tok-pun">;</span>
+        <p class="file"><code>editing.ts</code></p><pre class="import" tabindex="0"><code><span class="tok-kw">import</span> <span class="tok-pun">{</span> <span class="tok-cls">AIR</span><span class="tok-pun">,</span> raycastFromCamera<span class="tok-pun">,</span> type <span class="tok-cls">EngineContext</span> <span class="tok-pun">}</span> <span class="tok-kw">from</span> <span class="tok-str">'@voxel/engine/worker'</span><span class="tok-pun">;</span>
 
 <span class="tok-kw">export</span> <span class="tok-kw">function</span> <span class="tok-fn">editExamples</span><span class="tok-pun">(</span>ctx<span class="tok-pun">:</span> <span class="tok-cls">EngineContext</span><span class="tok-pun">)</span><span class="tok-pun">:</span> <span class="tok-kw">void</span> <span class="tok-pun">{</span>
   <span class="tok-kw">const</span> <span class="tok-pun">{</span> world<span class="tok-pun">,</span> camera <span class="tok-pun">}</span> <span class="tok-pun">=</span> ctx<span class="tok-pun">;</span>
@@ -208,7 +211,7 @@
   <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> x <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> x <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> x<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> <span class="tok-kw">for</span> <span class="tok-pun">(</span><span class="tok-kw">let</span> z <span class="tok-pun">=</span> <span class="tok-num">0</span><span class="tok-pun">;</span> z <span class="tok-pun">&lt;</span> <span class="tok-num">64</span><span class="tok-pun">;</span> z<span class="tok-pun">+</span><span class="tok-pun">+</span><span class="tok-pun">)</span> world<span class="tok-pun">.</span><span class="tok-fn">setBlockFast</span><span class="tok-pun">(</span>x<span class="tok-pun">,</span> <span class="tok-num">50</span><span class="tok-pun">,</span> z<span class="tok-pun">,</span> <span class="tok-num">1</span><span class="tok-pun">,</span> dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
   world<span class="tok-pun">.</span><span class="tok-fn">flushDirtyChunks</span><span class="tok-pun">(</span>dirty<span class="tok-pun">,</span> borders<span class="tok-pun">)</span><span class="tok-pun">;</span>
 
-  <span class="tok-kw">const</span> hit <span class="tok-pun">=</span> <span class="tok-fn">raycastVoxel</span><span class="tok-pun">(</span>world<span class="tok-pun">,</span> camera<span class="tok-pun">.</span>position<span class="tok-pun">,</span> camera<span class="tok-pun">.</span><span class="tok-fn">getWorldDirection</span><span class="tok-pun">(</span><span class="tok-kw">new</span> <span class="tok-fn">Vector3</span><span class="tok-pun">(</span><span class="tok-pun">)</span><span class="tok-pun">)</span><span class="tok-pun">,</span> <span class="tok-num">200</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+  <span class="tok-kw">const</span> hit <span class="tok-pun">=</span> <span class="tok-fn">raycastFromCamera</span><span class="tok-pun">(</span>world<span class="tok-pun">,</span> camera<span class="tok-pun">,</span> <span class="tok-num">200</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
   <span class="tok-kw">if</span> <span class="tok-pun">(</span>hit<span class="tok-pun">)</span> ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'picked'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> x<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>x<span class="tok-pun">,</span> y<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>y<span class="tok-pun">,</span> z<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockPos<span class="tok-pun">.</span>z<span class="tok-pun">,</span> id<span class="tok-pun">:</span> hit<span class="tok-pun">.</span>blockType <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 <span class="tok-pun">}</span></code></pre>
       </section>
@@ -246,7 +249,7 @@
         <h2 id="guardar-as-edicoes"><span data-lang="pt">Guardar as edições</span><span data-lang="en" lang="en" hidden>Keeping the edits</span></h2>
         <p data-lang="pt">Quando um chunk sai do alcance, as edições dele se perdem, e o gerador recria o original na volta. A engine não tem salvamento. Para mantê-las:</p><p data-lang="en" lang="en" hidden>When a chunk leaves the range, its edits are lost, and the generator recreates the original on return. The engine has no saving. To keep them:</p>
         <ol class="list">
-          <li><span data-lang="pt">Guarde cada mudança em um mapa por chunk. Os <a href="/docs/events/">eventos</a> <code>block:break</code> e <code>block:place</code> e o retorno de <code>editSphere</code> trazem o que é preciso.</span><span data-lang="en" lang="en" hidden>Store each change in a map per chunk. The <code>block:break</code> and <code>block:place</code> <a href="/docs/events/">events</a> and the return of <code>editSphere</code> bring what is needed.</span></li>
+          <li><span data-lang="pt">Guarde cada mudança em um mapa por chunk. O <a href="/docs/events/">evento</a> <code>voxel:edit</code> e o retorno de <code>editSphere</code> trazem o que é preciso.</span><span data-lang="en" lang="en" hidden>Store each change in a map per chunk. The <code>voxel:edit</code> <a href="/docs/events/">event</a> and the return of <code>editSphere</code> bring what is needed.</span></li>
           <li><span data-lang="pt">No evento <code>chunk:ready</code>, reaplique as mudanças daquele chunk com <code>setBlockFast</code>.</span><span data-lang="en" lang="en" hidden>On the <code>chunk:ready</code> event, reapply the changes of that chunk with <code>setBlockFast</code>.</span></li>
           <li><span data-lang="pt">Grave o mapa no IndexedDB ou em um servidor.</span><span data-lang="en" lang="en" hidden>Save the map in IndexedDB or on a server.</span></li>
         </ol>
@@ -262,7 +265,7 @@
       </section>
       <section>
         <h2 id="relacionadas"><span data-lang="pt">Páginas relacionadas</span><span data-lang="en" lang="en" hidden>Related pages</span></h2>
-        <p class="related"><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></p>
+        <p class="related"><a href="/docs/procedural-world/"><span>ProceduralWorld</span></a><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a><a href="/docs/voxel-tool/"><span>VoxelTool</span></a><a href="/docs/async-voxels/"><span data-lang="pt">Carregamento assíncrono</span><span data-lang="en" lang="en" hidden>Asynchronous loading</span></a></p>
         <p class="source"><span data-lang="pt">Código-fonte</span><span data-lang="en" lang="en" hidden>Source</span> <a href="https://github.com/otavio-rb/voxel-engine/blob/main/engine/world/WorldEditor.ts" target="_blank" rel="noreferrer">engine/world/WorldEditor.ts</a></p>
       </section>
       <nav class="pager">

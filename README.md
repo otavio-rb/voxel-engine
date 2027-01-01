@@ -92,7 +92,6 @@ import { registerContent } from './content';
 runEngineWorker({
   setup: registerContent,
   createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-  hotbar: [1, 2, 3],
   spawnPoint: { x: 0, y: 60, z: 0 }
 });
 ```
@@ -109,7 +108,7 @@ runChunkWorker({ setup: registerContent });
 **content.ts**: blocos e gerador, usados pelos dois workers
 
 ```ts
-import { blockRegistry, worldGeneratorRegistry, type ChunkContext } from '@voxel/engine/chunk-worker';
+import { blockRegistry, createWorld, worldGeneratorRegistry } from '@voxel/engine/chunk-worker';
 
 export function registerContent(): void {
   blockRegistry.register({ id: 1, name: 'stone', color: 0x8a8d93 });
@@ -119,21 +118,12 @@ export function registerContent(): void {
     solid: false, opaque: false, transparent: true, fluid: true, flows: true, swimmable: true
   });
 
-  worldGeneratorRegistry.register({
+  worldGeneratorRegistry.register(createWorld({
     id: 'default',
-    generate(ctx: ChunkContext) {
-      for (let x = ctx.startX; x < ctx.endX; x++) {
-        for (let z = ctx.startZ; z < ctx.endZ; z++) {
-          const height = Math.floor(24 + ctx.octaveBaseNoise(x, z, 1, 4) * 14);
-          for (let y = ctx.startY; y < ctx.endY; y++) {
-            if (y < height) ctx.setBlock(x, y, z, 1);
-            else if (y === height) ctx.setBlock(x, y, z, 2);
-            else if (y <= 20) ctx.setBlock(x, y, z, 3);
-          }
-        }
-      }
-    }
-  });
+    layers: { top: { blockId: 2, depth: 1 }, stoneBlockId: 1 },
+    water: { blockId: 3, level: 40 },
+    caves: true
+  }));
 }
 ```
 
@@ -156,14 +146,14 @@ engine/
   chunk-worker.ts   entrada do chunk worker e do worker de fluido: @voxel/engine/chunk-worker
   blocks/ chunk/ world/ dimension/     blocos, volumes, geração, streaming e dimensões
   render/ effects/ camera/             malha, raymarch, efeitos e câmera orbital
-  physics/ player/ entities/           colisão, fluidos, jogador e entidades
+  physics/ player/ entities/           colisão, corpos rígidos, fluidos, jogador e entidades
   runtime/ core/ utils/                workers, comandos, eventos e laço fixo
 examples/           aplicações que usam a engine pela API
 docs/               documentação, em português e inglês
 tests/              testes, com node --test
 ```
 
-`engine/` nunca importa de `examples/`. O comando `npm run check` confere isso.
+`engine/` nunca importa de `examples/` nem fala de regra de jogo: modos, barra de blocos e chat ficam em `examples/shared/` e em cada exemplo. O comando `npm run check` confere isso.
 
 ## Documentação
 

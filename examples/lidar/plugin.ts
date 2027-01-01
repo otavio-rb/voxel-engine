@@ -1,9 +1,8 @@
-import { raycastVoxel, type EnginePlugin } from '@voxel/engine/worker';
-import { Vector3 } from 'three';
-import type { VolumeMessage } from './content';
+import { raycastFromCamera, type EnginePlugin } from '@voxel/engine/worker';
+import type { LidarData } from './content';
 import { parsePointCloud } from './pointCloud';
 import { CHUNK, WORLD_CHUNKS_Y, type ColorMode } from './settings';
-import { toWorld, voxelize, type VoxelizeStats, type VoxelVolume } from './voxelVolume';
+import { toWorld, voxelize, type GeoVolume, type VoxelizeStats } from './voxelVolume';
 
 export interface LoadRequest {
   /** Conteudo do arquivo. */
@@ -27,19 +26,20 @@ export interface MeasureEvent {
 
 /** Ate onde o clique alcanca, em voxels. */
 const MEASURE_REACH = 600;
+/** Ate onde o voxel na mira ganha contorno. */
+const OUTLINE_REACH = 8;
 
-export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
+export const lidarPlugin: EnginePlugin = {
   name: 'lidar',
   setup(ctx) {
-    let volume: VoxelVolume | null = null;
+    let volume: GeoVolume | null = null;
     let color: ColorMode = 'class';
     let last: MeasureEvent | null = null;
 
-    /** Entrega o volume aos chunk workers e refaz o mundo. As mensagens chegam em ordem. */
+    /** Entrega o volume aos geradores e refaz o mundo. */
     const publish = () => {
       if (!volume) return;
-      const message: VolumeMessage = { type: 'lidar:volume', volume, color };
-      for (const worker of chunkWorkers) worker.postMessage(message);
+      ctx.world.setGeneratorData<LidarData>('lidar', { volume, color });
       ctx.world.reset();
     };
 
@@ -67,20 +67,26 @@ export const lidarPlugin = (chunkWorkers: readonly Worker[]): EnginePlugin => ({
       publish();
     });
 
-    if (!ctx.interaction) return;
-    const direction = new Vector3();
-    // Devolver `true` diz a engine que o clique foi tratado, e nada e quebrado nem colocado.
-    ctx.interaction.clickHandler = (button) => {
-      if (!volume || button !== 0) return true;
-      ctx.camera.getWorldDirection(direction);
-      const hit = raycastVoxel(ctx.world, ctx.camera.position, direction, MEASURE_REACH);
-      if (!hit) return true;
+    ctx.on<number>('mousedown', (button) => {
+      const hit = volume && button === 0 ? raycastFromCamera(ctx.world, ctx.camera, MEASURE_REACH) : null;
+      if (!volume || !hit) return;
 
       const at = toWorld(volume.geo, hit.blockPos.x, hit.blockPos.y, hit.blockPos.z);
       const distance = last && Math.hypot(at.east - last.east, at.north - last.north, at.altitude - last.altitude);
       last = { ...at, distance };
       ctx.emitToMain<MeasureEvent>('lidar:measure', last);
-      return true;
-    };
+    });
+
+    let locked = false;
+    ctx.on<boolean>('lock', (isLocked) => {
+      locked = isLocked;
+      if (!locked) ctx.world.clearBlockOutline();
+    });
+    ctx.on('render', () => {
+      if (!locked) return;
+      const hit = raycastFromCamera(ctx.world, ctx.camera, OUTLINE_REACH);
+      if (hit) ctx.world.setBlockOutline(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, false);
+      else ctx.world.clearBlockOutline();
+    });
   }
-});
+};

@@ -15,16 +15,18 @@ import {
   Color
 } from 'three';
 import WorkerPool, { type WorkerPoolStats } from './WorkerPool';
-import { ShadowMap, SHADOW_LAYER, type ShadowMapOptions } from '../render/ShadowMap';
+import { ShadowMap, type ShadowMapOptions } from '../render/ShadowMap';
 import Sky from './Sky';
+import { clearEnvironment, type Environment } from './Environment';
 import { createTerrainMaterials } from './terrainMaterials';
 import type { ChunkRenderer } from './ChunkRenderer';
-import { ChunkStore, type LoadedChunk } from './ChunkStore';
+import { ChunkStore, type LoadedChunk, type StoredChunkData } from './ChunkStore';
 import { MeshChunks } from './MeshChunks';
 import { RaymarchChunks } from './RaymarchChunks';
 import type { RaymarchLook } from '../render/brickmap/GlobalRaymarchPass';
-import { WorldEditor, type SphereEditMode } from './WorldEditor';
+import { WorldEditor, type SphereEditMode, type VoxelEditListener } from './WorldEditor';
 import { VolumeFluids } from './VolumeFluids';
+import { Wind, type WindOptions } from './Wind';
 import FluidCellularAutomata from '../physics/FluidCellularAutomata';
 import { AIR, blockRegistry } from '../blocks/BlockRegistry';
 import { WorldParams, ChunkDataResult, WorkerResponse, WorldConfig } from '../types';
@@ -34,6 +36,11 @@ import { EntityManager } from '../entities/EntityManager';
 import { DimensionDefinition, DEFAULT_DIMENSION } from '../dimension/Dimension';
 import { dimensionRegistry } from '../dimension/DimensionRegistry';
 import type { GpuTimer } from '../render/GpuTimer';
+import type { SurfaceUniforms } from '../render/surfaceLight';
+import type { GrainUniforms, MeshShadowUniforms } from '../render/looseRaymarchMaterial';
+import type { ObstacleSource } from '../physics/AABBPhysics';
+import { VoxelModels } from '../models/VoxelModels';
+import type { LightSample } from '../models/VoxelModelInstance';
 
 export type { SphereEditMode } from './WorldEditor';
 
@@ -119,6 +126,8 @@ export interface ProceduralWorldOptions extends WorldConfig {
   lightShadowBudget?: number;
   /** So no raymarch: alcance da sombra do sol, luz de ceu, reflexo e transparencia da agua. */
   raymarchLook?: RaymarchLook;
+  /** Vento, parado por padrao: `{ strength: 3 }` liga. Muda depois por `world.wind.set`. */
+  wind?: WindOptions;
   /**
    * Se true (default), faz fusao de faces adjacentes coplanares na malha (Greedy Meshing).
    * Se false, emite quads individuais por face exposta (Naive Meshing).
@@ -169,11 +178,27 @@ function slotOf(cx: number, cy: number, cz: number): number {
   return ((cx & 1023) << 20) | ((cz & 1023) << 10) | (cy & 1023);
 }
 
+const LIGHT_DIR = new Vector3();
+
+/** Entorta uma direcao em ate `amount`. */
+function jitter(v: Vector3, amount: number): Vector3 {
+  const shake = () => (Math.random() - 0.5) * 2 * amount;
+  return v.set(v.x + shake(), v.y + shake(), v.z + shake()).normalize();
+}
+
 /** Payload of the `chunk:ready` event, fired the first time a chunk gets a mesh. */
 export interface ChunkReadyEvent {
   key: string;
   data: ChunkDataResult;
   chunkSize: number;
+}
+
+/** O evento `chunk:error`: o gerador falhou no chunk com este canto, em voxels. Ele fica vazio. */
+export interface ChunkErrorEvent {
+  x: number;
+  y: number;
+  z: number;
+  message: string;
 }
 
 export default class ProceduralWorld extends Group {
@@ -195,9 +220,13 @@ export default class ProceduralWorld extends Group {
   private readonly editor: WorldEditor;
   /** Um dos dois existe, conforme `chunkRenderer`; `renderer` e o que estiver ligado. */
   private readonly raymarch: RaymarchChunks | null = null;
+  /** O vento do mundo, para desenho, som e particulas: `world.wind.at(x, z)`, em metros e m/s. */
+  public readonly wind: Wind;
   private readonly meshes: MeshChunks | null = null;
   private readonly renderer: ChunkRenderer;
   private readonly pendingChunks     = new Set<string>();
+  /** Os que o gerador nao conseguiu fazer. */
+  private readonly failedChunks      = new Set<string>();
 
   private readonly openSkyMinY: number;
 
@@ -209,10 +238,6 @@ export default class ProceduralWorld extends Group {
   private readonly waterMaterial: ShaderMaterial;
   private wireframeEnabled = false;
   private readonly sky: Sky;
-  private weatherFogNear: number | null = null;
-  private weatherFogFar: number | null = null;
-  private weatherFogColor: Color | null = null;
-  private stormChoppiness = 0.0;
 
   // ─── Water Simulation ─────────────────────────────────────────────────────
   private waterTickTimer = 0;
@@ -220,6 +245,7 @@ export default class ProceduralWorld extends Group {
   public fluidMode: FluidMode;
   /** Existe quando `createFluidWorker` foi dado e o mundo e desenhado por raymarch. */
   public readonly volumeFluids: VolumeFluids | null = null;
+  private readonly lookDirection = new Vector3();
 
   private lastPlayerChunkX = Infinity;
   private lastPlayerChunkY = Infinity;
@@ -234,13 +260,21 @@ export default class ProceduralWorld extends Group {
   private readonly blockEdgeMat:    LineBasicMaterial;
   private readonly entityManager: EntityManager;
   public activeDimension: DimensionDefinition;
+  /** Luz, nevoa e agua do mundo, por referencia, para qualquer material que queira combinar com ele. */
+  public readonly surfaceUniforms: SurfaceUniforms;
+  /** Objetos de mini voxels que se mexem. Ver `VoxelModels`. */
+  public readonly models: VoxelModels;
 
   public get daylight(): number {
     return this.sky.daylight;
   }
 
-  /** World lifecycle hooks, e.g. `chunk:ready` (payload: ChunkReadyEvent). */
+  /** World lifecycle hooks: `chunk:ready` (payload: ChunkReadyEvent), `world:clear` (troca de mundo). */
   public readonly events = new EventEmitter();
+  /** Quem quer saber de cada voxel gravado depois da geracao. Um so; `null` nao custa nada. */
+  public onVoxelEdit: VoxelEditListener | null = null;
+  /** O que barra jogador e entidades alem dos voxels da grade; ver `VoxelColliderWorld`. */
+  public obstacles: ObstacleSource | null = null;
   /** Medidor de fases; o runtime injeta o dele para somar com o do quadro. */
   public profiler: FrameProfiler | null = null;
 
@@ -297,7 +331,8 @@ export default class ProceduralWorld extends Group {
 
     const cores = navigator.hardwareConcurrency || 4;
     const workerCount = config.workerCount ?? Math.max(2, cores - 1);
-    this.pool = new WorkerPool(workerCount, config.createChunkWorker);
+    this.pool = new WorkerPool(workerCount, config.createChunkWorker,
+      (message) => this.events.emit('chunk-worker:error', message));
     this.entityManager = new EntityManager(this);
     this.openSkyMinY = config.openSkyMinY ?? 0;
     [this.chunkYMin, this.chunkYMax] = config.chunkYRange ?? [-32, 8];
@@ -316,10 +351,9 @@ export default class ProceduralWorld extends Group {
       voxelEdge: config.voxelEdge ?? 0.0,
       voxelEdgeFadeBlocks: config.voxelEdgeFadeBlocks ?? 20.0
     };
-    [this.opaqueMaterial, this.waterMaterial] = createTerrainMaterials({
-      ...look, chunkRiseAnimation: config.chunkRiseAnimation ?? true
-    });
+    [this.opaqueMaterial, this.waterMaterial] = createTerrainMaterials(look);
 
+    this.wind = new Wind(config.wind);
     const raymarch = config.chunkRenderer === 'raymarch';
     this.store = new ChunkStore(this.chunkSize, raymarch, config.shareUniformChunks ?? true);
     const chunkReady = (key: string, data: ChunkDataResult) =>
@@ -337,7 +371,8 @@ export default class ProceduralWorld extends Group {
           levelsUp: Math.min(this.verticalRenderDistance, span),
           atlasSlots: config.brickAtlasSlots ?? 98_304,
           shadowBudget: config.lightShadowBudget,
-          look: config.raymarchLook
+          look: config.raymarchLook,
+          wind: this.wind
         }
       );
       this.add(this.raymarch.pass.mesh);
@@ -364,6 +399,7 @@ export default class ProceduralWorld extends Group {
           voxelsPerBlock: this.voxelsPerBlock,
           greedyMeshing: config.greedyMeshing ?? true,
           lodRings: rings.slice(0, validRings),
+          riseAnimation: config.chunkRiseAnimation ?? true,
           opaque: this.opaqueMaterial,
           water: this.waterMaterial
         }
@@ -371,7 +407,7 @@ export default class ProceduralWorld extends Group {
       this.renderer = this.meshes;
     }
     if (this.raymarch && config.createFluidWorker) {
-      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker);
+      this.volumeFluids = new VolumeFluids(this.store, this.renderer, config.createFluidWorker, this.voxelsPerBlock);
     }
     if (this.fluidMode === 'volume' && !this.volumeFluids) {
       console.warn(
@@ -384,6 +420,9 @@ export default class ProceduralWorld extends Group {
     this.sky = new Sky(this.voxelsPerBlock);
     this.sky.setDimension(this.activeDimension);
     this.add(this.sky);
+    this.surfaceUniforms = this.collectSurfaceUniforms();
+    this.models = new VoxelModels(this);
+    this.add(this.models);
 
     // ── Block outline: two-layer inset (shadow + main) ─────────────────────
     //  Shadow layer  (0.992) — slightly larger, dark-gray, low opacity
@@ -421,6 +460,75 @@ export default class ProceduralWorld extends Group {
     this.blockEdge.renderOrder = 2;
     this.blockEdge.visible = false;
     this.add(this.blockEdge);
+  }
+
+  private collectSurfaceUniforms(): SurfaceUniforms {
+    const terrain = this.opaqueMaterial.uniforms, march = this.raymarch?.pass.material.uniforms, dome = this.sky.domeUniforms;
+    const water = blockRegistry.getAll().find((block) => blockRegistry.isFluid(block.id));
+    const from = march ?? terrain;
+    return {
+      uSunDirection: from.uSunDirection, uSunColor: from.uSunColor, uAmbientColor: from.uAmbientColor,
+      uDaylight: from.uDaylight, uMinLight: from.uMinLight,
+      uFogNear: from.uFogNear, uFogFar: from.uFogFar, uSkyColor: from.uSkyColor,
+      // O terreno de malha some em `uSkyColor`; o de raymarch, na cor do domo.
+      uFogToSky: march?.uFogToSky ?? { value: 0 },
+      uSkyDay: dome.uDayColor, uSkyNight: dome.uNightColor, uSkyHorizon: dome.uHorizonColor, uSkySunHeight: dome.uSunHeight,
+      uWaterDensity: march?.uWaterDensity ?? { value: 1.3 / this.voxelsPerBlock },
+      uWaterTint: { value: new Color(water ? blockRegistry.getColor(water.id) : 0x3f76e4) }
+    };
+  }
+
+  /** De onde se ve o mundo. */
+  public get viewpoint(): Readonly<Vector3> {
+    return this.camera.position;
+  }
+
+  /**
+   * Leva entidades e modelos ate este quadro. `alpha` e quanto do proximo tick ja passou, de 0 a 1:
+   * a simulacao anda em passo fixo, e sem isso tudo que se mexe tremeria numa tela mais rapida.
+   */
+  public renderEntities(alpha: number, frameDeltaMs: number): void {
+    this.entityManager.render(this.isTimePaused ? 1 : alpha, this.isTimePaused ? 0 : frameDeltaMs);
+    this.models.update(this.camera, this.isTimePaused ? 0 : frameDeltaMs);
+  }
+
+  /** Os fogos (blocos com `flame`) a ate `reach` unidades de um ponto. So no raymarch: sem ele, nao visita nenhum. */
+  public flamesNear(at: { x: number; y: number; z: number }, reach: number, visit: (fire: { x: number; y: number; z: number; power: number }) => void): void {
+    this.raymarch?.flamesNear(at, reach, visit);
+  }
+
+  /**
+   * A luz que chega a um ponto: sol, ceu, luzes de bloco e agua por cima.
+   *
+   * O raio do sol sai um pouco torto a cada chamada, e a media de varias da a penumbra. Anda de dois
+   * em dois voxels: para uma folha perdida no caminho tanto faz.
+   */
+  public sampleLight(at: Vector3, out: LightSample): void {
+    const s = this.voxelsPerBlock, sun = LIGHT_DIR.copy(this.surfaceUniforms.uSunDirection.value as Vector3);
+    out.sun = sun.y > 0.02 && this.isOpen(at, jitter(sun, 0.06), 15 * s) ? 1 : 0;
+    const turn = Math.random() * Math.PI;
+    const a = this.isOpen(at, LIGHT_DIR.set(Math.cos(turn) * 0.7, 0.75, Math.sin(turn) * 0.7), 7 * s) ? 1 : 0;
+    const b = this.isOpen(at, LIGHT_DIR.set(-Math.cos(turn) * 0.7, 0.75, -Math.sin(turn) * 0.7), 7 * s) ? 1 : 0;
+    out.sky = a && b ? 1 : a || b ? 0.65 : 0.12;
+    out.glow.setRGB(0, 0, 0);
+    this.raymarch?.addGlow(at, out.glow);
+
+    out.waterY = -Infinity;
+    const x = Math.floor(at.x), z = Math.floor(at.z), y = Math.floor(at.y);
+    // Quem boia tem o meio fora d'agua: procura a superficie um pouco abaixo tambem.
+    for (let k = y - Math.ceil(0.35 * s); k <= y + 6 * s; k++) {
+      const wet = blockRegistry.isFluid(this.getBlock(x, k, z));
+      if (wet) out.waterY = k + 1;
+      else if (k >= y || out.waterY !== -Infinity) break;
+    }
+  }
+
+  private isOpen(from: Vector3, direction: Vector3, length: number): boolean {
+    const step = this.voxelsPerBlock > 4 ? 2 : 0.5;
+    for (let t = step * 1.5; t < length; t += step) {
+      if (this.isBlockSolid(Math.floor(from.x + direction.x * t), Math.floor(from.y + direction.y * t), Math.floor(from.z + direction.z * t))) return false;
+    }
+    return true;
   }
 
   public setChunkHeight(height: number): void {
@@ -515,9 +623,18 @@ export default class ProceduralWorld extends Group {
     this.updateChunks(true);
   }
 
+  /**
+   * Entrega um dado aos geradores, que o leem com `generatorData(name)`. Cada chunk worker recebe uma
+   * copia, inclusive os criados depois. Os chunks prontos so mudam com `reset()`.
+   */
+  public setGeneratorData<T = unknown>(name: string, data: T): void {
+    this.pool.setData(name, data);
+  }
+
   /** Esvazia o mundo e tudo que estava em andamento nele. */
   private clearChunks(): void {
     this.renderer.clear();
+    this.events.emit('world:clear');
     // O que ainda esta nos workers e do mundo anterior: as chaves sao as mesmas, e um resultado
     // atrasado plantaria no mundo novo um chunk do velho.
     this.worldEpoch++;
@@ -528,6 +645,7 @@ export default class ProceduralWorld extends Group {
     this.volumeFluids?.clear();
     this.store.clear();
     this.pendingChunks.clear();
+    this.failedChunks.clear();
     this.editor.clear();
     this.waterTickTimer   = 0;
     this.lastPlayerChunkX = Infinity;
@@ -644,10 +762,13 @@ export default class ProceduralWorld extends Group {
     return this.waterMaterial;
   }
 
-  public setWeatherFog(near: number | null, far: number | null, color: Color | null): void {
-    this.weatherFogNear = near;
-    this.weatherFogFar = far;
-    this.weatherFogColor = color;
+  /**
+   * Muda o ar por cima da atmosfera da dimensao; `null` volta a so ela. Vale ate a proxima
+   * chamada: para uma passagem suave, chame a cada tick com `blendEnvironment`.
+   */
+  public setEnvironment(environment: Environment | null): void {
+    this.sky.environment = environment ?? clearEnvironment();
+    this.waterMaterial.uniforms.uStormChoppiness.value = Math.max(0, Math.min(1, this.sky.environment.waterRoughness));
   }
 
   /**
@@ -674,10 +795,6 @@ export default class ProceduralWorld extends Group {
         radiusBlocks: 96 * this.voxelsPerBlock,
         ...options
       });
-      // Os chunks ja carregados precisam entrar na layer que a camera de luz enxerga.
-      for (const chunk of this.store.loaded.values()) {
-        chunk.opaqueMesh?.layers.enable(SHADOW_LAYER);
-      }
     }
     if (options && this.shadowMap) {
       if (options.resolution !== undefined) this.shadowMap.setResolution(options.resolution);
@@ -713,7 +830,7 @@ export default class ProceduralWorld extends Group {
     if (!this.shadowEnabled || !this.shadowMap) return;
 
     this.getShadowLightDirection(this.shadowLightDir);
-    this.shadowMap.render(renderer, scene, this.camera, this.shadowLightDir, this.elapsedTime);
+    this.shadowMap.render(renderer, scene, this.camera, this.shadowLightDir);
 
     const map = this.shadowMap;
     // A sombra se apaga junto com a luz direta: sem sol a pino nao ha o que projetar, e
@@ -782,20 +899,23 @@ export default class ProceduralWorld extends Group {
     this.shadowEnabled = false;
   }
 
-  public setStormChoppiness(amount: number): void {
-    this.stormChoppiness = Math.max(0, Math.min(1.0, amount));
-    if (this.waterMaterial.uniforms.uStormChoppiness) {
-      this.waterMaterial.uniforms.uStormChoppiness.value = this.stormChoppiness;
-    }
-  }
-
   private updateVolumeFluids(): void {
     const start = performance.now();
-    this.volumeFluids?.update();
+    this.volumeFluids?.update(this.camera.position, this.camera.getWorldDirection(this.lookDirection), 0);
     this.profiler?.add('fluido:aplicar', performance.now() - start);
   }
 
+  /** Por quadro desenhado: a parte da agua que cabe a ele. */
+  public renderFluids(frameMs: number): void {
+    if (!this.volumeFluids || this.isTimePaused || this.fluidMode !== 'volume') return;
+    const start = performance.now();
+    this.volumeFluids.flow(frameMs);
+    this.profiler?.add('fluido:aplicar', performance.now() - start);
+    this.raymarch?.sendEdits(this.profiler);
+  }
+
   tick(delta: number = 16.6667): void {
+    this.wind.time = this.elapsedTime;
     this.raymarch?.updateFrame({
       sky: this.sky,
       terrain: this.opaqueMaterial.uniforms,
@@ -805,20 +925,21 @@ export default class ProceduralWorld extends Group {
       levelsDown: Math.min(this.verticalRenderDistanceDown, this.chunkYMax - this.chunkYMin)
     });
 
+    const { fogColor, fogNear, fogFar } = this.sky.environment;
     [this.opaqueMaterial, this.waterMaterial].forEach(mat => {
         mat.uniforms.uTime.value = this.elapsedTime;
         if (!this.isUnderwater) {
-          if (this.weatherFogColor) {
-            mat.uniforms.uSkyColor.value.copy(this.weatherFogColor);
+          if (fogColor) {
+            mat.uniforms.uSkyColor.value.copy(fogColor);
           } else {
             mat.uniforms.uSkyColor.value.copy(this.sky.ambient.color);
           }
         }
-        if (this.weatherFogNear !== null) {
-          mat.uniforms.uFogNear.value = this.weatherFogNear * this.voxelsPerBlock;
+        if (fogNear !== null) {
+          mat.uniforms.uFogNear.value = fogNear * this.voxelsPerBlock;
         }
-        if (this.weatherFogFar !== null) {
-          mat.uniforms.uFogFar.value = this.weatherFogFar * this.voxelsPerBlock;
+        if (fogFar !== null) {
+          mat.uniforms.uFogFar.value = fogFar * this.voxelsPerBlock;
         }
         mat.uniforms.uSunDirection.value.copy(this.sky.directional.position).normalize();
         mat.uniforms.uDaylight.value = this.sky.daylight;
@@ -928,8 +1049,8 @@ export default class ProceduralWorld extends Group {
     const meshes: Mesh[] = [];
     for (const chunk of this.store.loaded.values()) {
         // Only include visible meshes — occlusion-culled chunks must not be raycast-clickable
-        if (chunk.opaqueMesh && chunk.opaqueMesh.visible) meshes.push(chunk.opaqueMesh);
-        if (chunk.waterMesh  && chunk.waterMesh.visible)  meshes.push(chunk.waterMesh);
+        if (chunk.opaqueMesh?.layers.isEnabled(0)) meshes.push(chunk.opaqueMesh);
+        if (chunk.waterMesh?.layers.isEnabled(0))  meshes.push(chunk.waterMesh);
     }
     return meshes;
   }
@@ -963,8 +1084,55 @@ export default class ProceduralWorld extends Group {
     return this.editor.editSphere(center, radius, mode, blockType);
   }
 
+  /** Tira uma lista de voxels `x, y, z` em uma passada. Ver `WorldEditor.clearVoxels`. */
+  public clearVoxels(cells: ArrayLike<number>): void {
+    this.editor.clearVoxels(cells);
+  }
+
+  /** Os blocos do chunk que contem esta celula, `(y * lado + z) * lado + x`; `null` se ele nao carregou. So para ler. */
+  public chunkBlocksAt(bx: number, by: number, bz: number): ArrayLike<number> | null {
+    return this.store.loaded.get(this.store.keyForBlock(bx, by, bz))?.data.blocks ?? null;
+  }
+
+  /** Luz propagada numa celula, so no desenho por malha: ceu nos 4 bits altos, blocos nos baixos. */
+  public packedLightAt(bx: number, by: number, bz: number): number {
+    const chunk = this.store.loaded.get(this.store.keyForBlock(bx, by, bz)), s = this.chunkSize;
+    if (!chunk || chunk.light.length === 0) return 0xf0;
+    return chunk.light[((by - chunk.data.startY) * s + bz - chunk.data.startZ) * s + bx - chunk.data.startX];
+  }
+
+  /** O relogio do mundo esta parado: nada que se mexe sozinho deve andar. */
+  public get timePaused(): boolean {
+    return this.isTimePaused;
+  }
+
+  /** Se o mundo e desenhado por raymarch, sem malha de terreno. */
+  public get isRaymarched(): boolean {
+    return this.raymarch !== null;
+  }
+
+  /** Grao e contorno de voxel do terreno, por referencia. */
+  public get grainUniforms(): GrainUniforms {
+    const { uVoxelGrain, uVoxelEdge, uVoxelEdgeFade } = this.opaqueMaterial.uniforms;
+    return this.raymarch?.pass.grainUniforms ?? { uVoxelGrain, uVoxelEdge, uVoxelEdgeFade };
+  }
+
+  /**
+   * So no raymarch: faz o terreno receber a sombra de malhas soltas. Chame antes do primeiro quadro, porque
+   * muda o shader. Devolve onde escrever o mapa a cada quadro; `null` no desenho por malha, que ja a recebe.
+   */
+  public receiveMeshShadows(): MeshShadowUniforms | null {
+    return this.raymarch?.pass.receiveMeshShadows() ?? null;
+  }
+
   public getWaterLevel(bx: number, by: number, bz: number): number {
     return this.store.getWaterLevel(bx, by, bz);
+  }
+
+  /** Os voxels do chunk que contem este, ou `null` se ele nao carregou ou nunca teve fluido. So para ler. */
+  public fluidChunkAt(bx: number, by: number, bz: number): StoredChunkData | null {
+    const chunk = this.store.loaded.get(this.store.keyForBlock(bx, by, bz));
+    return chunk && !chunk.sharedWater ? chunk.data : null;
   }
 
   getBlock(bx: number, by: number, bz: number): number {
@@ -1014,46 +1182,66 @@ export default class ProceduralWorld extends Group {
       return b !== -1 && blockRegistry.isSolid(b);
   }
 
+  isBlockFluid(bx: number, by: number, bz: number): boolean {
+    return blockRegistry.isFluid(this.getBlock(bx, by, bz));
+  }
+
   /** True quando o chunk que contem esse voxel ja esta carregado. */
   public isColumnLoaded(bx: number, by: number, bz: number): boolean {
     return this.store.loaded.has(this.store.keyForBlock(bx, by, bz));
   }
 
+  /** O chunk desse voxel esta no alcance, foi ou sera pedido, e ainda nao chegou. */
+  public isPending(bx: number, by: number, bz: number): boolean {
+    if (this.isColumnLoaded(bx, by, bz)) return false;
+    const s = this.chunkSize;
+    return this.isDesiredAt(Math.floor(bx / s), Math.floor(by / s), Math.floor(bz / s), 1)
+      && !this.failedChunks.has(this.store.keyForBlock(bx, by, bz));
+  }
+
   /**
-   * Topo solido e seco da coluna `(bx, bz)`, em voxels, ou `null`.
+   * Chao solido e seco da coluna `(bx, bz)`, em voxels, com `clearance` voxels de ar em cima.
    *
-   * `null` cobre tres casos que, para quem procura um lugar de nascer, dao no mesmo: a
-   * coluna ainda nao chegou dos workers, o topo dela esta submerso, ou o topo nao e solido.
-   * Em qualquer um deles a resposta e procurar em outro lugar.
-   *
-   * A varredura e por CHUNK, e nao por voxel: o teste de "carregado" e uma busca em Map, e
-   * fazer uma por voxel ao longo de centenas de metros de coluna custaria mais que o resto
-   * do tick. Dentro de um chunk carregado, os voxels sao lidos direto do array.
+   * Se ha ar em `topY`, procura para baixo, ate `bottomY`. Se `topY` esta dentro da rocha, ou numa
+   * fresta menor que `clearance`, procura para cima. `null`: nao ha lugar nesta coluna, ou ele esta
+   * submerso. `undefined`: depende de um chunk que ainda nao chegou, entao vale perguntar de novo.
    */
-  public drySurfaceAt(bx: number, bz: number, topY: number, bottomY: number): number | null {
-    const size = this.chunkSize;
-    const topChunk = Math.floor(topY / size);
-    const bottomChunk = Math.floor(bottomY / size);
-    let sawLoaded = false;
+  public findGround(bx: number, bz: number, topY: number, bottomY: number, clearance = 1): number | null | undefined {
+    const s = this.chunkSize;
+    let air = 0;
+    // O teste de "carregado" e uma busca em Map: uma por chunk, e nao uma por voxel.
+    const unknown = (y: number, edge: number) =>
+      (y === topY || ((y % s) + s) % s === edge) && this.isPending(bx, y, bz);
 
-    for (let cy = topChunk; cy >= bottomChunk; cy--) {
-      const baseY = cy * size;
-      if (!this.isColumnLoaded(bx, baseY, bz)) {
-        // Antes de entrar na faixa carregada e normal; depois de sair dela, acabou.
-        if (sawLoaded) return null;
-        continue;
-      }
-      sawLoaded = true;
-
-      const from = Math.min(topY, baseY + size - 1);
-      for (let y = from; y >= baseY; y--) {
-        const b = this.getBlock(bx, y, bz);
-        if (b === AIR) continue;
-        if (blockRegistry.isFluid(b)) return null;        // topo submerso
-        return blockRegistry.isSolid(b) ? y : null;
-      }
+    let y = topY;
+    for (; y >= bottomY; y--) {
+      if (unknown(y, s - 1)) return undefined;
+      const b = this.getBlock(bx, y, bz);
+      if (b === AIR) { air++; continue; }
+      if (!blockRegistry.isSolid(b)) return null;
+      break;
     }
-    return null;
+    if (y < bottomY) return null;
+    const floor = y;
+
+    // O ar entre o chao e `topY` pode ser so parte do vao: conta o resto, e segue subindo se for baixo.
+    let ground = floor;
+    for (y = topY + 1; air < clearance; y++) {
+      if (unknown(y, 0)) return undefined;
+      // Acima do que o mundo carrega nao ha o que esperar: so serve o que ja estava aberto.
+      if (!this.isColumnLoaded(bx, y, bz)) return air > 0 ? ground : null;
+      const b = this.getBlock(bx, y, bz);
+      if (b === AIR) { air++; continue; }
+      if (blockRegistry.isFluid(b)) return null;
+      air = 0;
+      ground = y;
+    }
+    return ground;
+  }
+
+  /** Como `findGround`, com `null` tambem para a coluna que ainda nao chegou. */
+  public drySurfaceAt(bx: number, bz: number, topY: number, bottomY: number): number | null {
+    return this.findGround(bx, bz, topY, bottomY) ?? null;
   }
 
   private updateChunks(force: boolean): void {
@@ -1077,6 +1265,12 @@ export default class ProceduralWorld extends Group {
       if (this.isDesiredNumeric(key)) continue;
       this.pool.cancel(key);
       this.pendingChunks.delete(key);
+      this.release(key);
+    }
+
+    for (const key of this.failedChunks) {
+      if (this.isDesiredNumeric(key)) continue;
+      this.failedChunks.delete(key);
       this.release(key);
     }
 
@@ -1184,7 +1378,17 @@ export default class ProceduralWorld extends Group {
         buildMesh: false // We only want terrain data first!
       },
       (response) => { if (epoch === this.worldEpoch) this.onChunkReady(response); },
+      false,
+      (message) => { if (epoch === this.worldEpoch) this.onChunkFailed(key, message); }
     );
+  }
+
+  /** O lugar continua reservado, para nao pedir de novo a cada quadro: volta a tentar quem sai do alcance e retorna. */
+  private onChunkFailed(key: string, message: string): void {
+    if (!this.pendingChunks.delete(key)) return;
+    this.failedChunks.add(key);
+    const [x, y, z] = this.store.decodeKey(key);
+    this.events.emit<ChunkErrorEvent>('chunk:error', { x, y, z, message });
   }
 
   private onChunkReady(response: WorkerResponse): void {
@@ -1221,6 +1425,11 @@ export default class ProceduralWorld extends Group {
     });
   }
 
+  /** Depois de a placa perder o contexto WebGL e devolver: reenvia os voxels que estao na memoria. */
+  public restoreRenderer(renderer: WebGLRenderer): void {
+    this.raymarch?.restore(renderer);
+  }
+
   /** Numeros do brickmap para o relatorio de memoria e para o HUD; `null` no modo de malha. */
   public brickMapStats(): ReturnType<RaymarchChunks['stats']> | null {
     return this.raymarch?.stats() ?? null;
@@ -1235,9 +1444,9 @@ export default class ProceduralWorld extends Group {
     if (this.raymarch) this.raymarch.debugSteps = on;
   }
 
-  /** Called by Player when switching between debug/survival modes. */
-  public setDebugMode(debug: boolean): void {
-    this.meshes?.setDebugMode(debug);
+  /** So no raymarch: se as folhas se mexem com o vento. */
+  public setLeafSway(on: boolean): void {
+    if (this.raymarch) this.raymarch.pass.leafSway = on;
   }
 
   /** Separa o tempo de GPU do raymarch do resto da cena. */
@@ -1299,7 +1508,7 @@ export default class ProceduralWorld extends Group {
 
   private isDesiredAt(kx: number, ky: number, kz: number, margin: number): boolean {
     // Fora da faixa vertical CONFIGURADA do mundo. Estava fixo em -32..8, os limites do
-    // mundo classico de chunks de 16: num mundo com outra faixa (o tiny-voxels vai de -8 a
+    // mundo classico de chunks de 16: num mundo com outra faixa (de -8 a
     // 49) isso recusava a superficie inteira.
     if (!this.isDesiredLevel(ky)) return false;
 

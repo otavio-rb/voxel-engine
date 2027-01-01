@@ -1,5 +1,6 @@
-import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Vector3 } from 'three';
+import { DataTexture, FloatType, NearestFilter, RGBAFormat, type Color, type Vector3 } from 'three';
 import { BRICK, LIGHT_RADIUS_BLOCKS, clusterLights, type ClusterLight } from './brickFormat';
+import { flicker } from './fineVoxels';
 
 /** Quantas luzes o shader considera por quadro. Cada uma custa um raio de sombra por pixel. */
 export const MAX_ACTIVE_LIGHTS = 48;
@@ -183,7 +184,7 @@ export class EmissiveLightField {
     picks.sort((a, b) => weight(b, camX, camY, camZ) - weight(a, camX, camY, camZ));
     if (picks.length > MAX_ACTIVE_LIGHTS) picks.length = MAX_ACTIVE_LIGHTS;
 
-    const data = this.data;
+    const data = this.data, seconds = performance.now() / 1000;
     for (let i = 0; i < picks.length; i++) {
       const light = picks[i];
       const o = i * 8;
@@ -194,11 +195,33 @@ export class EmissiveLightField {
       data[o + 4] = light.r;
       data[o + 5] = light.g;
       data[o + 6] = light.b;
-      data[o + 7] = light.power;
+      data[o + 7] = light.flame ? light.power * (1 + light.flame * (flicker(light.x, light.z, seconds) - 1)) : light.power;
     }
 
     this.activeCount = picks.length;
     this.texture.needsUpdate = true;
+  }
+
+  /** Os fogos do mundo a ate `reach` voxels de um ponto: um por brick que tem chama, no meio dela. */
+  public flamesNear(at: { x: number; y: number; z: number }, reach: number, visit: (light: ClusterLight) => void): void {
+    for (const lights of this.byChunk.values()) for (const light of lights) {
+      if (light.flame && (light.x - at.x) ** 2 + (light.y - at.y) ** 2 + (light.z - at.z) ** 2 < reach * reach) visit(light);
+    }
+  }
+
+  /**
+   * Soma em `out` as luzes ativas que alcancam um ponto, como o shader as somaria numa face virada
+   * para elas. Sem raio de sombra: serve para iluminar um objeto pequeno, nao uma parede.
+   */
+  public glowAt(at: Vector3, out: Color): void {
+    const { data } = this;
+    for (let i = 0; i < this.activeCount; i++) {
+      const o = i * 8, reach = data[o + 3];
+      const distance = Math.hypot(data[o] - at.x, data[o + 1] - at.y, data[o + 2] - at.z);
+      if (distance >= reach) continue;
+      const k = (1 - distance / reach) ** 2 * data[o + 7] * 0.6;
+      out.r += data[o + 4] * k; out.g += data[o + 5] * k; out.b += data[o + 6] * k;
+    }
   }
 
   public dispose(): void {
@@ -229,6 +252,7 @@ function mergeByColor(lights: ClusterLight[]): ClusterLight[] {
     if (w > g.power) { g.x = l.x; g.y = l.y; g.z = l.z; g.power = w; }
     g.r += l.r * w; g.g += l.g * w; g.b += l.b * w;
     g.sum += w; g.energy += w * w;
+    g.flame = Math.max(g.flame ?? 0, l.flame ?? 0);
     if (l.radius > g.radius) g.radius = l.radius;
   }
   return [...groups.values()].map(({ sum, energy, ...g }) => ({

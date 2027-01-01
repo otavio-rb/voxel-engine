@@ -1,3 +1,5 @@
+import type { VoxelSculpt } from '../models/VoxelSculpt';
+
 /** Block ID used for empty space. Chunks are filled with it before generation. */
 export const AIR = -1;
 
@@ -35,7 +37,38 @@ export interface FluidReactionRule {
   particleColor?: number;
 }
 
+/**
+ * Agua em regime constante: a celula esta cheia, e o que entra nela e o que sai.
+ *
+ * Por isso nao precisa ser refeita a cada passo. O automato guarda para onde ela corre e so volta
+ * a olhar quando algo em volta muda. Ver `FluidVolume.steady`.
+ */
+export interface FluidCurrent {
+  /** O fluido comum de que ela e feita, e no que vira quando deixa de correr. */
+  fluid: number;
+  /**
+   * `run` corre para o lado; `still` e a mesma agua, parada por falta de quem a alimente; `source`
+   * alimenta sem ser alimentada; `fall` desce; `drop` e uma porcao solta, que cai de verdade.
+   */
+  role: 'run' | 'still' | 'source' | 'fall' | 'drop';
+  /** `run` e `still`: direcao no plano, de 0 a 7, em oitavos de volta a partir de +X para +Z. */
+  heading?: number;
+  /** `run` -> a sua `still`, e o contrario. */
+  twin?: number;
+  /** `run` e `source`: as oito `run`, por direcao, para abrir um canal novo. */
+  runs?: readonly number[];
+  /** O que nasce no ar abaixo dela, e no degrau ao lado. */
+  below?: number;
+  ledge?: number;
+  /** `fall`: solta porcoes deste id no ar em volta, enquanto houver alguem por perto. */
+  pours?: number;
+  /** Quanto espuma, de 0 a 1. So para o desenho. */
+  foam?: number;
+}
+
 export interface FluidBlockConfig {
+  /** Trecho de agua corrente em regime constante. */
+  current?: FluidCurrent;
   /** Viscosity in simulation ticks (1 = flows every tick like water, 3 = flows every 3rd tick like lava). */
   viscosity?: number;
   /** True if this block acts as a continuous fluid source/spring. */
@@ -91,12 +124,58 @@ export interface BlockConfig {
   surfaceType?: BlockSurfaceType;
   /** Explicit surface roughness (0.03 to 1.0) for GGX specular lighting. */
   roughness?: number;
+  /**
+   * Planta que se mexe com o vento do mundo (`world.wind`). So no raymarch, e so no DESENHO: o
+   * voxel guardado, a colisao e a mira ficam onde estao.
+   *
+   *  'leaves'  folha de copa: os bricks que so tem folha balancam, e os que tem tronco ficam.
+   *  'grass'   capim: sai junto com o chao que o segura, e construir em cima dele o substitui.
+   *  'plant'   planta pequena: tambem sai junto com o chao.
+   */
+  sway?: BlockSway;
+  /**
+   * Quanto o vento desloca este voxel no desenho, de 0 (preso) a 1 (quase um voxel numa rajada).
+   * O cubo continua reto: a planta verga porque o de cima cede mais que o de baixo.
+   * Com `detail`, um par diz quanto cedem o pe e o topo do voxel, e ele se inclina entre os dois.
+   */
+  bend?: number | readonly [foot: number, top: number];
+  /** Massa de um metro cubico (um bloco cheio), em kg. So a fisica de corpos soltos a usa. Default 1000. */
+  density?: number;
+  /**
+   * Segura-se no que estiver ao lado, mas nao sustenta nada: folha de copa. Cortado o tronco, ela vai com ele
+   * mesmo encostada na arvore vizinha, e um corpo que cai passa por ela. Default: so o que tem `sway: 'leaves'`.
+   */
+  clings?: boolean;
+  /** So no raymarch: ocupa meio voxel de largura, como dois cubos menores empilhados. Para hastes finas. */
+  stalk?: boolean;
+  /**
+   * So no raymarch: o que ha dentro do voxel, em 8x8x8 voxels miudos com coordenadas de 0 a 7. Para o que e mais
+   * fino que um voxel: flor, espiga, folha, cabo, grade. Varios desenhos se alternam pelo mundo, cada coluna
+   * girada para um lado. O bloco continua um id so; colisao e mira nao mudam.
+   */
+  detail?: readonly VoxelSculpt[];
+  /** Os desenhos de `detail` ficam como foram feitos, sem girar: para os que se encaixam no voxel vizinho. */
+  detailFixed?: boolean;
+  /**
+   * So no raymarch: o voxel e chama, que se mexe sozinha e nao tapa a luz. O par e o calor no pe e no topo dele, de
+   * 0 a 1: perto de 1 quase tudo arde, perto de 0 so passa uma lingua ou outra. Com `luminance`, a luz tremula.
+   */
+  flame?: readonly [foot: number, top: number];
 }
+
+/** Quanto cedem ao vento o pe e o topo do voxel. */
+export const bendOf = ({ bend = 0 }: Pick<BlockConfig, 'bend'>): readonly [foot: number, top: number] => typeof bend === 'number' ? [bend, bend] : bend;
+
+export type BlockSway = 'leaves' | 'grass' | 'plant';
+export const SWAY_LEAVES = 1;
+export const SWAY_GRASS = 2;
+export const SWAY_PLANT = 3;
+const SWAY_ID: Record<BlockSway, number> = { leaves: SWAY_LEAVES, grass: SWAY_GRASS, plant: SWAY_PLANT };
 
 /** Capacidade da tabela indexada de propriedades de blocos (0..1023 cabem em Int16Array). */
 const BLOCK_TABLE_SIZE = 1024;
 
-// Dez flags, por isso Uint16Array e nao Uint8Array.
+// Onze flags, por isso Uint16Array e nao Uint8Array.
 const F_REGISTERED  = 1 << 0;
 const F_SOLID       = 1 << 1;
 const F_OPAQUE      = 1 << 2;
@@ -107,6 +186,10 @@ const F_SWIMMABLE   = 1 << 6;
 const F_MICROVOXEL  = 1 << 7;
 const F_FLOWS       = 1 << 8;
 const F_SPRING      = 1 << 9;
+const F_CLINGS      = 1 << 10;
+
+/** Densidade de um bloco que nao declara a sua: a da agua, em kg por metro cubico. */
+export const DEFAULT_DENSITY = 1000;
 
 export class BlockRegistry {
   private static instance: BlockRegistry | null = null;
@@ -142,6 +225,8 @@ export class BlockRegistry {
   private readonly colorTable = new Uint32Array(BLOCK_TABLE_SIZE);
   private readonly surfaceTypeTable = new Uint8Array(BLOCK_TABLE_SIZE);
   private readonly viscosityTable = new Uint8Array(BLOCK_TABLE_SIZE);
+  private readonly swayTable = new Uint8Array(BLOCK_TABLE_SIZE);
+  private readonly densityTable = new Float32Array(BLOCK_TABLE_SIZE);
   private readonly springEmitsTable = new Int16Array(BLOCK_TABLE_SIZE).fill(-1);
   private readonly meshBuilderTable: Array<MicrovoxelMeshBuilder | undefined> = new Array(BLOCK_TABLE_SIZE);
 
@@ -188,6 +273,7 @@ export class BlockRegistry {
     if (b.flows ?? false) f |= F_FLOWS;
     if (special) f |= F_MICROVOXEL;
     if (b.fluidConfig?.isSpring) f |= F_SPRING;
+    if (b.clings ?? b.sway === 'leaves') f |= F_CLINGS;
     this.flags[id] = f;
 
     this.lightOpacityTable[id] =
@@ -196,7 +282,7 @@ export class BlockRegistry {
       : b.opaque ? 15
       : b.fluid ? 2
       : 1;
-    // Suporta tanto luminance em [0..1] quanto em [0..15] (como usado em tiny-voxels)
+    // Suporta tanto luminance em [0..1] quanto em [0..15]
     const rawLum = b.luminance ?? 0;
     const normLum = rawLum > 1.0 ? rawLum : Math.round(rawLum * 15);
     this.lightEmissionTable[id] = Math.max(0, Math.min(15, Math.round(normLum)));
@@ -207,6 +293,8 @@ export class BlockRegistry {
     this.surfaceTypeTable[id] = SURFACE_TYPE_ID[surf] ?? 0;
     this.viscosityTable[id] = Math.max(1, b.fluidConfig?.viscosity ?? (b.fluid && !b.swimmable ? 3 : 1));
     this.springEmitsTable[id] = b.fluidConfig?.emitsFluidId ?? -1;
+    this.swayTable[id] = b.sway ? SWAY_ID[b.sway] : 0;
+    this.densityTable[id] = Math.max(1, b.density ?? DEFAULT_DENSITY);
     this.meshBuilderTable[id] = b.meshBuilder;
   }
 
@@ -258,6 +346,15 @@ export class BlockRegistry {
     return this.blocks.get(id)?.fluidConfig?.reactions;
   }
 
+  public getFluidCurrent(id: number): FluidCurrent | undefined {
+    return this.blocks.get(id)?.fluidConfig?.current;
+  }
+
+  /** Celula que precisa estar na simulacao para fazer efeito: nascente, ou borda que solta agua. */
+  public isFluidEmitter(id: number): boolean {
+    return this.isSpring(id) || this.getFluidCurrent(id)?.pours !== undefined;
+  }
+
   public getSurfaceTypeId(id: number): number {
     if (!this.cached(id)) return 0;
     return this.surfaceTypeTable[id];
@@ -283,6 +380,16 @@ export class BlockRegistry {
   public getSlipperiness(id: number): number {
     if (id < 0 || !this.cached(id)) return DEFAULT_SLIPPERINESS;
     return this.slipperinessTable[id];
+  }
+
+  /** Em kg por metro cubico; ver `BlockConfig.density`. */
+  public getDensity(id: number): number {
+    return this.cached(id) ? this.densityTable[id] : DEFAULT_DENSITY;
+  }
+
+  /** Se o bloco so se agarra nos vizinhos, sem sustentar nada: ver `BlockConfig.clings`. */
+  public clings(id: number): boolean {
+    return id >= 0 && (this.flags[id] & (F_REGISTERED | F_CLINGS)) === (F_REGISTERED | F_CLINGS);
   }
 
   public flows(id: number): boolean {
@@ -321,6 +428,21 @@ export class BlockRegistry {
     if (id < 0) return false;
     const block = this.blocks.get(id);
     return block ? !block.air && !block.fluid : false;
+  }
+
+  /** 0, ou `SWAY_LEAVES`, `SWAY_GRASS` e `SWAY_PLANT`. */
+  public getSway(id: number): number {
+    return id < 0 ? 0 : this.swayTable[id];
+  }
+
+  /** Se o desenho deste voxel sai do lugar ou nao enche a celula: ver `bend` e `stalk`. */
+  public isLoose(id: number): boolean {
+    const block = id < 0 ? undefined : this.blocks.get(id);
+    return block !== undefined && (bendOf(block)[1] > 0 || block.stalk === true || block.detail !== undefined || block.flame !== undefined);
+  }
+
+  public isFlame(id: number): boolean {
+    return id >= 0 && this.blocks.get(id)?.flame !== undefined;
   }
 
   public getColor(id: number): number {

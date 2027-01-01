@@ -5,9 +5,7 @@
 export {
   VoxelEngine,
   type VoxelEngineOptions,
-  type EngineStats,
-  type BlockBreakEvent,
-  type BlockPlaceEvent
+  type EngineStats
 } from './core/VoxelEngine';
 export { EventEmitter, type EventCallback } from './core/EventEmitter';
 export {
@@ -26,3 +24,20 @@ export {
   type MicrovoxelBuilderContext,
   type MicrovoxelMeshBuilder
 } from './blocks/BlockRegistry';
+export {
+  GamepadInput,
+  PAD_BUTTONS,
+  padBrand,
+  shapeStick,
+  type GamepadInputOptions,
+  type PadBrand,
+  type PadButton,
+  type PadFrame,
+  type PadLike,
+  type StickOptions
+} from './input/GamepadInput';
+export { SpatialAudio, type SoundDesign, type SpatialAudioOptions } from './audio/SpatialAudio';
+export * as synth from './audio/synth';
+
+export type { VoxelEditEvent } from './world/VoxelTool';
+export type { ChunkErrorEvent } from './world/ProceduralWorld';

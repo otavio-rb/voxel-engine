@@ -4,9 +4,6 @@ import { registerContent } from '../content';
 import { lidarPlugin } from '../plugin';
 import { CHUNK, WORLD_CHUNKS_Y } from '../settings';
 
-/** Cada chunk worker guarda uma copia do volume: dois ja geram mais rapido do que a camera voa. */
-const chunkWorkers: Worker[] = [];
-
 function setup(): void {
   registerContent();
   dimensionRegistry.register({
@@ -16,7 +13,6 @@ function setup(): void {
     physics: { gravity: 0.008 },
     // Luz fixa e neutra: a cor do voxel e o dado, e nao pode mudar com a hora do dia.
     atmosphere: {
-      skyType: 'skybox',
       daySkyColor: 0x9fb8cc, nightSkyColor: 0x9fb8cc, horizonColor: 0xc9d6df,
       ambientDayColor: 0xffffff, ambientNightColor: 0xffffff, ambientIntensity: 0.9,
       fogNear: 300, fogFar: 420,
@@ -28,14 +24,11 @@ function setup(): void {
 
 runEngineWorker({
   setup,
-  createChunkWorker: () => {
-    const worker = new ChunkWorker();
-    chunkWorkers.push(worker);
-    return worker;
-  },
-  plugins: [lidarPlugin(chunkWorkers)],
+  createChunkWorker: () => new ChunkWorker(),
+  plugins: [lidarPlugin],
   world: {
     initialDimension: 'lidar',
+    // Cada chunk worker guarda uma copia do volume: dois ja geram mais rapido do que a camera voa.
     workerCount: 2,
     chunkSize: CHUNK,
     // Mini voxels: um raio por pixel sai mais barato do que malhar meio milhao deles.

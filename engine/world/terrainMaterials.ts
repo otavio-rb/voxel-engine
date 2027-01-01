@@ -1,4 +1,58 @@
 import { Color, Matrix4, ShaderMaterial, Vector2, Vector3 } from 'three';
+import { looseBodyUniforms } from '../render/looseRaymarchMaterial';
+
+/** Abre os vertices de `PackedGeometry`. */
+const PACKED_VERTEX_GLSL = /* glsl */ `
+  attribute vec4 tint;
+  attribute vec4 shade;
+  varying vec3 vNormal;
+  varying vec3 vColor;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying float vAo;
+  varying vec2 vLight;
+
+  void unpackVertex() {
+    // Na ordem de blockSides: -X, +X, -Y, +Y, -Z, +Z.
+    int code = int(shade.w * 255.0 + 0.5);
+    int face = code % 6;
+    float side = (face % 2 == 0) ? -1.0 : 1.0;
+    vNormal = face < 2 ? vec3(side, 0.0, 0.0) : face < 4 ? vec3(0.0, side, 0.0) : vec3(0.0, 0.0, side);
+    vColor = tint.rgb;
+    vAo = tint.a;
+    vLight = shade.xy;
+    vUv = vec2(shade.z, float(code / 6));
+    vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+  }`;
+
+/** O mesmo, para voxels soltos: a face gira com o corpo, e a luz propagada e uma so para ele inteiro. */
+const LOOSE_VERTEX_GLSL = /* glsl */ `
+  attribute vec4 tint;
+  attribute vec4 look;
+  uniform mat3 uBodyTurn;
+  uniform vec3 uBodyLight;
+  varying vec3 vNormal;
+  varying vec3 vSide;
+  varying vec3 vLocal;
+  varying vec3 vColor;
+  varying vec2 vUv;
+  varying vec3 vWorldPos;
+  varying float vAo;
+  varying vec2 vLight;
+
+  void main() {
+    int face = int(look.z + 0.5);
+    float side = (face % 2 == 0) ? -1.0 : 1.0;
+    vSide = face < 2 ? vec3(side, 0.0, 0.0) : face < 4 ? vec3(0.0, side, 0.0) : vec3(0.0, 0.0, side);
+    vNormal = uBodyTurn * vSide;
+    vLocal = position;
+    vColor = tint.rgb;
+    vAo = tint.a;
+    vLight = uBodyLight.xy;
+    vUv = vec2(look.x / 255.0, look.y);
+    vWorldPos = (modelMatrix * vec4(position, 1.0)).xyz;
+    gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
+  }`;
 
 /**
  * GLSL shared by the chunk materials.
@@ -38,12 +92,11 @@ const VOXEL_SHADING_GLSL = /* glsl */ `
 
   float luminance3(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
 
-  float voxelEdge(vec3 p, vec3 n) {
+  float voxelEdge(vec3 p, vec3 n, float dist) {
     vec3 f = abs(fract(p) - 0.5);
     vec3 planeMask = 1.0 - abs(n);
     float d = max(max(f.x * planeMask.x, f.y * planeMask.y), f.z * planeMask.z);
     float line = smoothstep(0.40, 0.5, d);
-    float dist = length(p - cameraPosition);
     float fade = 1.0 - smoothstep(uVoxelEdgeFade * 0.35, uVoxelEdgeFade, dist);
     return line * fade;
   }
@@ -228,7 +281,13 @@ const VOXEL_SHADING_GLSL = /* glsl */ `
     float blkB = pow(blk, 1.45);
 
     // Directional face shading: top face is bright, bottom shaded, sides contrasty
-    float face = normal.y > 0.5 ? 1.0 : (normal.y < -0.5 ? 0.52 : (abs(normal.x) > 0.5 ? 0.72 : 0.86));
+    #ifdef LOOSE_BODY
+      // Os mesmos valores nos seis eixos, sem salto entre eles: o corpo gira.
+      vec3 weight = normal * normal;
+      float face = weight.x * 0.72 + weight.y * (normal.y > 0.0 ? 1.0 : 0.52) + weight.z * 0.86;
+    #else
+      float face = normal.y > 0.5 ? 1.0 : (normal.y < -0.5 ? 0.52 : (abs(normal.x) > 0.5 ? 0.72 : 0.86));
+    #endif
 
     // Separa a luz do ceu em difusa (de toda a cupula) e direta (do disco do sol). A
     // difusa e a que sobra na sombra, e e azulada; a direta e colorida pelo poente.
@@ -287,7 +346,6 @@ export interface TerrainMaterialOptions {
   voxelGrain: number;
   voxelEdge: number;
   voxelEdgeFadeBlocks: number;
-  chunkRiseAnimation: boolean;
 }
 
 /** Os dois materiais que toda malha de chunk usa: terreno opaco e agua (que tambem e a lava). */
@@ -317,40 +375,13 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
       uVoxelGrain:     { value: options.voxelGrain },
       uVoxelEdge:      { value: options.voxelEdge },
       uVoxelEdgeFade:  { value: options.voxelEdgeFadeBlocks * options.voxelsPerBlock },
-      uChunkRiseStrength: { value: options.chunkRiseAnimation ? 25.0 : 0.0 },
     },
     vertexShader: `
-      attribute float creationTime;
-      attribute float ao;
-      attribute vec2 light;
-      varying vec3 vNormal;
-      varying vec3 vColor;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying float vCreationTime;
-      varying float vAo;
-      varying vec2 vLight;
-      uniform float uTime;
-      uniform float uChunkRiseStrength;
+      ${PACKED_VERTEX_GLSL}
       void main() {
-        vNormal = normal;
-        vColor = color;
-        vUv = uv;
-        vCreationTime = creationTime;
-        vAo = ao;
-        vLight = light;
+        unpackVertex();
 
-        vec3 pos = position;
-
-        // Per-chunk rise animation from below (quadratic ease-out)
-        float age = uTime - creationTime;
-        float riseDuration = 1.0;
-        float riseOffset = clamp(1.0 - (age / riseDuration), 0.0, 1.0);
-        pos.y -= pow(riseOffset, 2.0) * uChunkRiseStrength;
-
-        vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
-
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
       }
     `,
     fragmentShader: `
@@ -361,6 +392,12 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
       varying vec2 vUv;
       varying vec3 vWorldPos;
       varying float vAo;
+      #ifdef LOOSE_BODY
+        uniform mat3 uBodyTurn;
+        uniform vec3 uBodyOrigin;
+        varying vec3 vSide;
+        varying vec3 vLocal;
+      #endif
       ${VOXEL_SHADING_GLSL}
 
       void main() {
@@ -377,7 +414,12 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         }
 
         // Textura procedural: 16x16 texels por face e variação leve por bloco (sem texturas)
-        vec3 inside = vWorldPos - vNormal * 0.001;
+        #ifdef LOOSE_BODY
+          // Nos eixos do corpo, e a partir de onde ele se soltou: o grao de cada voxel vai com ele.
+          vec3 inside = vLocal + uBodyOrigin - vSide * 0.001;
+        #else
+          vec3 inside = vWorldPos - vNormal * 0.001;
+        #endif
         float texel = voxelHash(floor(inside * 16.0));
         float block = voxelHash(floor(inside) + 17.0);
         // Centrado em 1.0: com uVoxelGrain 0.06 isso e exatamente (0.97 + 0.06 * block).
@@ -387,7 +429,11 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         // O relevo do grao desaparece com a distancia: de longe um texel e sub-pixel, e
         // manter a perturbacao ali so produziria cintilacao entre quadros.
         float detail = 1.0 - smoothstep(uVoxelEdgeFade * 0.25, uVoxelEdgeFade, length(vWorldPos - cameraPosition));
-        vec3 normal = voxelBumpNormal(inside, vNormal, 0.35 * detail);
+        #ifdef LOOSE_BODY
+          vec3 normal = uBodyTurn * voxelBumpNormal(inside, vSide, 0.35 * detail);
+        #else
+          vec3 normal = voxelBumpNormal(inside, vNormal, 0.35 * detail);
+        #endif
 
         // ── Propriedades de material (via surfaceType em vUv.y) ─────────────────
         int surfaceType = int(vUv.y + 0.5);
@@ -435,7 +481,11 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         }
 
         if (uVoxelEdge > 0.0) {
-          lighting *= 1.0 - uVoxelEdge * voxelEdge(inside, vNormal);
+          #ifdef LOOSE_BODY
+            lighting *= 1.0 - uVoxelEdge * voxelEdge(inside, vSide, length(vWorldPos - cameraPosition));
+          #else
+            lighting *= 1.0 - uVoxelEdge * voxelEdge(inside, vNormal, length(inside - cameraPosition));
+          #endif
         }
 
         // Magma emissive heat (surfaceType == 3: magma)
@@ -454,7 +504,6 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         gl_FragColor = vec4(applyFog(lighting, vWorldPos), 1.0);
       }
     `,
-    vertexColors: true,
   });
 
   const water = new ShaderMaterial({
@@ -483,48 +532,23 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
       uVoxelEdge:      { value: options.voxelEdge },
       uVoxelEdgeFade:  { value: options.voxelEdgeFadeBlocks * options.voxelsPerBlock },
       uStormChoppiness: { value: 0.0 },
-      uChunkRiseStrength: { value: options.chunkRiseAnimation ? 25.0 : 0.0 },
     },
     vertexShader: `
-      attribute float creationTime;
-      attribute float ao;
-      attribute vec2 light;
-      varying vec3 vNormal;
-      varying vec3 vColor;
-      varying vec2 vUv;
-      varying vec3 vWorldPos;
-      varying float vAo;
-      varying vec2 vLight;
+      ${PACKED_VERTEX_GLSL}
       uniform float uTime;
       uniform float uStormChoppiness;
-      uniform float uChunkRiseStrength;
 
       void main() {
-        vNormal = normal;
-        vColor = color;
-        vUv = uv;
-        vAo = ao;
-        vLight = light;
-        
-        vec3 pos = position;
-
-        // Per-chunk rise animation from below (quadratic ease-out)
-        float age = uTime - creationTime;
-        float riseDuration = 1.0;
-        float riseOffset = clamp(1.0 - (age / riseDuration), 0.0, 1.0);
-        pos.y -= pow(riseOffset, 2.0) * uChunkRiseStrength;
-
-        vWorldPos = (modelMatrix * vec4(pos, 1.0)).xyz;
+        unpackVertex();
         
         // Use world coordinates so waves align across chunk borders (surfaceType 5 = lava)
-        bool isLava = (int(uv.y + 0.5) == 5);
+        bool isLava = (int(vUv.y + 0.5) == 5);
         float waveSpeed = isLava ? 0.8 : (1.6 + uStormChoppiness * 2.2);
         float waveAmp = isLava ? 0.03 : (0.045 + uStormChoppiness * 0.16);
         float wave = sin(uTime * waveSpeed + vWorldPos.x * 0.5) + cos(uTime * (waveSpeed * 0.75) + vWorldPos.z * 0.5);
-        pos.y += wave * waveAmp;
         vWorldPos.y += wave * waveAmp;
         
-        gl_Position = projectionMatrix * modelViewMatrix * vec4(pos, 1.0);
+        gl_Position = projectionMatrix * viewMatrix * vec4(vWorldPos, 1.0);
       }
     `,
     fragmentShader: `
@@ -616,10 +640,19 @@ export function createTerrainMaterials(options: TerrainMaterialOptions): [opaque
         gl_FragColor = vec4(applyFog(col, vWorldPos), clamp(alpha, 0.0, 1.0));
       }
     `,
-    vertexColors: true,
     transparent: true,
     depthWrite: false,
   });
 
   return [opaque, water];
+}
+
+/** Voxels soltos com a cor, a luz e a sombra das malhas de chunk. Divide os uniforms com `opaque`. */
+export function createLooseMeshMaterial(opaque: ShaderMaterial): ShaderMaterial {
+  return new ShaderMaterial({
+    defines: { LOOSE_BODY: '' },
+    uniforms: { ...opaque.uniforms, ...looseBodyUniforms() },
+    vertexShader: LOOSE_VERTEX_GLSL,
+    fragmentShader: opaque.fragmentShader
+  });
 }

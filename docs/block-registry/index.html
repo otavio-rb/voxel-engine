@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -232,6 +236,14 @@
         <div class="entry">
           <h3><code>surfaceType</code><span class="type">string</span></h3>
           <div><p data-lang="pt">O material usado no brilho: <code>stone</code>, <code>foliage</code>, <code>magma</code>, <code>water</code> ou <code>lava</code>. Ver <a href="/docs/block-surface/">Cor, superfície e luz</a>.</p><p data-lang="en" lang="en" hidden>The material used for the shine: <code>stone</code>, <code>foliage</code>, <code>magma</code>, <code>water</code> or <code>lava</code>. See <a href="/docs/block-surface/">Colour, surface and light</a>.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>'default'</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>density</code><span class="type">number</span></h3>
+          <div><p data-lang="pt">Massa de um metro cúbico, em kg. Só a física de corpos soltos a usa.</p><p data-lang="en" lang="en" hidden>Mass of one cubic metre, in kg. Only the physics of loose bodies uses it.</p><p class="meta"><span data-lang="pt">Padrão</span><span data-lang="en" lang="en" hidden>Default</span> <code>1000</code></p></div>
+        </div>
+        <div class="entry">
+          <h3><code>clings</code><span class="type">boolean</span></h3>
+          <div><p data-lang="pt">O bloco se segura nos vizinhos, mas não sustenta nada, como a folha de uma copa. Já vale para <code>sway: leaves</code>.</p><p data-lang="en" lang="en" hidden>The block holds on to its neighbours but supports nothing, like a leaf in a tree. Already on for <code>sway: leaves</code>.</p></div>
         </div>
         <div class="entry">
           <h3><code>meshType, meshBuilder</code></h3>

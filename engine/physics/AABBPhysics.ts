@@ -2,7 +2,11 @@ import { Vector3 } from 'three';
 
 export interface VoxelColliderWorld {
   isBlockSolid(x: number, y: number, z: number): boolean;
+  /** Acrescenta as caixas que tambem barram o caminho dentro de `region` e nao estao na grade, como corpos soltos. */
+  readonly obstacles?: ObstacleSource | null;
 }
+
+export type ObstacleSource = (region: AABB, out: AABB[]) => void;
 
 export interface BoxDimensions {
   width: number;
@@ -143,7 +147,10 @@ export class KinematicBody {
         }
       }
     }
-    return false;
+    if (!world.obstacles) return false;
+    const boxes: AABB[] = [];
+    world.obstacles(box, boxes);
+    return boxes.some((b) => overlapsX(b, box) && overlapsY(b, box) && overlapsZ(b, box));
   }
 
   /**
@@ -211,7 +218,7 @@ export class KinematicBody {
         const downResult = this.sweepAxes(world, 0, -actualUp + dy, 0, false);
         const steppedDistSq = horizResult.x * horizResult.x + horizResult.z * horizResult.z;
 
-        if (steppedDistSq > flatDistSq + 0.001) {
+        if (steppedDistSq > flatDistSq + (this.followGround ? 1e-6 : 0.001)) {
           return {
             x: horizResult.x,
             y: actualUp + downResult.y,
@@ -305,6 +312,7 @@ function collectSolids(world: VoxelColliderWorld, region: AABB): AABB[] {
       }
     }
   }
+  world.obstacles?.(region, boxes);
   return boxes;
 }
 

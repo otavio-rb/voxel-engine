@@ -126,10 +126,9 @@ cena.onFrame((ms) => {
     },
     when: t('Para saber o que está na mira ou sob o ponteiro, medir distâncias ou testar se um ponto vê o outro.', 'To know what is being aimed at or is under the pointer, measure distances or test whether one point sees another.'),
     runsIn: ENGINE_WORKER,
-    entry: from('raycastVoxel'),
+    entry: from('raycastVoxel, raycastFromCamera, pointAhead'),
     sections: [
-      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `const direction = ctx.camera.getWorldDirection(new Vector3());
-const hit = raycastVoxel(ctx.world, ctx.camera.position, direction, 50);
+      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `const hit = raycastFromCamera(ctx.world, ctx.camera, 50);
 
 if (hit) ctx.world.setBlockAt(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, 1);` }] },
       api('Parâmetros', 'Parameters', [
@@ -145,13 +144,17 @@ if (hit) ctx.world.setBlockAt(hit.blockPos.x, hit.blockPos.y, hit.blockPos.z, 1)
         e('faceNormal', 'Vector3', '', 'A face atingida. Some a `blockPos` para achar o voxel vizinho, onde um bloco novo entraria.', 'The face that was hit. Add it to `blockPos` to find the neighbouring voxel, where a new block would go.'),
         e('point', 'Vector3', '', 'O ponto exato.', 'The exact point.'),
         e('distance', 'number', '', 'A distância da origem.', 'The distance from the origin.')
-      ], t('Devolve `null` quando nada é atingido.', 'Returns `null` when nothing is hit.'))
+      ], t('Devolve `null` quando nada é atingido.', 'Returns `null` when nothing is hit.')),
+      api('Pela câmera', 'From the camera', [
+        e('raycastFromCamera(world, camera, maxDistance?)', 'VoxelRaycastHit | null', '', 'O mesmo raio, pelo centro da imagem.', 'The same ray, through the centre of the image.'),
+        e('pointAhead(camera, distance)', 'Vector3', '', 'Um ponto na frente da câmera, para quando não há nada na mira.', 'A point in front of the camera, for when nothing is being aimed at.')
+      ])
     ],
     cautions: [
       t('**O que não carregou conta como vazio.** O raio atravessa e devolve `null`, mesmo que exista terreno ali.', '**What has not loaded counts as empty.** The ray goes through and returns `null`, even if there is terrain there.'),
       t('**Objetos Three.js não são vistos.** Para eles, use o `Raycaster` do Three.js.', '**Three.js objects are not seen.** For them, use the Three.js `Raycaster`.')
     ],
-    related: ['read-and-edit', 'player-interaction', 'kinematic-body'],
+    related: ['read-and-edit', 'voxel-tool', 'kinematic-body'],
     source: 'engine/physics/VoxelRaycaster.ts'
   },
   {
@@ -256,12 +259,12 @@ cena.onTick((ms) => {
       t('**`ctx.player` é `null` com `player: false`.** Um plugin que serve aos dois casos precisa conferir.', '**`ctx.player` is `null` with `player: false`.** A plugin that serves both cases must check.'),
       t('**A posição é a dos olhos, não a dos pés.** Some `eyeHeight` à altura do chão antes de teleportar.', '**The position is that of the eyes, not the feet.** Add `eyeHeight` to the ground height before teleporting.')
     ],
-    related: ['player-interaction', 'kinematic-body', 'run-engine-worker', 'units'],
+    related: ['voxel-tool', 'kinematic-body', 'run-engine-worker', 'units'],
     source: 'engine/player/Player.ts'
   },
   {
-    id: 'player-interaction',
-    lead: t('Liga o mouse ao mundo: contorna o bloco na mira, quebra com um botão e coloca com o outro.', 'Connects the mouse to the world: outlines the targeted block, breaks with one button and places with the other.'),
+    id: 'voxel-tool',
+    lead: t('Edita o voxel na mira: mostra o contorno, tira com um botão, põe com o outro e repete enquanto ele está apertado.', 'Edits the targeted voxel: shows the outline, removes with one button, adds with the other and repeats while it is held.'),
     demo: {
       hint: t('Aponte para a parede e clique. Os botões trocam entre quebrar e colocar.', 'Point at the wall and click. The buttons switch between breaking and placing.'),
       code: code(`
@@ -278,18 +281,17 @@ cena.camera.position.set(15, 10, 24);
 
 // «A mira é uma câmera que olha para onde o ponteiro está.|The aim is a camera that looks where the pointer is.»
 const mira = new THREE.PerspectiveCamera();
-const mao = new PlayerInteraction(mira, cena.world);
-mao.reach = 40;
-mao.setHotbar([BLOCKS.grass, BLOCKS.glowstone, BLOCKS.snow]);
-mao.setLock(true);
-mao.onBlockDestroyed = (lugar, face, id) => hud('- ' + blockRegistry.get(id).name);
-mao.onBlockPlaced = (lugar, face, id) => hud('+ ' + blockRegistry.get(id).name);
+const mao = new VoxelTool({ camera: mira, world: cena.world }, {
+  reach: 40, material: BLOCKS.grass,
+  after: ({ action, material }) => hud((action === 'add' ? '+ ' : '- ') + blockRegistry.get(material).name)
+});
+mao.setActive(true);  // «mostra o contorno|shows the outline»
 
-let botao = 0;
+let modo = 'remove';
 buttons({
-  '«Quebrar|Break»': () => { botao = 0; },
-  '«Colocar|Place»': () => { botao = 2; },
-  '«Próximo bloco|Next block»': () => { mao.onWheel(1); hud(blockRegistry.get(mao.getSelectedBlockType()).name); }
+  '«Quebrar|Break»': () => { modo = 'remove'; },
+  '«Colocar grama|Place grass»': () => { modo = 'add'; mao.material = BLOCKS.grass; },
+  '«Colocar luz|Place light»': () => { modo = 'add'; mao.material = BLOCKS.glowstone; }
 });
 
 const mirar = (evento) => {
@@ -300,7 +302,7 @@ const mirar = (evento) => {
     1 - ((evento.clientY - area.top) / area.height) * 2, 0.5
   ).unproject(cena.camera));
 };
-const clicar = (evento) => { mirar(evento); mao.triggerClick(botao); };
+const clicar = (evento) => { mirar(evento); mao.apply(modo); };
 
 canvas.addEventListener('pointermove', mirar);
 canvas.addEventListener('click', clicar);
@@ -310,38 +312,38 @@ mira.position.copy(cena.camera.position);
 mira.lookAt(12, 7, 5);
 cena.onFrame((ms) => mao.update(ms));`)
     },
-    when: t('A engine já cria uma. Você define os blocos disponíveis em `hotbar` e, se quiser outra ação no clique, troca `clickHandler`.', 'The engine already creates one. You set the available blocks in `hotbar` and, if you want another action on click, replace `clickHandler`.'),
-    runsIn: t('Engine worker, em `ctx.interaction`.', 'Engine worker, in `ctx.interaction`.'),
-    entry: from('PlayerInteraction'),
+    when: t('Quando a pessoa edita o mundo com o ponteiro. A engine só entrega o clique: sem uma ferramenta, ele não faz nada. Para editar por programa, use [editSphere](read-and-edit).', 'When a person edits the world with the pointer. The engine only hands over the click: without a tool, it does nothing. To edit from code, use [editSphere](read-and-edit).'),
+    runsIn: t('Engine worker, dentro de um [plugin](engine-context).', 'Engine worker, inside a [plugin](engine-context).'),
+    entry: from('VoxelTool, type VoxelEdit, type VoxelEditEvent'),
     sections: [
-      { title: t('Um clique diferente', 'A different click'), code: [{ label: 'plugin.ts', text: `if (ctx.interaction) {
-  ctx.interaction.clickHandler = (button) => {
-    if (button !== 0) return false;
-    explodeAt(ctx);
-    return true;
-  };
-}` }], note: t('Com `true`, a ação padrão não acontece. Com `false`, ela segue.', 'With `true`, the default action does not happen. With `false`, it goes on.') },
-      api('Métodos', 'Methods', [
-        e('setHotbar(ids)', 'void', '', 'Os blocos das teclas de 1 a 9 e da roda do mouse.', 'The blocks for keys 1 to 9 and the mouse wheel.'),
-        e('selectSlot(index)', 'void', '', 'Escolhe pela posição.', 'Chooses by position.'),
-        e('getSelectedBlockType(), setSelectedBlockType(id)', 'number, void', '', 'O bloco na mão.', 'The block in hand.'),
-        e('triggerClick(button)', 'void', '', 'Faz a ação de um clique: 0 quebra, 2 coloca.', 'Performs the action of a click: 0 breaks, 2 places.')
+      { title: t('Exemplo', 'Example'), intro: t('Tira uma esfera, põe um voxel e protege o piso.', 'Removes a sphere, adds one voxel and protects the floor.'), code: [{ label: 'build.plugin.ts', file: 'clicks.plugin.ts' }] },
+      api('Opções', 'Options', [
+        e('material', 'number', '0', 'O bloco que entra. Troque em `tool.material` quando a pessoa escolher outro.', 'The block that goes in. Change it in `tool.material` when the person chooses another.'),
+        e('reach', 'number', '', 'O alcance, em voxels. Sem ele, são 8 blocos.', 'The reach, in voxels. Without it, 8 blocks.'),
+        e('repeatMs', 'number', '70', 'Tempo entre edições com o botão apertado, em milissegundos.', 'Time between edits with the button held, in milliseconds.'),
+        e('before(edit)', 'boolean | void', '', 'Chamada antes de editar. Mude `radius`, `center` ou `material`, ou devolva `false` para cancelar. Com `radius` zero, a edição é de um voxel.', 'Called before editing. Change `radius`, `center` or `material`, or return `false` to cancel. With a zero `radius`, it edits one voxel.'),
+        e('after(event)', 'void', '', 'Chamada depois de cada edição.', 'Called after each edit.')
       ]),
-      api('Propriedades', 'Properties', [
-        e('reach', 'number', '8', 'O alcance. São 8 blocos, já convertidos para voxels.', 'The reach. It is 8 blocks, already converted to voxels.'),
-        e('continuousInterval', 'number', '70', 'Tempo entre ações com o botão apertado, em milissegundos.', 'Time between actions with the button held, in milliseconds.'),
-        e('clickHandler', '(button) => boolean', '', 'Sua própria ação de clique.', 'Your own click action.'),
-        e('onBlockDestroyed(position, normal, id)', 'function', '', 'Depois de quebrar.', 'After breaking.'),
-        e('onBlockPlaced(position, normal, id)', 'function', '', 'Depois de colocar.', 'After placing.'),
-        e('onSelectionChange(id, index)', 'function', '', 'Quando o bloco na mão muda.', 'When the block in hand changes.')
+      api('Métodos', 'Methods', [
+        e('listen(ctx)', 'this', '', 'Liga o botão esquerdo a tirar e o direito a pôr, e emite `voxel:edit` no worker e na página.', 'Connects the left button to removing and the right one to adding, and emits `voxel:edit` in the worker and on the page.'),
+        e('aim()', 'VoxelRaycastHit | null', '', 'O que está na mira.', 'What is being targeted.'),
+        e('apply(action)', 'boolean', '', "Edita uma vez, com `'remove'` ou `'add'`.", "Edits once, with `'remove'` or `'add'`."),
+        e('press(action), release(action)', 'void', '', 'Edita e repete até soltar.', 'Edits and repeats until released.'),
+        e('setActive(active)', 'void', '', 'Mostra ou esconde o contorno. `listen` já faz isso ao prender o ponteiro.', 'Shows or hides the outline. `listen` already does it when the pointer locks.'),
+        e('update(deltaMs)', 'void', '', 'Uma vez por quadro. `listen` já chama.', 'Once per frame. `listen` already calls it.')
+      ]),
+      api('Dentro de voxel:edit', 'Inside voxel:edit', [
+        e('action', "'remove' | 'add'", '', 'O que aconteceu.', 'What happened.'),
+        e('position, normal', '{ x, y, z }', '', 'O voxel editado e a face atingida.', 'The edited voxel and the face that was hit.'),
+        e('material', 'number', '', 'O bloco que saiu ou que entrou.', 'The block that left or went in.'),
+        e('radius', 'number', '', 'Raio da esfera, ou zero.', 'Radius of the sphere, or zero.')
       ])
     ],
     cautions: [
-      t('**Os três avisos já são usados pela engine** para emitir `block:break` e `block:place`. Em um plugin, escute os [eventos](events) em vez de trocar as funções.', '**The three callbacks are already used by the engine** to emit `block:break` and `block:place`. In a plugin, listen to the [events](events) instead of replacing the functions.'),
-      t('**Só funciona com o ponteiro preso à página.** Para clicar com o ponteiro livre, use [raycastVoxel](raycast-voxel).', '**It only works with the pointer locked to the page.** To click with a free pointer, use [raycastVoxel](raycast-voxel).')
+      t('**Com `listen`, só funciona com o ponteiro preso à página.** Com o ponteiro livre, aponte uma câmera para ele e chame `apply`, como na demonstração.', '**With `listen`, it only works with the pointer locked to the page.** With a free pointer, aim a camera at it and call `apply`, as in the demo.')
     ],
     related: ['player', 'read-and-edit', 'raycast-voxel', 'events'],
-    source: 'engine/player/PlayerInteraction.ts'
+    source: 'engine/world/VoxelTool.ts'
   },
   {
     id: 'entities',
@@ -423,6 +425,68 @@ cena.onTick((ms) => {
     source: 'engine/entities/Entity.ts'
   },
   {
+    id: 'bodies-within',
+    lead: t('O jogador e as entidades ao alcance de um ponto, prontos para empurrar ou puxar.', 'The player and the entities within reach of a point, ready to push or pull.'),
+    demo: {
+      hint: t('Cada botão mexe nas caixas a menos de 14 voxels do centro.', 'Each button moves the boxes less than 14 voxels from the centre.'),
+      code: code(`
+const cena = voxelScene({
+  size: 32, sky: false, target: [16, 3, 16], distance: 32, targetTps: 60,
+  fill(ctx) {
+    for (let x = 2; x < 30; x++) for (let z = 2; z < 30; z++) {
+      const beirada = x === 2 || x === 29 || z === 2 || z === 29;
+      for (let y = 0; y < (beirada ? 3 : 1); y++) ctx.setBlock(x, y, z, beirada ? BLOCKS.stone : BLOCKS.snow);
+    }
+  }
+});
+
+class «Caixa|Crate» extends Entity {
+  update(ms) { this.applyPhysics(ms / 16.67); }
+}
+const entidades = new EntityManager(cena.scene);
+for (let i = 0; i < 12; i++) {
+  const caixa = new «Caixa|Crate»(cena.world, { width: 1.2, height: 1.2 }, 0xb5813f);
+  caixa.position.set(8 + (i % 4) * 5, 2, 9 + Math.floor(i / 4) * 6);
+  entidades.add(caixa);
+}
+
+const mundo = { getEntityManager: () => entidades };  // «em um plugin, é ctx.world|in a plugin, this is ctx.world»
+const centro = new THREE.Vector3(16, 1, 16);
+const mexer = (forca) => {
+  for (const { away, proximity, push } of bodiesWithin(mundo, null, centro, 14)) {
+    away.multiplyScalar(proximity * forca);
+    away.y += 0.15;
+    push(away);
+  }
+};
+
+buttons({ '«Empurrar|Push»': () => mexer(0.6), '«Puxar|Pull»': () => mexer(-0.6) });
+cena.onTick((ms) => entidades.update(ms));`)
+    },
+    when: t('Para explosões, ventos, ímãs e campos de atração. Para escavar junto, use [editSphere](read-and-edit).', 'For explosions, winds, magnets and attraction fields. To dig as well, use [editSphere](read-and-edit).'),
+    runsIn: t('Engine worker.', 'Engine worker.'),
+    entry: from('bodiesWithin, type BodyInReach'),
+    sections: [
+      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `for (const { away, proximity, push } of bodiesWithin(ctx.world, ctx.player, center, 12)) {
+  push(away.multiplyScalar(proximity * 0.4));
+}` }] },
+      api('Chamada', 'Call', [
+        e('bodiesWithin(world, player, center, radius)', 'BodyInReach[]', '', 'Quem está a menos de `radius` voxels. Com `null` no jogador, só as entidades.', 'Whoever is less than `radius` voxels away. With `null` as the player, only the entities.')
+      ]),
+      api('BodyInReach', 'BodyInReach', [
+        e('entity', 'Entity | null', '', 'A [entidade](entities), ou `null` para o jogador.', 'The [entity](entities), or `null` for the player.'),
+        e('away', 'Vector3', '', 'Direção de tamanho 1, do ponto para o corpo.', 'Direction of length 1, from the point to the body.'),
+        e('distance, proximity', 'number', '', 'A distância, e a proximidade: 1 no ponto e 0 no limite.', 'The distance, and the proximity: 1 at the point and 0 at the limit.'),
+        e('push(velocity)', 'void', '', 'Soma uma velocidade, em voxels por passo.', 'Adds a velocity, in voxels per step.')
+      ])
+    ],
+    cautions: [
+      t('**A parede não protege.** A conta usa só a distância. Para isso, confira o caminho com [raycastVoxel](raycast-voxel).', '**Walls give no cover.** Only the distance counts. For that, check the path with [raycastVoxel](raycast-voxel).')
+    ],
+    related: ['entities', 'player', 'read-and-edit', 'scene-object'],
+    source: 'engine/physics/bodies.ts'
+  },
+  {
     id: 'voxel-particles',
     lead: t('Cubinhos coloridos com física simples, para poeira, faíscas, respingos e explosões.', 'Small coloured cubes with simple physics, for dust, sparks, splashes and explosions.'),
     demo: {
@@ -465,7 +529,7 @@ cena.onTick((ms) => {
     runsIn: t('Engine worker. A engine já tem uma instância em `ctx.particles`, e ela já é atualizada.', 'Engine worker. The engine already has an instance in `ctx.particles`, and it is already updated.'),
     entry: from('VoxelParticles'),
     sections: [
-      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `ctx.on<BlockInteractionEvent>('block:break', ({ pos }) => {
+      { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `ctx.on<VoxelEditEvent>('voxel:edit', ({ position: pos }) => {
   for (let i = 0; i < 12; i++) {
     ctx.particles.emit({
       position: { x: pos.x + Math.random(), y: pos.y + Math.random(), z: pos.z + Math.random() },

@@ -176,7 +176,7 @@ editar({ x: 6, y: 12, z: 6 });`)
         title: t('Guardar as edições', 'Keeping the edits'),
         intro: t('Quando um chunk sai do alcance, as edições dele se perdem, e o gerador recria o original na volta. A engine não tem salvamento. Para mantê-las:', 'When a chunk leaves the range, its edits are lost, and the generator recreates the original on return. The engine has no saving. To keep them:'),
         steps: [
-          t('Guarde cada mudança em um mapa por chunk. Os [eventos](events) `block:break` e `block:place` e o retorno de `editSphere` trazem o que é preciso.', 'Store each change in a map per chunk. The `block:break` and `block:place` [events](events) and the return of `editSphere` bring what is needed.'),
+          t('Guarde cada mudança em um mapa por chunk. O [evento](events) `voxel:edit` e o retorno de `editSphere` trazem o que é preciso.', 'Store each change in a map per chunk. The `voxel:edit` [event](events) and the return of `editSphere` bring what is needed.'),
           t('No evento `chunk:ready`, reaplique as mudanças daquele chunk com `setBlockFast`.', 'On the `chunk:ready` event, reapply the changes of that chunk with `setBlockFast`.'),
           t('Grave o mapa no IndexedDB ou em um servidor.', 'Save the map in IndexedDB or on a server.')
         ],
@@ -188,7 +188,7 @@ editar({ x: 6, y: 12, z: 6 });`)
       t('**`setBlockFast` não acorda a água em volta.** Se o lote abrir passagem, chame `world.fluidCA.wakeRadius(x, y, z, radius)`.', '**`setBlockFast` does not wake the water around it.** If the batch opens a passage, call `world.fluidCA.wakeRadius(x, y, z, radius)`.'),
       t('**Escrever em um chunk que não carregou não faz nada.** `isColumnLoaded` diz se ele já está lá.', '**Writing to a chunk that has not loaded does nothing.** `isColumnLoaded` tells whether it is there.')
     ],
-    related: ['procedural-world', 'raycast-voxel', 'player-interaction', 'async-voxels'],
+    related: ['procedural-world', 'raycast-voxel', 'voxel-tool', 'async-voxels'],
     source: 'engine/world/WorldEditor.ts'
   },
   {
@@ -228,7 +228,7 @@ const buscar = async () => {
 const pedidosJuntos = 4;
 for (let i = 0; i < pedidosJuntos; i++) buscar();`)
     },
-    when: t('Quando os voxels não saem de uma fórmula. O gerador é síncrono, então os dados precisam estar na memória do chunk worker antes de `generate` rodar.', 'When the voxels do not come from a formula. The generator is synchronous, so the data must be in the chunk worker memory before `generate` runs.'),
+    when: t('Quando os voxels não saem de uma fórmula. `generate` é síncrono: o que ele lê precisa ter chegado antes, por `prepare` ou por `setGeneratorData`.', 'When the voxels do not come from a formula. `generate` is synchronous: what it reads must have arrived before, through `prepare` or through `setGeneratorData`.'),
     runsIn: t('A espera acontece no chunk worker. Dados ao vivo entram pelo engine worker.', 'Waiting happens in the chunk worker. Live data enters through the engine worker.'),
     sections: [
       table('Escolher a forma', 'Choosing the way', [t('Situação', 'Situation'), t('Forma', 'Way')], [
@@ -242,9 +242,9 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
         intro: t('Cada chunk espera só o pedaço de que precisa. A câmera anda, a engine pede chunks novos, e os pedaços chegam pela rede.', 'Each chunk waits only for the piece it needs. The camera moves, the engine requests new chunks, and the pieces arrive over the network.'),
         code: [{ label: 'chunk.worker.ts', file: 'async.chunk.worker.ts' }],
         list: [
-          t('**Responda sempre.** O worker só recebe outro pedido depois de devolver o atual. Por isso, um erro de rede vira `null`, e o chunk sai vazio.', '**Always answer.** The worker only gets another request after returning the current one. So a network error becomes `null`, and the chunk comes out empty.'),
-          t('**Guarde a promessa.** Vários chunks pedem o mesmo pedaço, e assim ele é baixado uma vez por worker.', '**Keep the promise.** Several chunks ask for the same piece, and this way it is downloaded once per worker.'),
-          t('**Não espere em reconstruções.** Quando `existingBlocks` está presente, o pedido só refaz a malha de um chunk editado.', '**Do not wait on rebuilds.** When `existingBlocks` is present, the request only rebuilds the mesh of an edited chunk.'),
+          t('**Guarde o que chegou.** `prepare` roda a cada chunk, e vários precisam do mesmo pedaço. Assim ele é baixado uma vez por worker.', '**Keep what arrived.** `prepare` runs for every chunk, and several need the same piece. This way it is downloaded once per worker.'),
+          t('**Passe o `signal` ao `fetch`.** Se a câmera se afasta, a engine cancela a espera, e o download para.', '**Pass `signal` to `fetch`.** If the camera moves away, the engine cancels the wait, and the download stops.'),
+          t('**Um erro vira o evento `chunk:error`**, na página e em `ctx.world.events`. O chunk fica vazio, e a engine tenta de novo quando ele sai do alcance e retorna.', '**An error becomes the `chunk:error` event**, on the page and in `ctx.world.events`. The chunk stays empty, and the engine tries again when it leaves the range and returns.'),
           t('**`workerCount` limita os downloads.** Cada worker espera um pedaço por vez. Aumente se a rede for o gargalo, diminua se for a memória.', '**`workerCount` limits the downloads.** Each worker waits for one piece at a time. Raise it if the network is the bottleneck, lower it if memory is.')
         ]
       },
@@ -252,7 +252,7 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
         title: t('Área inteira', 'Whole area'),
         intro: t('O exemplo `examples/geo-voxels` mostra lugares reais a partir do Google Photorealistic 3D Tiles. São 300 × 300 metros, com voxels de 1 metro.', 'The `examples/geo-voxels` example shows real places from Google Photorealistic 3D Tiles. It is 300 × 300 metres, with 1 metre voxels.'),
         steps: [
-          t('O chunk worker recebe um pedido e, antes de passá-lo à engine, espera a área ficar pronta.', 'The chunk worker gets a request and, before passing it to the engine, waits for the area to be ready.'),
+          t('O `prepare` do gerador espera a área ficar pronta.', 'The `prepare` of the generator waits for the area to be ready.'),
           t('Na primeira vez, ele escolhe os arquivos com detalhe suficiente e baixa até 16 ao mesmo tempo.', 'The first time, it picks the files with enough detail and downloads up to 16 at once.'),
           t('Os triângulos são marcados na grade de voxels, com a cor da foto.', 'The triangles are marked on the voxel grid, with the colour of the photo.'),
           t('O volume fica guardado no IndexedDB. Na visita seguinte, ele abre sem rede.', 'The volume is kept in IndexedDB. On the next visit, it opens without the network.'),
@@ -263,11 +263,12 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
       {
         title: t('Arquivo aberto pela pessoa', 'File opened by the person'),
         steps: [
-          t('Em `createChunkWorker`, guarde cada worker criado em uma lista.', 'In `createChunkWorker`, keep each worker you create in a list.'),
-          t('Converta o arquivo e envie o volume a todos com `postMessage`.', 'Convert the file and send the volume to all of them with `postMessage`.'),
-          t('No chunk worker, separe essa mensagem dos pedidos da engine.', 'In the chunk worker, tell this message apart from the engine requests.'),
-          t('Chame `ctx.world.reset()`. As mensagens chegam em ordem, então os chunks novos já leem o volume novo.', 'Call `ctx.world.reset()`. Messages arrive in order, so new chunks already read the new volume.')
+          t('Converta o arquivo em um [volume](volume-generator).', 'Convert the file into a [volume](volume-generator).'),
+          t('Entregue-o com `ctx.world.setGeneratorData(name, volume)` em um plugin, ou com `engine.setGeneratorData` na página. Todos os chunk workers o recebem.', 'Deliver it with `ctx.world.setGeneratorData(name, volume)` in a plugin, or with `engine.setGeneratorData` on the page. Every chunk worker gets it.'),
+          t('No gerador, leia com `generatorData(name)`.', 'In the generator, read it with `generatorData(name)`.'),
+          t('Chame `ctx.world.reset()`, ou `engine.regenerateWorld(id)` na página. Os chunks novos já leem o volume novo.', 'Call `ctx.world.reset()`, or `engine.regenerateWorld(id)` on the page. New chunks already read the new volume.')
         ],
+        code: [{ label: 'scan.ts', file: 'tomography.ts' }, { label: 'main.ts', file: 'volume.main.ts' }],
         note: t('O [lidar](lidar) funciona assim.', 'The [lidar](lidar) works this way.')
       },
       {
@@ -281,7 +282,7 @@ for (let i = 0; i < pedidosJuntos; i++) buscar();`)
       t('**Toda variável `VITE_` fica visível no navegador.** Se a chave de um serviço passar por ela, restrinja a chave aos seus domínios e defina um limite de uso.', '**Every `VITE_` variable is visible in the browser.** If a service key goes through one, restrict the key to your domains and set a usage limit.'),
       t('**Em uso longo, limite o mapa de pedaços**, apagando os mais antigos.', '**In long use, limit the map of pieces** by deleting the oldest.')
     ],
-    related: ['run-chunk-worker', 'read-and-edit', 'real-places', 'lidar'],
+    related: ['volume-generator', 'world-generator', 'read-and-edit', 'lidar'],
     source: 'engine/runtime/ChunkRuntime.ts'
   },
   {
@@ -429,8 +430,7 @@ cena.onFrame((ms) => {
         e('generatorId', 'string', '!', 'O `id` de um [gerador](world-generator) registrado no chunk worker.', 'The `id` of a [generator](world-generator) registered in the chunk worker.'),
         e('physics', 'DimensionPhysics', '!', '`gravity` por passo, e 0,008 é a normal. Também guarda `friction` e `jumpForce`.', '`gravity` per step, and 0.008 is normal. It also stores `friction` and `jumpForce`.'),
         e('atmosphere', 'DimensionAtmosphere', '!', 'As cores e a luz, na tabela abaixo.', 'The colours and the light, in the table below.'),
-        e('spawnPoint', '{ x, y, z, yaw?, pitch? }', '', 'Onde o jogador começa.', 'Where the player starts.'),
-        e('description, accentColor, coordinateScale', '', '', 'Dados para a sua interface. A engine só os guarda.', 'Data for your interface. The engine only stores them.')
+        e('spawnPoint', '{ x, y, z, yaw?, pitch? }', '', 'Onde o jogador começa.', 'Where the player starts.')
       ]),
       api('Campos da atmosfera', 'Atmosphere fields', [
         e('daySkyColor, nightSkyColor, horizonColor', 'number', '!', 'Cores do céu.', 'Sky colours.'),
@@ -445,7 +445,7 @@ cena.onFrame((ms) => {
       ])
     ],
     cautions: [
-      t('**A gravidade da dimensão não chega sozinha ao jogador.** Chame `ctx.player.setGravity(...)` depois da troca, como no exemplo.', '**The gravity of the dimension does not reach the player by itself.** Call `ctx.player.setGravity(...)` after switching, as in the example.'),
+      t('**`world.switchDimension` troca só o mundo.** Use `ctx.switchDimension`, como no exemplo, para levar também o jogador e a gravidade. `friction` e `jumpForce` ficam guardados para a sua aplicação ler.', '**`world.switchDimension` switches only the world.** Use `ctx.switchDimension`, as in the example, to take the player and the gravity along. `friction` and `jumpForce` are stored for your application to read.'),
       t('**Para mostrar dados, use luz neutra:** sem ciclo de dia e com luz ambiente branca. A cor de um voxel não deve mudar com a hora.', '**To show data, use neutral light:** no day cycle and white ambient light. The colour of a voxel should not change with the hour.')
     ],
     related: ['sky', 'voxel-light', 'world-generator', 'procedural-world'],
@@ -477,26 +477,19 @@ cena.onFrame(() => {
   hud('daylight ' + cena.sky.daylight.toFixed(2));
 });`)
     },
-    when: t('O mundo cria o dele. Você usa `world.getSky()` para mudar a hora ou o tempo, e a [dimensão](dimension-registry) para mudar as cores.', 'The world creates its own. You use `world.getSky()` to change the hour or the weather, and the [dimension](dimension-registry) to change the colours.'),
+    when: t('O mundo cria o dele. Você usa `world.getSky()` para mudar a hora, o [Environment](environment) para nuvens e neblina, e a [dimensão](dimension-registry) para mudar as cores.', 'The world creates its own. You use `world.getSky()` to change the hour, [Environment](environment) for clouds and fog, and the [dimension](dimension-registry) to change the colours.'),
     runsIn: ENGINE_WORKER,
     entry: from('Sky'),
     sections: [
       { title: t('Exemplo', 'Example'), code: [{ label: 'plugin.ts', text: `ctx.world.setTime('sunrise');
 
 const sky = ctx.world.getSky();
-sky.weatherCloudDensity = 0.9;
-sky.weatherDaylightFactor = 0.5;` }] },
+ctx.on('render', () => { lamp.visible = sky.daylight < 0.4; });` }] },
       api('Hora', 'Time', [
         e('setTime(phase)', 'void', '', "`'dawn'`, `'noon'`, `'dusk'`, `'midnight'`, os nomes em português, ou um ângulo em texto, como `'1.5'`.", "`'dawn'`, `'noon'`, `'dusk'`, `'midnight'`, the Portuguese names, or an angle as text, such as `'1.5'`."),
         e('dayTime', 'number', 'Math.PI / 2', 'A hora, em radianos. 0 é o nascer do sol, π é o pôr do sol.', 'The hour, in radians. 0 is sunrise, π is sunset.'),
         e('daylight', 'number', '', 'Só leitura: a claridade, de 0,2 à noite a 1 de dia.', 'Read only: the brightness, from 0.2 at night to 1 by day.')
       ], t('Um dia completo dura cerca de 17 minutos, e essa velocidade não tem opção.', 'A full day lasts about 17 minutes, and there is no option for that speed.')),
-      api('Tempo', 'Weather', [
-        e('weatherCloudDensity', 'number', '0', 'Nuvens, de 0 a 1. Acima de 0,85, escondem o sol e a lua.', 'Clouds, from 0 to 1. Above 0.85, they hide the sun and the moon.'),
-        e('weatherDaylightFactor', 'number', '1', 'Multiplica a luz do dia.', 'Multiplies daylight.'),
-        e('weatherSkyColor, weatherCloudColor', 'Color | null', 'null', 'Cor que se mistura ao céu e às nuvens.', 'Colour mixed into the sky and the clouds.'),
-        e('weatherLightningFlash', 'number', '0', 'Clarão de raio, de 0 a 1.', 'Lightning flash, from 0 to 1.')
-      ]),
       api('Objetos', 'Objects', [
         e('directional', 'DirectionalLight', '', 'A luz do sol. Ela ilumina os seus [objetos Three.js](three-objects).', 'The sunlight. It lights your [Three.js objects](three-objects).'),
         e('ambient', 'AmbientLight', '', 'A luz ambiente.', 'The ambient light.'),
@@ -507,10 +500,59 @@ sky.weatherDaylightFactor = 0.5;` }] },
     ],
     cautions: [
       t("**`world.setTime('stop')` para o mundo todo**, com fluidos e entidades. Para fixar só a hora, use uma dimensão com `hasDayNightCycle: false`, ou escreva `dayTime` a cada quadro.", "**`world.setTime('stop')` stops the whole world**, fluids and entities included. To fix only the hour, use a dimension with `hasDayNightCycle: false`, or write `dayTime` on every frame."),
-      t('**Neblina e chão molhado ficam no mundo**, em `setWeatherFog` e `setWetness`.', '**Fog and wet ground live in the world**, in `setWeatherFog` and `setWetness`.')
+      t('**Neblina e chão molhado ficam no mundo**, em `setEnvironment` e `setWetness`.', '**Fog and wet ground live in the world**, in `setEnvironment` and `setWetness`.')
     ],
-    related: ['dimension-registry', 'voxel-light', 'shadow-map', 'procedural-world'],
+    related: ['environment', 'dimension-registry', 'voxel-light', 'shadow-map'],
     source: 'engine/world/Sky.ts'
+  },
+  {
+    id: 'environment',
+    lead: t('O que muda no ar por cima da dimensão: nuvens, luz, neblina e agitação da água.', 'What changes in the air on top of the dimension: clouds, light, fog and water agitation.'),
+    demo: {
+      hint: t('Arraste de céu limpo para encoberto.', 'Drag from clear sky to overcast.'),
+      code: code(`
+const cena = voxelScene({
+  size: 16, target: [8, 8, 8], distance: 20,
+  fill(ctx) {
+    for (let x = 4; x < 12; x++) for (let y = 4; y < 12; y++) for (let z = 4; z < 12; z++) ctx.setBlock(x, y, z, BLOCKS.snow);
+  }
+});
+cena.controls.autoRotate = false;
+cena.camera.position.set(26, 5, 16);
+
+const «limpo|clear» = clearEnvironment();
+const «encoberto|overcast» = { ...«limpo|clear», cloudCover: 0.9, cloudColor: new THREE.Color(0x7c8594), daylight: 0.5 };
+
+slider('«encoberto|overcast»', { min: 0, max: 1, value: 0.5, step: 0.05 }, (valor) => {
+  // «Em um mundo completo: ctx.world.setEnvironment(...).|In a full world: ctx.world.setEnvironment(...).»
+  cena.sky.environment = blendEnvironment(«limpo|clear», «encoberto|overcast», valor);
+});`)
+    },
+    when: t('Para clima, fumaça, poeira ou qualquer mudança passageira. O que é permanente vai na [dimensão](dimension-registry).', 'For weather, smoke, dust or any passing change. What is permanent goes in the [dimension](dimension-registry).'),
+    runsIn: ENGINE_WORKER,
+    entry: from('blendEnvironment, clearEnvironment, type Environment'),
+    sections: [
+      { title: t('Exemplo', 'Example'), intro: t('O comando `/overcast` fecha e abre o céu em cinco segundos.', 'The `/overcast` command closes and opens the sky over five seconds.'), code: [{ label: 'environment.plugin.ts', file: 'environment.plugin.ts' }] },
+      api('Funções', 'Functions', [
+        e('world.setEnvironment(environment)', 'void', '', 'Aplica e mantém até a próxima chamada. `null` volta à dimensão.', 'Applies it and keeps it until the next call. `null` goes back to the dimension.'),
+        e('blendEnvironment(from, to, t)', 'Environment', '', 'Um ponto da passagem entre dois estados: 0 é o primeiro e 1, o segundo.', 'A point of the transition between two states: 0 is the first and 1 the second.'),
+        e('clearEnvironment()', 'Environment', '', 'Um estado que não muda nada.', 'A state that changes nothing.')
+      ]),
+      api('Campos', 'Fields', [
+        e('cloudCover', 'number', '0', 'Nuvens, de 0 a 1. Acima de 0,85, escondem o sol e a lua.', 'Clouds, from 0 to 1. Above 0.85, they hide the sun and the moon.'),
+        e('cloudColor, skyColor', 'Color | null', 'null', 'Cor que se mistura às nuvens e ao céu.', 'Colour mixed into the clouds and the sky.'),
+        e('fogNear, fogFar', 'number | null', 'null', 'Começo e fim da neblina, em blocos.', 'Start and end of the fog, in blocks.'),
+        e('fogColor', 'Color | null', 'null', 'A cor da neblina.', 'The colour of the fog.'),
+        e('daylight', 'number', '1', 'Multiplica a luz do sol e a ambiente.', 'Multiplies the sunlight and the ambient light.'),
+        e('flash', 'number', '0', 'Clarão no céu inteiro, de 0 a 1.', 'Flash across the whole sky, from 0 to 1.'),
+        e('waterRoughness', 'number', '0', 'Agitação da superfície da água, de 0 a 1.', 'Agitation of the water surface, from 0 to 1.')
+      ], t('Com `null`, vale o valor da dimensão.', 'With `null`, the value of the dimension applies.'))
+    ],
+    cautions: [
+      t('**Um campo `null` de um dos lados não se mistura:** vale o do destino desde o começo. Dê valor aos dois para uma passagem suave.', '**A field that is `null` on one side does not blend:** the destination applies from the start. Give both a value for a smooth transition.')
+    ],
+    related: ['sky', 'dimension-registry', 'procedural-world', 'engine-context'],
+    source: 'engine/world/Environment.ts'
   },
   {
     id: 'thread-types',
@@ -537,6 +579,7 @@ sky.weatherDaylightFactor = 0.5;` }] },
         e('buildMesh, voxelsOnly', 'boolean', '', 'Se a resposta precisa de malha, ou só de voxels para o raymarch.', 'Whether the answer needs a mesh, or only voxels for raymarch.'),
         e('neighbourBorderBlocks', 'ChunkBorders', '', 'As faces dos vizinhos que encostam neste chunk.', 'The faces of the neighbours that touch this chunk.')
       ]),
+      { title: t('Outras mensagens', 'Other messages'), intro: t('`ChunkWorkerRequest` também pode ser um dado para os geradores (`generator-data`) ou uma desistência (`cancel`). Quando o gerador falha, a resposta é só `{ chunkKey, error }`.', '`ChunkWorkerRequest` can also be data for the generators (`generator-data`) or a cancellation (`cancel`). When the generator fails, the answer is just `{ chunkKey, error }`.') },
       api('WorkerResponse, a resposta', 'WorkerResponse, the answer', [
         e('chunkKey', 'string', '', 'O mesmo do pedido.', 'The same as in the request.'),
         e('chunkData', 'ChunkDataResult', '', 'Os limites, `blocks` e `waterLevels`.', 'The limits, `blocks` and `waterLevels`.'),

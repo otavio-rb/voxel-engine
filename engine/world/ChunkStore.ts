@@ -18,6 +18,10 @@ export interface LoadedChunk extends LightChunk {
   waterMesh: Mesh | null;
   hasAnimated?: boolean;
   animationStartTime?: number;
+  /** Malha: por onde se enxerga atraves do chunk (`sightThrough`); vem junto com a malha. */
+  sight?: Uint8Array;
+  /** Malha: a camera nao tem como enxergar este chunk. */
+  hidden?: boolean;
   readyNotified?: boolean;
   /** `data.blocks`/`borders` sao compartilhados; escrever exige materializar. */
   sharedBlocks?: boolean;
@@ -29,6 +33,8 @@ export interface LoadedChunk extends LightChunk {
   unloadQueued?: boolean;
   /** Raymarch: bricks editados que as texturas ainda nao viram. Ver `markEdited`. */
   editedBricks?: Set<number>;
+  /** Dos `editedBricks`, os em que mudou mais que fluido: precisam da mascara e das luzes de novo. */
+  editedSolids?: Set<number>;
   /** Raymarch: esta em `publishQueue`. */
   publishQueued?: boolean;
   /** Raymarch: classificacao vinda do worker. Some ao publicar, e na primeira escrita. */

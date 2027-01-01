@@ -19,6 +19,7 @@ export const REDIRECTS: Record<string, string> = {
   examples: 'repository-examples',
   commands: 'built-in-commands',
   performance: 'tune',
+  'player-interaction': 'voxel-tool',
   limits: 'current-limits',
 
   // Referencia de API.
@@ -44,7 +45,7 @@ export const REDIRECTS: Record<string, string> = {
   'api/kinematic-body': 'kinematic-body',
   'api/orbit-camera-rig': 'orbit-camera-rig',
   'api/player': 'player',
-  'api/player-interaction': 'player-interaction',
+  'api/player-interaction': 'voxel-tool',
   'api/post-passes': 'shader-pipeline',
   'api/post-processor': 'post-processor',
   'api/procedural-world': 'procedural-world',

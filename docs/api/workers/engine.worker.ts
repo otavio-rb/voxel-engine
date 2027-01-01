@@ -11,13 +11,14 @@
  */
 import * as THREE from 'three';
 import { runEngineWorker, type EngineContext, type EnginePlugin } from '../../../engine/runtime/EngineRuntime';
+import { VoxelTool } from '../../../engine/world/VoxelTool';
 import { registerDocsContent } from '../content';
 import { DOCS_BLOCKS } from '../content';
 
 interface BootPayload {
   world?: Record<string, unknown>;
   spawnPoint?: { x: number; y: number; z: number };
-  hotbar?: number[];
+  materials?: number[];
   targetTps?: number;
   playerScale?: number;
   player?: false;
@@ -72,8 +73,13 @@ const docsBridge: EnginePlugin = {
   }
 };
 
-self.addEventListener('error', (event: ErrorEvent) => {
-  self.postMessage({ type: 'fatal_error', payload: { message: event.message, stack: event.error?.stack } });
+/** Quebra e coloca, com as teclas 1 a 9 trocando o material. */
+const docsTool = (materials: number[] = [DOCS_BLOCKS.grass, DOCS_BLOCKS.stone, DOCS_BLOCKS.sand, DOCS_BLOCKS.glass, DOCS_BLOCKS.glowstone, DOCS_BLOCKS.water]): EnginePlugin => ({
+  name: 'docs-tool',
+  setup(ctx) {
+    const tool = new VoxelTool(ctx, { material: materials[0] }).listen(ctx);
+    ctx.on<string>('keydown', (key) => { tool.material = materials[Number(key) - 1] ?? tool.material; });
+  }
 });
 
 self.onmessage = (e: MessageEvent) => {
@@ -85,7 +91,10 @@ self.onmessage = (e: MessageEvent) => {
   runEngineWorker({
     setup: registerDocsContent,
     createChunkWorker: () => new Worker(new URL('./chunk.worker.ts', import.meta.url), { type: 'module' }),
-    plugins: [docsBridge],
+    plugins: [
+      docsTool(payload.materials),
+      docsBridge
+    ],
     world: {
       chunkSize: 16,
       renderDistance: 4,
@@ -97,14 +106,6 @@ self.onmessage = (e: MessageEvent) => {
       ...(payload.world ?? {})
     } as never,
     spawnPoint: payload.spawnPoint ?? { x: 0, y: 48, z: 0 },
-    hotbar: payload.hotbar ?? [
-      DOCS_BLOCKS.grass,
-      DOCS_BLOCKS.stone,
-      DOCS_BLOCKS.sand,
-      DOCS_BLOCKS.glass,
-      DOCS_BLOCKS.glowstone,
-      DOCS_BLOCKS.water
-    ],
     targetTps: payload.targetTps ?? 60,
     playerScale: payload.playerScale ?? 1,
     player: payload.player

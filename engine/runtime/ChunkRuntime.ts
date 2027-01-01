@@ -1,10 +1,15 @@
 import { SimplexNoise } from 'three/examples/jsm/Addons.js';
 import ChunkData from '../chunk/ChunkData';
 import ChunkGeometry from '../chunk/ChunkGeometry';
-import { ChunkDataResult, ChunkJobData, WorkerResponse, ChunkBorders, ChunkLightBorders } from '../types';
+import { sightThrough } from '../chunk/sightThrough';
+import type {
+  ChunkBorders, ChunkDataResult, ChunkJobData, ChunkLightBorders, ChunkWorkerReply, ChunkWorkerRequest, WorkerResponse
+} from '../types';
 import { blockRegistry } from '../blocks/BlockRegistry';
 import RNG from '../utils/rng';
 import { LightEngine } from '../world/LightEngine';
+import { receiveGeneratorData } from '../world/generatorData';
+import { worldGeneratorRegistry } from '../world/WorldGeneratorRegistry';
 import { LIGHT_RADIUS_BLOCKS, clusterLights, compactBlocks, findSprings, packBricks } from '../render/brickmap/brickFormat';
 
 let lightEngine: LightEngine | null = null;
@@ -41,7 +46,45 @@ export interface ChunkWorkerOptions {
 /** Entry point for a chunk worker: generates terrain and greedy-meshes chunks. */
 export function runChunkWorker(options: ChunkWorkerOptions = {}): void {
   options.setup?.();
-  self.onmessage = (e: MessageEvent<ChunkJobData>): void => handleJob(e.data);
+  /** O chunk em espera. O pool manda um pedido por vez. */
+  let waiting: { chunkKey: string; abort: AbortController } | null = null;
+
+  self.onmessage = async ({ data }: MessageEvent<ChunkWorkerRequest>): Promise<void> => {
+    if ('type' in data) {
+      if (data.type === 'generator-data') receiveGeneratorData(data.name, data.data);
+      else if (waiting?.chunkKey === data.chunkKey) waiting.abort.abort();
+      return;
+    }
+
+    try {
+      const ready = data.existingBlocks ? undefined : prepare(data, (abort) => { waiting = { chunkKey: data.chunkKey, abort }; });
+      if (ready) await ready;
+      handleJob(data);
+    } catch (err) {
+      // Responde sempre: sem resposta o pool nunca mais usa este worker.
+      const reply: ChunkWorkerReply = { chunkKey: data.chunkKey, error: String((err as Error)?.stack ?? err) };
+      self.postMessage(reply);
+    } finally {
+      waiting = null;
+    }
+  };
+}
+
+/** A espera que o gerador pede antes deste chunk, se pede alguma. Termina assim que alguem desiste. */
+function prepare(job: ChunkJobData, started: (abort: AbortController) => void): Promise<unknown> | undefined {
+  const generator = worldGeneratorRegistry.resolve(job.worldParams.worldType);
+  if (!generator?.prepare) return undefined;
+
+  const abort = new AbortController();
+  const { size, startX, endX, startY, endY, startZ, endZ, worldParams, voxelsPerBlock = 1 } = job;
+  const pending = generator.prepare({ size, startX, endX, startY, endY, startZ, endZ, worldParams, voxelsPerBlock }, abort.signal);
+  if (!pending) return undefined;
+
+  started(abort);
+  return Promise.race([
+    pending,
+    new Promise((_, reject) => abort.signal.addEventListener('abort', () => reject(abort.signal.reason), { once: true }))
+  ]);
 }
 
 function handleJob(job: ChunkJobData): void {
@@ -120,6 +163,7 @@ function handleJob(job: ChunkJobData): void {
     borders:   borders,
     opaque:    geometry?.opaque,
     water:     geometry?.water,
+    sight:     job.buildMesh !== false ? sightThrough(chunkDataResult.blocks, job.size) : undefined,
     light,
     uniform:      shareable ? uniform! : undefined,
     uniformLight: shareable && uniformLight !== null ? uniformLight : undefined,
@@ -141,27 +185,10 @@ function handleJob(job: ChunkJobData): void {
   if (bricks) transferables.push(bricks.tags.buffer as ArrayBuffer, bricks.texels.buffer as ArrayBuffer, bricks.masks.buffer as ArrayBuffer);
   if (light) transferables.push(light.buffer as ArrayBuffer);
 
-  if (geometry) {
+  for (const part of geometry ? [geometry.opaque, geometry.water] : []) {
     transferables.push(
-      geometry.opaque.positions.buffer,
-      geometry.opaque.normals.buffer,
-      geometry.opaque.uvs.buffer,
-      geometry.opaque.colors.buffer,
-      geometry.opaque.isWater.buffer,
-      geometry.opaque.creationTime.buffer,
-      geometry.opaque.ao.buffer,
-      geometry.opaque.light.buffer,
-      geometry.opaque.vertices.buffer,
-      geometry.water.positions.buffer,
-      geometry.water.normals.buffer,
-      geometry.water.uvs.buffer,
-      geometry.water.colors.buffer,
-      geometry.water.isWater.buffer,
-      geometry.water.creationTime.buffer,
-      geometry.water.ao.buffer,
-      geometry.water.light.buffer,
-      geometry.water.vertices.buffer
-    );
+      part.positions.buffer as ArrayBuffer, part.tint.buffer as ArrayBuffer,
+      part.shade.buffer as ArrayBuffer, part.indices.buffer as ArrayBuffer);
   }
 
   (self as any).postMessage(response, transferables);
@@ -205,7 +232,7 @@ function buildGeometry(data: ChunkDataResult, job: ChunkJobData) {
     return new ChunkGeometry(
       data, job.neighbourBorderBlocks, job.light, job.neighbourBorderLight, job.neighbourBorderWaterLevels,
       job.greedyMeshing
-    ).getData();
+    ).getPacked();
   }
   return buildLodGeometry(data, job, step);
 }
@@ -331,8 +358,8 @@ function downsampleLightBorders(borders: ChunkLightBorders, size: number, step: 
  *
  * Em vez de uma segunda implementacao de greedy meshing, reamostra o chunk em um grid
  * `size/step` e roda o meshing normal nele, com as coordenadas de inicio divididas por
- * `step` (sempre inteiras, porque step divide size). Depois multiplica as posicoes de
- * volta: uma face de 1 macro-voxel sai com `step` unidades de lado, exatamente o volume
+ * `step` (sempre inteiras, porque step divide size). Depois `getPacked` multiplica as
+ * posicoes de volta: uma face de 1 macro-voxel sai com `step` unidades de lado, exatamente o volume
  * que ela representa.
  */
 function buildLodGeometry(data: ChunkDataResult, job: ChunkJobData, step: number) {
@@ -345,20 +372,14 @@ function buildLodGeometry(data: ChunkDataResult, job: ChunkJobData, step: number
     waterLevels: downsampleScalar(data.waterLevels, size, step) ?? new Uint8Array(0)
   };
 
-  const geometry = new ChunkGeometry(
+  return new ChunkGeometry(
     macro,
     downsampleBorders(job.neighbourBorderBlocks, size, step),
     downsampleScalar(job.light, size, step),
     downsampleLightBorders(job.neighbourBorderLight ?? {}, size, step),
     downsampleLightBorders(job.neighbourBorderWaterLevels ?? {}, size, step),
     job.greedyMeshing
-  ).getData();
-
-  for (const part of [geometry.opaque, geometry.water]) {
-    const positions = part.positions;
-    for (let i = 0; i < positions.length; i++) positions[i] *= step;
-  }
-  return geometry;
+  ).getPacked(step);
 }
 
 function computeBorders(data: ChunkDataResult, size: number): ChunkBorders {

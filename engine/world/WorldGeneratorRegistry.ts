@@ -19,6 +19,11 @@ export class WorldGeneratorRegistry {
     return this.generators.get(id.toLowerCase());
   }
 
+  /** O gerador com este id ou, se ele nao existe, o primeiro registrado. */
+  public resolve(id: string | undefined): WorldGenerator | undefined {
+    return this.get(id || '') ?? this.getAll()[0];
+  }
+
   public getAll(): WorldGenerator[] {
     return Array.from(this.generators.values());
   }

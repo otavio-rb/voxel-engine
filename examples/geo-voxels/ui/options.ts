@@ -1,0 +1,72 @@
+import { BLOCK_NAMES, CATEGORIES, type UIOptions } from '../../shared/ui/UI';
+
+const COLOR_NAMES: Record<number, string> = {
+  73: 'Preto Profundo',
+  74: 'Asfalto / Solo Escuro',
+  75: 'Grafite Urbano',
+  76: 'Concreto Escuro',
+  77: 'Concreto Estrutural',
+  78: 'Concreto Médio',
+  79: 'Concreto Claro',
+  80: 'Pedra / Pavimento',
+  81: 'Mármore Claro',
+  82: 'Reboco Alvo',
+  83: 'Branco Aparente',
+  84: 'Branco Puro',
+  85: 'Terracota Escura',
+  86: 'Cerâmica Clara',
+  87: 'Vermelho Nobre',
+  88: 'Cobre / Bronze',
+  89: 'Ocre / Areia',
+  90: 'Argila Queimada',
+  91: 'Dourado / Mostarda',
+  92: 'Amarelo Claro',
+  93: 'Oliva Escuro',
+  94: 'Oliva Médio',
+  95: 'Verde Musgo',
+  96: 'Verde Oliva Claro',
+  97: 'Verde Floresta',
+  98: 'Verde Esmeralda',
+  99: 'Verde Folhagem',
+  100: 'Verde Primavera',
+  101: 'Folhagem Natural',
+  102: 'Menta / Turquesa',
+  103: 'Verde Água',
+  104: 'Verde Mar',
+  105: 'Ciano Urbano',
+  106: 'Azul Celeste',
+  107: 'Azul Petróleo',
+  108: 'Azul Cobalto',
+  109: 'Azul Escuro',
+  110: 'Azul Índigo',
+  111: 'Azul Céu',
+  112: 'Azul Real',
+  113: 'Vidro / Água',
+  114: 'Violeta Profundo',
+  115: 'Púrpura',
+  116: 'Lavanda',
+  117: 'Lilás Claro',
+  118: 'Magenta Escuro',
+  119: 'Bordeaux',
+  120: 'Rosa Antigo',
+  121: 'Carmim',
+  122: 'Rosa Claro',
+  123: 'Coral Escuro',
+  124: 'Coral Claro',
+  125: 'Verde Gramado',
+  126: 'Vermelho Puro',
+  127: 'Verde Copa'
+};
+const urban = Object.keys(COLOR_NAMES).map(Number);
+
+/** A interface comum com a paleta urbana. */
+export const GEO_UI: UIOptions = {
+  blockNames: { ...BLOCK_NAMES, ...COLOR_NAMES },
+  categories: {
+    ...CATEGORIES,
+    urban: new Set(urban),
+    building: new Set([...CATEGORIES.building, ...urban]),
+    nature: new Set([...CATEGORIES.nature, 97, 98, 99, 100, 101, 125, 127])
+  },
+  hotbar: [74, 77, 80, 81, 84, 101, 125, 126, 113]
+};

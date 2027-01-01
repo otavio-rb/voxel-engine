@@ -1,22 +1,16 @@
 import { dimensionRegistry } from '@voxel/engine/worker';
-import { SURFACE_BLOCK_Y, VOXELS_PER_BLOCK } from '../config';
 
 export function registerDimensions(): void {
   dimensionRegistry.register({
     id: 'micro_world',
     name: 'Micro Voxel World',
-    description: 'Mundo procedural em alta resolução com micro-detalhes, terraços geológicos e vegetação densa.',
     generatorId: 'micro_terrain',
-    coordinateScale: 1.0,
-    defaultSpawnY: (SURFACE_BLOCK_Y + 6) * VOXELS_PER_BLOCK,
-    accentColor: 0x00f0ff,
     physics: {
       gravity: 0.008,
       friction: 0.9,
       jumpForce: 0.16
     },
     atmosphere: {
-      skyType: 'skybox',
       daySkyColor: 0x86c5ff,
       nightSkyColor: 0x0a0c16,
       horizonColor: 0xe0e8f5,

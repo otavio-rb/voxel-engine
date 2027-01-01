@@ -71,6 +71,7 @@
           <li><a href="/docs/biomes/"><span data-lang="pt">Biomas</span><span data-lang="en" lang="en" hidden>Biomes</span></a></li>
           <li><a href="/docs/surface-and-ores/"><span data-lang="pt">Superfície e minérios</span><span data-lang="en" lang="en" hidden>Surface and ores</span></a></li>
           <li><a href="/docs/custom-generator/"><span>customGenerator</span></a></li>
+          <li><a href="/docs/volume-generator/"><span>volumeGenerator</span></a></li>
           <li><a href="/docs/cave-carver/"><span>CaveCarver</span></a></li>
           <li><a href="/docs/rng/"><span data-lang="pt">RNG e ruído</span><span data-lang="en" lang="en" hidden>RNG and noise</span></a></li>
         </ul>
@@ -85,6 +86,7 @@
           <li><a href="/docs/voxel-light/"><span data-lang="pt">Luz dos voxels</span><span data-lang="en" lang="en" hidden>Voxel light</span></a></li>
           <li><a href="/docs/dimension-registry/"><span>dimensionRegistry</span></a></li>
           <li><a href="/docs/sky/"><span>Sky</span></a></li>
+          <li><a href="/docs/environment/"><span>Environment</span></a></li>
           <li><a href="/docs/thread-types/"><span data-lang="pt">Tipos entre threads</span><span data-lang="en" lang="en" hidden>Types between threads</span></a></li>
         </ul>
       </details>
@@ -94,8 +96,9 @@
           <li><a href="/docs/kinematic-body/"><span>KinematicBody</span></a></li>
           <li><a href="/docs/raycast-voxel/"><span>raycastVoxel</span></a></li>
           <li><a href="/docs/player/"><span>Player</span></a></li>
-          <li><a href="/docs/player-interaction/"><span>PlayerInteraction</span></a></li>
+          <li><a href="/docs/voxel-tool/"><span>VoxelTool</span></a></li>
           <li><a href="/docs/entities/"><span data-lang="pt">Entidades</span><span data-lang="en" lang="en" hidden>Entities</span></a></li>
+          <li><a href="/docs/bodies-within/"><span>bodiesWithin</span></a></li>
           <li><a href="/docs/voxel-particles/"><span>VoxelParticles</span></a></li>
         </ul>
       </details>
@@ -123,6 +126,7 @@
           <li><a href="/docs/post-processor/"><span>PostProcessor</span></a></li>
           <li><a href="/docs/dynamic-resolution/"><span>DynamicResolution</span></a></li>
           <li><a href="/docs/three-objects/"><span data-lang="pt">Objetos Three.js</span><span data-lang="en" lang="en" hidden>Three.js objects</span></a></li>
+          <li><a href="/docs/scene-object/"><span>SceneObject</span></a></li>
         </ul>
       </details>
       <details>
@@ -201,7 +205,7 @@
     ctx<span class="tok-pun">.</span>on<span class="tok-pun">&lt;</span><span class="tok-cls">FixedUpdateEvent</span><span class="tok-pun">&gt;</span><span class="tok-pun">(</span><span class="tok-str">'fixedUpdate'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">{</span> deltaMs <span class="tok-pun">}</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span> elapsed <span class="tok-pun">+</span><span class="tok-pun">=</span> deltaMs<span class="tok-pun">;</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
 
     ctx<span class="tok-pun">.</span>commands<span class="tok-pun">.</span><span class="tok-fn">register</span><span class="tok-pun">(</span><span class="tok-str">'/clock'</span><span class="tok-pun">,</span> <span class="tok-pun">(</span><span class="tok-pun">)</span> <span class="tok-pun">=</span><span class="tok-pun">&gt;</span> <span class="tok-pun">{</span>
-      ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'chat:message'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> text<span class="tok-pun">:</span> <span class="tok-str">`${(elapsed / 1000).toFixed(1)} s`</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
+      ctx<span class="tok-pun">.</span><span class="tok-fn">emitToMain</span><span class="tok-pun">(</span><span class="tok-str">'command:output'</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> text<span class="tok-pun">:</span> <span class="tok-str">`${(elapsed / 1000).toFixed(1)} s`</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
     <span class="tok-pun">}</span><span class="tok-pun">,</span> <span class="tok-pun">{</span> description<span class="tok-pun">:</span> <span class="tok-str">'Shows the simulated time.'</span> <span class="tok-pun">}</span><span class="tok-pun">)</span><span class="tok-pun">;</span>
   <span class="tok-pun">}</span>
 <span class="tok-pun">}</span><span class="tok-pun">;</span></code></pre>
@@ -219,10 +223,6 @@
         <div class="entry">
           <h3><code>player</code><span class="type">Player | null</span></h3>
           <div><p data-lang="pt">O <a href="/docs/player/">jogador</a>, ou <code>null</code> com <code>player: false</code>.</p><p data-lang="en" lang="en" hidden>The <a href="/docs/player/">player</a>, or <code>null</code> with <code>player: false</code>.</p></div>
-        </div>
-        <div class="entry">
-          <h3><code>interaction</code><span class="type">PlayerInteraction | null</span></h3>
-          <div><p data-lang="pt">A mira e os <a href="/docs/player-interaction/">cliques</a>.</p><p data-lang="en" lang="en" hidden>Aiming and <a href="/docs/player-interaction/">clicks</a>.</p></div>
         </div>
         <div class="entry">
           <h3><code>commands</code><span class="type">CommandRegistry</span></h3>
@@ -264,6 +264,14 @@
           <div><p data-lang="pt">Executa um comando. <code>false</code> quando ele não existe.</p><p data-lang="en" lang="en" hidden>Runs a command. <code>false</code> when it does not exist.</p></div>
         </div>
         <div class="entry">
+          <h3><code>switchDimension(dimension, position)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Troca de <a href="/docs/dimension-registry/">dimensão</a> e leva o jogador, com a gravidade dela.</p><p data-lang="en" lang="en" hidden>Switches <a href="/docs/dimension-registry/">dimension</a> and takes the player along, with its gravity.</p></div>
+        </div>
+        <div class="entry">
+          <h3><code>setFlight(flying)</code><span class="type">void</span></h3>
+          <div><p data-lang="pt">Alterna entre voar e andar.</p><p data-lang="en" lang="en" hidden>Switches between flying and walking.</p></div>
+        </div>
+        <div class="entry">
           <h3><code>teleportToSpawn()</code><span class="type">void</span></h3>
           <div><p data-lang="pt">Leva o jogador ao ponto inicial da dimensão.</p><p data-lang="en" lang="en" hidden>Takes the player to the starting point of the dimension.</p></div>
         </div>
@@ -285,7 +293,10 @@
             <tr><td><span><code>fixedUpdate</code></span></td><td><span><code>deltaMs</code>, <code>dtScale</code></span></td><td><span data-lang="pt">A cada passo da simulação. Lógica e física entram aqui</span><span data-lang="en" lang="en" hidden>Every simulation step. Logic and physics go here</span></td></tr>
             <tr><td><span><code>render</code></span></td><td><span><code>alpha</code>, <code>frameDeltaMs</code></span></td><td><span data-lang="pt">Uma vez por quadro. Animação entra aqui</span><span data-lang="en" lang="en" hidden>Once per frame. Animation goes here</span></td></tr>
             <tr><td><span><code>predraw</code>, <code>postdraw</code></span></td><td><span data-lang="pt">Nenhum</span><span data-lang="en" lang="en" hidden>None</span></td><td><span data-lang="pt">Logo antes e logo depois do desenho</span><span data-lang="en" lang="en" hidden>Right before and right after drawing</span></td></tr>
-            <tr><td><span><code>block:break</code>, <code>block:place</code></span></td><td><span><code>position</code>, <code>normal</code>, <code>blockType</code></span></td><td><span data-lang="pt">O jogador editou o mundo</span><span data-lang="en" lang="en" hidden>The player edited the world</span></td></tr>
+            <tr><td><span><code>mousedown</code>, <code>mouseup</code></span></td><td><span data-lang="pt">O botão: 0 é o esquerdo e 2 o direito</span><span data-lang="en" lang="en" hidden>The button: 0 is left and 2 is right</span></td><td><span data-lang="pt">Clique, com o ponteiro preso</span><span data-lang="en" lang="en" hidden>Click, with the pointer locked</span></td></tr>
+            <tr><td><span><code>wheel</code></span></td><td><span data-lang="pt"><code>1</code> ou <code>-1</code></span><span data-lang="en" lang="en" hidden><code>1</code> or <code>-1</code></span></td><td><span data-lang="pt">Roda do mouse</span><span data-lang="en" lang="en" hidden>Mouse wheel</span></td></tr>
+            <tr><td><span><code>lock</code></span></td><td><span data-lang="pt"><code>true</code> ou <code>false</code></span><span data-lang="en" lang="en" hidden><code>true</code> or <code>false</code></span></td><td><span data-lang="pt">O ponteiro foi preso ou solto</span><span data-lang="en" lang="en" hidden>The pointer was locked or released</span></td></tr>
+            <tr><td><span><code>voxel:edit</code></span></td><td><span><code>action</code>, <code>position</code>, <code>normal</code>, <code>material</code>, <code>radius</code></span></td><td><span data-lang="pt">Uma <a href="/docs/voxel-tool/">VoxelTool</a> editou o mundo</span><span data-lang="en" lang="en" hidden>A <a href="/docs/voxel-tool/">VoxelTool</a> edited the world</span></td></tr>
             <tr><td><span><code>keydown</code>, <code>keyup</code></span></td><td><span data-lang="pt">A tecla</span><span data-lang="en" lang="en" hidden>The key</span></td><td><span data-lang="pt">Teclado</span><span data-lang="en" lang="en" hidden>Keyboard</span></td></tr>
             <tr><td><span><code>shaders</code>, <code>shaders:quality</code></span></td><td><span data-lang="pt">Ligado ou não, e o nível</span><span data-lang="en" lang="en" hidden>On or off, and the level</span></td><td><span data-lang="pt">Os efeitos mudaram</span><span data-lang="en" lang="en" hidden>The effects changed</span></td></tr></tbody>
         </table></div>

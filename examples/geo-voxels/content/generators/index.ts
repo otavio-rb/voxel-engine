@@ -1,43 +1,33 @@
-import { worldGeneratorRegistry } from '@voxel/engine/chunk-worker';
-import { GeoWorldGenerator } from './GeoWorldGenerator';
-import { StandardWorldGenerator } from './StandardWorldGenerator';
-import { FlatWorldGenerator } from './FlatWorldGenerator';
-import { CavernWorldGenerator } from './CavernWorldGenerator';
-import { LunarWorldGenerator } from './LunarWorldGenerator';
-import { MercuryWorldGenerator } from './MercuryWorldGenerator';
-import { VolcanicWorldGenerator } from './VolcanicWorldGenerator';
-import { NetherWorldGenerator } from './NetherWorldGenerator';
-import { AstralVoidWorldGenerator } from './AstralVoidWorldGenerator';
-import { AetherWorldGenerator } from './AetherWorldGenerator';
+import { AIR, volumeGenerator, worldGeneratorRegistry, type VoxelVolume } from '@voxel/engine/chunk-worker';
+import { registerGenerators as registerSharedGenerators } from '../../../shared/content/generators';
+import { rgbToGeoBlockId } from '../blocks';
+import { GEO_GRID_HALF_XZ, GEO_GRID_SIZE_XZ, GEO_GRID_SIZE_Y, SURFACE_VOXEL_Y, google3DTilesVoxelizer } from './Google3DTilesVoxelizer';
 
-export function registerGenerators(): void {
-  // Google Photorealistic 3D Tiles Generators
-  worldGeneratorRegistry.register(new GeoWorldGenerator('paulista_masp'));
-  worldGeneratorRegistry.register(new GeoWorldGenerator('trianon'));
-  worldGeneratorRegistry.register(new GeoWorldGenerator('cristo'));
-  worldGeneratorRegistry.register(new GeoWorldGenerator('congresso'));
+const GROUND = rgbToGeoBlockId(58, 60, 64);
+const ASPHALT = rgbToGeoBlockId(45, 45, 48);
 
-  // Classic Game Generators
-  worldGeneratorRegistry.register(new StandardWorldGenerator());
-  worldGeneratorRegistry.register(new FlatWorldGenerator());
-  worldGeneratorRegistry.register(new CavernWorldGenerator());
-  worldGeneratorRegistry.register(new LunarWorldGenerator());
-  worldGeneratorRegistry.register(new MercuryWorldGenerator());
-  worldGeneratorRegistry.register(new VolcanicWorldGenerator());
-  worldGeneratorRegistry.register(new NetherWorldGenerator());
-  worldGeneratorRegistry.register(new AstralVoidWorldGenerator());
-  worldGeneratorRegistry.register(new AetherWorldGenerator());
+/** Um lugar real: o chunk espera o volume dele, e em volta segue um chao liso. */
+function placeGenerator(id: string) {
+  let volume: VoxelVolume | undefined;
+  return volumeGenerator({
+    id,
+    volume: () => volume,
+    outside: (_x, y) => y < 0 || y > SURFACE_VOXEL_Y ? AIR : y === SURFACE_VOXEL_Y ? ASPHALT : GROUND,
+    async prepare() {
+      volume ??= {
+        size: [GEO_GRID_SIZE_XZ, GEO_GRID_SIZE_Y, GEO_GRID_SIZE_XZ],
+        origin: [-GEO_GRID_HALF_XZ, 0, -GEO_GRID_HALF_XZ],
+        empty: AIR,
+        voxels: await google3DTilesVoxelizer.ensurePresetLoaded(id)
+      };
+    }
+  });
 }
 
-export {
-  GeoWorldGenerator,
-  StandardWorldGenerator,
-  FlatWorldGenerator,
-  CavernWorldGenerator,
-  LunarWorldGenerator,
-  MercuryWorldGenerator,
-  VolcanicWorldGenerator,
-  NetherWorldGenerator,
-  AstralVoidWorldGenerator,
-  AetherWorldGenerator
-};
+export function registerGenerators(): void {
+  // Google Photorealistic 3D Tiles
+  for (const preset of ['paulista_masp', 'trianon', 'cristo', 'congresso']) {
+    worldGeneratorRegistry.register(placeGenerator(preset));
+  }
+  registerSharedGenerators();
+}
